@@ -20,6 +20,7 @@ export QODO_RUNNER_LABEL=${QODO_RUNNER_LABEL:-pr-agent}
 export QODO_RUNNER_GROUP=${QODO_RUNNER_GROUP:-qodo}
 export QODO_MODELS_INI=${QODO_MODELS_INI:-}
 export QODO_SETTINGS_FILE=${QODO_SETTINGS_FILE:-}
+export QODO_HIDE_PATHS=${QODO_HIDE_PATHS:-}
 need() {
   local name missing=()
   for name in "$@"; do

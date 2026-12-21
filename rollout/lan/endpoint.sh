@@ -69,13 +69,18 @@ fi
 
 out=$(mktemp -d)
 python3 -I -B "$here/render.py" "$out" vhost
+# The vhost of an earlier run (a file or a link) is kept aside and put back if nginx refuses the new configuration.
+had=no
+if [ -e "$vhost" ]; then cp -P -- "$vhost" "$out/previous"; had=yes; fi
 install -m 644 "$out/vhost.conf" "$vhost"
-rm -rf -- "${out:?}"
 if ! "$ngx" -t -q; then
   rm -f -- "${vhost:?}"
-  echo "nginx refused the new vhost: it was removed again, nothing else changed" >&2
+  [ "$had" = no ] || cp -P -- "$out/previous" "$vhost"
+  rm -rf -- "${out:?}"
+  echo "nginx refused the configuration: the vhost is as it was before this run" >&2
   exit 1
 fi
+rm -rf -- "${out:?}"
 systemctl reload "$service"
 sleep 2
 code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 -k --resolve "$name:443:$listen_ip" "https://$name/v1/models" 2>/dev/null || true)

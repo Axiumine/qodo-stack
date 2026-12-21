@@ -81,6 +81,9 @@ bash rollout/setup-qodo.sh --render /tmp/qodo-preview     # optional: look at ev
 sudo bash rollout/setup-qodo.sh
 ```
 
+The units hide home folders, `/etc/ssl/private` and `/var/www` from the router and the dispatcher. If the host has more that they should not
+read (other disks, keys elsewhere, other services' data), name it in `QODO_HIDE_PATHS` of `site.env`.
+
 It runs `check.sh` first and stops with the full list if something is missing. It creates the users, makes the keys, installs the dispatcher and
 the three units (`qodo-llm`, `qodo-gpu-probe`, `qodo-dispatcher`) and starts them. It is safe to run again, and you run it again after changing
 `site.env`. The router loads no model until a request asks for one.

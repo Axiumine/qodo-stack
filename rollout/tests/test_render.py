@@ -14,7 +14,7 @@ import unittest
 ROLLOUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(ROLLOUT)
 EXAMPLE = os.path.join(ROLLOUT, "site.env.example")
-ALL = ("config", "models", "llm-unit", "metrics-unit", "recorder-unit", "audit-unit", "vhost", "grafana", "caller")
+ALL = ("config", "models", "llm-unit", "dispatcher-unit", "metrics-unit", "recorder-unit", "audit-unit", "vhost", "grafana", "caller")
 BASH = shutil.which("bash")
 
 
@@ -75,6 +75,45 @@ class Render(unittest.TestCase):
         self.assertIn("/var/lib/prometheus/node-exporter/qodo.prom", self.read(out, "qodo-metrics.service"))
         self.assertEqual(self.read(out, "vhost.conf").count("127.0.0.1:18092"), 6)
         self.assertIn('url: "192.0.2.10:6432"', self.read(out, "qodo-pg.yaml"))
+
+    def test_hidden_paths_reach_both_units(self):
+        self.set("QODO_HIDE_PATHS", "/media/disk /etc/ssl/own/")
+        done, out = self.render("llm-unit", "dispatcher-unit")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        for name in ("qodo-llm.service", "qodo-dispatcher.service"):
+            line = [ln for ln in self.read(out, name).splitlines() if ln.startswith("InaccessiblePaths=")][0]
+            self.assertTrue(line.endswith(" -/media/disk -/etc/ssl/own"), line)
+
+    def test_a_hidden_path_that_would_break_the_services_is_refused(self):
+        self.set("MODELS_DIR", "/data/models")
+        for value in ("/data", "/data/models/", "/etc", "/", "relative/path", "/a/../b", "/x%h"):
+            self.set("QODO_HIDE_PATHS", value)
+            done, _ = self.render("llm-unit")
+            self.assertNotEqual(done.returncode, 0, value)
+            self.assertIn("QODO_HIDE_PATHS", done.stderr)
+
+    def test_a_refused_vhost_leaves_the_earlier_one(self):
+        # stubs only: no root, nothing outside the temporary folder
+        bin_dir, conf = os.path.join(self.tmp.name, "bin"), os.path.join(self.tmp.name, "conf")
+        os.makedirs(bin_dir)
+        os.makedirs(conf)
+        for name, body in (("id", "echo 0"), ("systemctl", "exit 0"), ("ngx", '[ "$1" = -v ] && exit 0; exit 1')):
+            path = os.path.join(bin_dir, name)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(f"#!/bin/sh\n{body}\n")
+            os.chmod(path, 0o755)
+        real, link = os.path.join(self.tmp.name, "real.conf"), os.path.join(conf, "qodo.example.org.conf")
+        with open(real, "w", encoding="utf-8") as f:
+            f.write("earlier\n")
+        os.symlink(real, link)
+        for name, value in (("QODO_HOSTNAME", "qodo.example.org"), ("QODO_ENDPOINT_DEV", ""), ("QODO_TLS_CERT", real),
+                            ("QODO_TLS_KEY", real), ("NGINX_BIN", os.path.join(bin_dir, "ngx")), ("NGINX_CONF_DIR", conf)):
+            self.set(name, value)
+        done = self.run_bash(f'PATH="{bin_dir}:$PATH" bash rollout/lan/endpoint.sh')
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("nginx refused", done.stderr)
+        self.assertEqual(os.readlink(link), real)
+        self.assertEqual(self.read(self.tmp.name, "real.conf"), "earlier\n")
 
     def test_sslmode_require_needs_no_ca_certificate(self):
         self.set("QODO_PG_SSLMODE", "require")

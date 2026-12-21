@@ -12,6 +12,8 @@ ok()   { printf '  ok       %s\n' "$*"; }
 warn() { printf '  warning  %s\n' "$*"; }
 bad()  { printf '  MISSING  %s\n' "$*"; missing=$((missing + 1)); }
 have() { command -v "$1" >/dev/null 2>&1; }
+# why a path was not found: a folder above it that this user cannot enter
+closed() { local d=$1; while [ "$d" != / ] && [ "$d" != . ]; do d=$(dirname -- "$d"); [ ! -d "$d" ] || { [ -x "$d" ] || printf ' (%s is closed to this user: run as root)' "$d"; return 0; }; done; }
 command_needed() { if have "$1"; then ok "$1"; else bad "command $1 ($2)"; fi; }
 setting() { local n; for n in "$@"; do if [ -n "${!n:-}" ]; then ok "setting $n"; else bad "setting $n (rollout/site.env, see site.env.example)"; fi; done; }
 python_at_least() { have python3 && python3 -I -c "import sys; sys.exit(0 if sys.version_info >= ($1, $2) else 1)"; }
@@ -41,7 +43,7 @@ check_model_host() {
         bad "a llama-server that knows --models-preset in LLAMA_DIR=$LLAMA_DIR (mainline llama.cpp b4169 or newer)"
       fi
     else
-      bad "executable $LLAMA_DIR/llama-server (build llama.cpp, docs/INSTALL.md)"
+      bad "executable $LLAMA_DIR/llama-server (build llama.cpp, docs/INSTALL.md)$(closed "$LLAMA_DIR/llama-server")"
     fi
   fi
   for name in QODO_REVIEW_MODEL QODO_BACKUP_MODEL; do
@@ -53,7 +55,7 @@ check_model_host() {
         runuser -u "$QODO_LLM_USER" -- test -r "$file" || bad "read permission for user $QODO_LLM_USER on $file"
       fi
     else
-      bad "model file $file ($name; docs/INSTALL.md says where to download it)"
+      bad "model file $file ($name; docs/INSTALL.md says where to download it)$(closed "$file")"
     fi
   done
   for name in LLAMA_DIR MODELS_DIR; do
@@ -65,7 +67,7 @@ check_model_host() {
     done
   fi
   if [ -n "$QODO_PG_ADDR" ]; then
-    python3 -I -c 'import psycopg' 2>/dev/null && ok "python3 psycopg (request log)" || bad "python3 psycopg 3 for the request log (Debian, Ubuntu: apt install python3-psycopg; Fedora: dnf install python3-psycopg3)"
+    /usr/bin/python3 -I -c 'import psycopg' 2>/dev/null && ok "psycopg for /usr/bin/python3 (request log)" || bad "psycopg 3 for /usr/bin/python3, which the units run, for the request log (Debian, Ubuntu: apt install python3-psycopg; Fedora: dnf install python3-psycopg3)"
   fi
   [ -d "$QODO_TEXTFILE_DIR" ] && ok "textfile folder $QODO_TEXTFILE_DIR" || warn "no $QODO_TEXTFILE_DIR: needed only for the exporter (deploy/install-exporter.sh); set QODO_TEXTFILE_DIR"
 }
@@ -86,7 +88,7 @@ check_endpoint() {
       bad "readable private key QODO_TLS_KEY=$key (run as root to check it)"
     fi
   else
-    bad "certificate QODO_TLS_CERT=$crt"
+    bad "certificate QODO_TLS_CERT=$crt$(closed "${crt:-.}")"
   fi
   if [ -z "${QODO_ENDPOINT_DEV:-}" ] && [ -n "${QODO_ENDPOINT_ADDR:-}" ] && have ip; then
     ip -o addr show | awk '{print $4}' | cut -d/ -f1 | grep -qxF "$QODO_ENDPOINT_ADDR" && ok "address $QODO_ENDPOINT_ADDR is on this host" \
@@ -100,7 +102,7 @@ check_database() {
   command_needed psql "db/create-qodo-db.sh (package postgresql-client)"
   command_needed python3 "password hashes"
   if [ "$QODO_PG_SSLMODE" != require ]; then
-    [ -r "${QODO_PG_CA_CERT:-/nonexistent}" ] && ok "CA certificate" || bad "CA certificate QODO_PG_CA_CERT=${QODO_PG_CA_CERT:-} (or QODO_PG_SSLMODE=require)"
+    [ -r "${QODO_PG_CA_CERT:-/nonexistent}" ] && ok "CA certificate" || bad "CA certificate QODO_PG_CA_CERT=${QODO_PG_CA_CERT:-} (or QODO_PG_SSLMODE=require)$(closed "${QODO_PG_CA_CERT:-.}")"
   fi
   if [ -n "$QODO_PG_ADDR" ] && have pg_isready; then
     pg_isready -q -t 5 -h "$QODO_PG_ADDR" -p "$QODO_PG_PORT" && ok "server answers on $QODO_PG_ADDR:$QODO_PG_PORT" || bad "a PostgreSQL server that answers on $QODO_PG_ADDR:$QODO_PG_PORT"

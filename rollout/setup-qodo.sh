@@ -12,10 +12,10 @@ need LLAMA_DIR CUDA_LIB_DIR MODELS_DIR QODO_REVIEW_MODEL QODO_BACKUP_MODEL
 render() { python3 -I -B "$here/render.py" "$@"; }
 if [ "${1:-}" = "--render" ]; then
   [ -n "${2:-}" ] || { echo "usage: $0 --render DIR" >&2; exit 2; }
-  names=(config models llm-unit)
+  names=(config models llm-unit dispatcher-unit)
   if [ -n "$QODO_PG_ADDR" ]; then export AUDIT=yes; names+=(audit-unit); fi
   render "$2" "${names[@]}"
-  cp "$here/qodo-dispatcher.service" "$here/qodo-gpu-probe.service" "$2"/
+  cp "$here/qodo-gpu-probe.service" "$2"/
   cp "${QODO_SETTINGS_FILE:-$here/settings.example.json}" "$2/settings.json"
   echo "rendered into $2"
   exit 0
@@ -58,7 +58,7 @@ chmod 640 "$cfg/settings.json"
 audit=no
 [ -s "$cfg/pg-dispatcher.pass" ] && audit=yes
 export AUDIT="$audit" SETTINGS_IN_USE="$cfg/settings.json"
-names=(config models llm-unit)
+names=(config models llm-unit dispatcher-unit)
 if [ "$audit" = yes ]; then
   need QODO_PG_ADDR
   if [ "$QODO_PG_SSLMODE" != require ]; then need QODO_PG_CA_CERT; install -m 644 "$QODO_PG_CA_CERT" "$cfg/pg-nodes.crt"; fi
@@ -77,8 +77,9 @@ fi
 install -d -m 755 /etc/qodo-llm
 install -m 644 "$out/models.ini" /etc/qodo-llm/models.ini
 install -m 644 "$out/qodo-llm.service" /etc/systemd/system/qodo-llm.service
+install -m 644 "$out/qodo-dispatcher.service" /etc/systemd/system/qodo-dispatcher.service
 rm -rf -- "${out:?}"
-install -m 644 "$here/qodo-dispatcher.service" "$here/qodo-gpu-probe.service" /etc/systemd/system/
+install -m 644 "$here/qodo-gpu-probe.service" /etc/systemd/system/
 systemctl daemon-reload
 # The check sees the files under the names the service will see them: a folder of links.
 credcheck=$(mktemp -d)
