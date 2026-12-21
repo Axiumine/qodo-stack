@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fill the templates of the stack with the settings of rollout/site.env and write them to a folder. It installs nothing and needs no root.
 
-    render.py OUTDIR NAME...        NAME: config models llm-unit metrics-unit recorder-unit vhost grafana caller audit-unit
+    render.py OUTDIR NAME...        NAME: config models llm-unit dispatcher-unit metrics-unit recorder-unit vhost grafana caller audit-unit
 
 The settings come from the environment (rollout/site.sh exports them). A missing setting or a @MARK@ left in a result stops it.
 `bash rollout/setup-qodo.sh --render DIR` renders the files of the model host.
@@ -75,6 +75,24 @@ def models(settings_file):
     return render_models_ini.render(json.loads(Path(settings_file).read_text()), text)
 
 
+def hide_paths():
+    """QODO_HIDE_PATHS: more folders or files of this host that the model router and the dispatcher must not see."""
+    needed = [os.environ[n] for n in ("LLAMA_DIR", "CUDA_LIB_DIR", "MODELS_DIR") if os.environ.get(n)]
+    needed += [model_path(n) for n in ("QODO_REVIEW_MODEL", "QODO_BACKUP_MODEL") if os.environ.get(n)]
+    needed += ["/usr/bin/python3", "/opt/qodo-dispatcher", "/etc/qodo-llm", "/etc/qodo-dispatcher", "/var/lib/qodo-llm",
+               "/var/lib/qodo-dispatcher", "/run/qodo-gpu", "/run/credentials"]
+    result = ""
+    for path in os.environ.get("QODO_HIDE_PATHS", "").split():
+        clean = os.path.normpath(path)
+        if not re.fullmatch(r"/[A-Za-z0-9._+/-]+", path) or ".." in path.split("/") or clean.strip("/") == "":
+            raise Missing(f"render: QODO_HIDE_PATHS: {path!r} is not an absolute path (letters, digits and . _ + - /)")
+        for need in needed:
+            if os.path.normpath(need) == clean or os.path.normpath(need).startswith(clean + "/"):
+                raise Missing(f"render: QODO_HIDE_PATHS: {path} would hide {need}, which the services need")
+        result += f" -{clean}"
+    return result
+
+
 def unit(path):
     verify = env("QODO_PG_SSLMODE") != "require"
     return fill((ROOT / path).read_text(), LLAMA_DIR=os.environ.get("LLAMA_DIR", "") or "@LLAMA_DIR@",
@@ -83,7 +101,8 @@ def unit(path):
                 GPU=env("QODO_GPU"), TEXTFILE_DIR=env("QODO_TEXTFILE_DIR"), QODO_PG_ADDR=os.environ.get("QODO_PG_ADDR", "") or "@QODO_PG_ADDR@",
                 PG_PORT=env("QODO_PG_PORT"), PG_DB=env("QODO_PG_DB"), PG_SSLMODE=env("QODO_PG_SSLMODE"),
                 PG_CA_CREDENTIAL="LoadCredential=pg-nodes.crt:/etc/qodo-dispatcher/pg-nodes.crt" if verify else "# sslmode require: no CA certificate",
-                PG_CA_ARG=" \\\n  --pg-sslrootcert ${CREDENTIALS_DIRECTORY}/pg-nodes.crt" if verify else "")
+                PG_CA_ARG=" \\\n  --pg-sslrootcert ${CREDENTIALS_DIRECTORY}/pg-nodes.crt" if verify else "",
+                HIDE_PATHS=hide_paths())
 
 
 def audit_unit():
@@ -128,6 +147,7 @@ def main(argv=None):
         "config": ("config.json", config),
         "models": ("models.ini", lambda: models(os.environ.get("SETTINGS_IN_USE") or settings_source())),
         "llm-unit": ("qodo-llm.service", lambda: unit("rollout/qodo-llm.service")),
+        "dispatcher-unit": ("qodo-dispatcher.service", lambda: unit("rollout/qodo-dispatcher.service")),
         "metrics-unit": ("qodo-metrics.service", lambda: unit("deploy/qodo-metrics.service")),
         "recorder-unit": ("qodo-recorder.service", lambda: unit("deploy/qodo-recorder.service")),
         "audit-unit": ("audit.conf", audit_unit),
