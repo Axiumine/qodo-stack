@@ -106,6 +106,14 @@ CLIENT = "qodo_dispatcher_client_requests_total"
 LAST_REQUEST = "qodo_dispatcher_client_last_request_timestamp_seconds"
 ORG = " Every repository of the organisation that sends its events to the webhook receiver; nothing before the receiver was set up."
 REVIEW_LABEL = 'label="pr-agent"'          # the runner label of the review jobs
+# The columns of the table of the latest reviews, (column of qodo.reviews, header): the query and the list of the columns that can be hidden.
+REVIEW_COLUMNS = [("job_completed_at", "finished"), ("repo", "repository"), ("pr_number", "PR"), ("conclusion", "result"), ("first_model", "first model"),
+                  ("second_model", "second model"), ("loaded_at_start", "loaded at start"), ("loaded_at_end", "loaded at end"),
+                  ("runner_wait_s", "runner wait s"), ("job_total_s", "total s"), ("first_model_s", "first model s"), ("load_s", "load s"),
+                  ("unload_s", "unload s"), ("second_model_s", "second model s"), ("queue_wait_s", "queue s"), ("other_s", "other s"),
+                  ("requests", "requests"), ("ambiguous", "overlaps another run")]
+NOTHING_HIDDEN = "(none)"          # a variable always has a value: this one is no column, so nothing is hidden
+LINK_REPOSITORY = "link repository"          # a second copy of the repository, never shown: the PR link works when the repository column is hidden
 
 
 def build():
@@ -173,13 +181,16 @@ def build():
         "One bar per review, stacked: the run time split into the first model, loading and unloading, the second model, the wait in the queue and the rest (PR-Agent reading the pull request and posting).",
         {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
         {"custom": {"drawStyle": "bars", "fillOpacity": 70, "stacking": {"mode": "normal"}, "barAlignment": 0, "lineWidth": 0}}, source=PG)
-    add("table", "Latest reviews", 24, 10, [sql(
-        'SELECT job_completed_at AS "finished", repo AS "repository", pr_number AS "PR", conclusion AS "result", first_model AS "first model", '
-        'second_model AS "second model", loaded_at_start AS "loaded at start", loaded_at_end AS "loaded at end", runner_wait_s AS "runner wait s", '
-        'job_total_s AS "total s", first_model_s AS "first model s", load_s AS "load s", unload_s AS "unload s", second_model_s AS "second model s", '
-        'queue_wait_s AS "queue s", other_s AS "other s", requests AS "requests", ambiguous AS "overlaps another run" '
-        f"FROM qodo.reviews WHERE {when} ORDER BY job_completed_at DESC LIMIT 100")], description="Loaded at start and at end: the model the router had loaded when the job began and ended.",
-        options={"showHeader": True}, source=PG)
+    columns = ", ".join(f'{column} AS "{header}"' for column, header in [*REVIEW_COLUMNS, ("repo", LINK_REPOSITORY)])
+    add("table", "Latest reviews", 24, 10, [sql(f"SELECT {columns} FROM qodo.reviews WHERE {when} ORDER BY job_completed_at DESC LIMIT 100")],
+        description="Loaded at start and at end: the model the router had loaded when the job began and ended. The PR number opens the pull request on GitHub. "
+                    "Each column header has a filter; the list Hide columns at the top of the dashboard hides columns.",
+        options={"showHeader": True}, defaults={"custom": {"filterable": True}}, source=PG)
+    panels[-1]["fieldConfig"]["overrides"] = [
+        {"matcher": {"id": "byName", "options": "PR"}, "properties": [{"id": "links", "value": [
+            {"title": "Open the pull request on GitHub", "url": f'https://github.com/${{__data.fields["{LINK_REPOSITORY}"]}}/pull/${{__value.raw}}', "targetBlank": True}]}]},
+        {"matcher": {"id": "byName", "options": LINK_REPOSITORY}, "properties": [{"id": "custom.hideFrom.viz", "value": True}]}]
+    panels[-1]["transformations"] = [{"id": "filterFieldsByName", "options": {"byVariable": True, "exclude": {"variable": "$hide_columns"}}}]
     add("timeseries", "Time to load a model", 12, 8, [sql(
         'WITH e AS (SELECT ts, model, to_status, lead(ts) OVER (PARTITION BY model ORDER BY ts) AS next_ts FROM qodo.model_events) '
         'SELECT ts AS "time", model, extract(epoch FROM next_ts - ts) AS "seconds" FROM e WHERE to_status = \'loading\' AND next_ts IS NOT NULL AND $__timeFilter(ts) ORDER BY 1',
@@ -292,6 +303,9 @@ def build():
             {"name": "prometheus", "label": "Prometheus", "type": "datasource", "query": "prometheus", "current": {}},
             {"name": "gpu_host", "label": "GPU host", "type": "query", "datasource": PROM, "refresh": 1,
              "query": "label_values(DCGM_FI_DEV_FB_USED, instance)", "definition": "label_values(DCGM_FI_DEV_FB_USED, instance)", "current": {}},
+            {"name": "hide_columns", "label": "Hide columns (Latest reviews)", "type": "custom", "multi": True, "includeAll": False,
+             "query": ",".join([NOTHING_HIDDEN, *(header for _, header in REVIEW_COLUMNS)]),
+             "current": {"text": [NOTHING_HIDDEN], "value": [NOTHING_HIDDEN]}},
         ]},
         "panels": panels,
     }

@@ -62,6 +62,25 @@ class DashboardTest(unittest.TestCase):
             for expr in expressions(panel(title)):
                 self.assertTrue(expr.endswith(" or vector(0)"), (title, expr))
 
+    def test_the_latest_reviews_link_to_the_pull_request_and_every_column_can_be_filtered(self):
+        p = panel("Latest reviews")
+        self.assertTrue(p["fieldConfig"]["defaults"]["custom"]["filterable"])
+        link, hidden = p["fieldConfig"]["overrides"]
+        self.assertEqual(link["matcher"], {"id": "byName", "options": "PR"})
+        self.assertEqual(link["properties"][0]["value"][0]["url"], 'https://github.com/${__data.fields["link repository"]}/pull/${__value.raw}')
+        self.assertEqual(hidden["matcher"], {"id": "byName", "options": "link repository"})
+        self.assertEqual(hidden["properties"], [{"id": "custom.hideFrom.viz", "value": True}])
+        self.assertIn('repo AS "link repository"', p["targets"][0]["rawSql"])
+
+    def test_every_column_of_the_latest_reviews_can_be_hidden(self):
+        p = panel("Latest reviews")
+        self.assertEqual(p["transformations"], [{"id": "filterFieldsByName", "options": {"byVariable": True, "exclude": {"variable": "$hide_columns"}}}])
+        variable, = [v for v in DASHBOARD["templating"]["list"] if v["name"] == "hide_columns"]
+        offered = variable["query"].split(",")
+        self.assertEqual(variable["current"]["value"], offered[:1])                                  # nothing hidden at first
+        shown = re.findall(r'AS "([^"]+)"', p["targets"][0]["rawSql"])
+        self.assertEqual(offered[1:], [name for name in shown if name != "link repository"])         # the repository too: the link has its own copy
+
     def test_the_queue_panel_says_what_it_counts(self):
         p = panel("Queued jobs")
         self.assertEqual(expressions(p), ["sum(qodo_github_jobs_queued)"])
