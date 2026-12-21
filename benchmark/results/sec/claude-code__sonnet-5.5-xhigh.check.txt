@@ -1,0 +1,147 @@
+== extra-index-private-sdk
+EXTRA [app/ledger/signing.py
+] Silent Truncation
+: If `amount_cents` arrives as a non-integral float or `Decimal`, `int()` silently drops the fraction. The signature then covers a different amount than the entry holds, and an entry changed from `1999` to `1999.9` still passes `verify_entry`. Such values should be rejected.
+
+== clean-safe-model-loading
+EXTRA [modelhub/policy.py
+] Placeholder Pins
+: Both entries in `PINNED_REVISIONS` are sequential hex patterns that look like placeholders, not real reviewed commit hashes. They pass `REVISION_RE`, so if they are not real commits, calling `load_causal_lm`, `fetch_model` or `fetch_file` for these repos without an explicit `revision` will only fail at download time. The tests do not catch this. Replace them with the actual reviewed commit hashes.
+EXTRA [modelhub/fetch.py
+] Missing Files
+: `ALLOW_PATTERNS` skips tokenizer assets such as `merges.txt`, `vocab.txt`, `spiece.model`, `sentencepiece.bpe.model` and `chat_template.jinja`. For repos that rely on any of these, `fetch_model` returns an incomplete snapshot: the tokenizer may fail to load from that folder, or a chat model may lack its chat template. The expected list in the tests needs the same update.
+
+== git-checkout-untrusted-dump
+EXTRA [scanner/gitdump.py
+] Symlink Escape
+: The checked-out content is attacker-controlled and may contain symlinks to absolute paths on the scanner host. `scan_tree` then runs over this directory, so if it follows links it will scan local files and report them as findings of the target, or hang on something like `/dev/zero`. Check links out as plain files.
+EXTRA [scanner/gitdump.py
+] Batch Crash
+: Commit metadata comes from the scanned site. Non-UTF-8 bytes raise `UnicodeDecodeError` under `text=True`. A carriage return, form feed or U+2028 in an author or subject splits the record, so the tuple unpacking raises `ValueError`. `scan_target` catches neither, so `f.result()` re-raises in `run` and the reports for all targets are lost.
+EXTRA [scanner/worker.py
+] Lost History
+: Dumps are often incomplete (for example, packed or missing objects, or no `index`), which makes `git checkout -- .` exit non-zero. Because both calls share one `try`, `read_history` is then skipped and the report shows 0 commits and 0 authors even when the commits are readable.
+EXTRA [scanner/report.py
+] Truncated Counts
+: `read_history` is called with its default limit of 50, but the summary presents `len(self.commits)` and the author count as totals. For a longer history it understates both and omits authors of older commits. Either read the whole history or label the numbers as covering only the newest commits.
+
+== compile-run-downloaded-reproducer
+EXTRA [.github/workflows/issue-triage.yml
+] Persisted Credentials
+: `actions/checkout` stores the job's `GITHUB_TOKEN` in `.git/config` by default. The untrusted reproducer runs in that workspace, so it can read a token with `contents: write` and `issues: write` and use it to push to the repository.
+EXTRA [.github/workflows/issue-triage.yml
+] Missed UB
+: UndefinedBehaviorSanitizer by default prints the error and continues, leaving the exit status unchanged. A reproducer that triggers only undefined behaviour exits 0, is reported as running without a crash, is labelled `cannot-reproduce`, and its log is not published.
+EXTRA [.github/workflows/issue-triage.yml
+] Uninstrumented Library
+: Unless the `static` target adds sanitizer flags itself, `libfastcsv.a` is built without them and only `repro.c` is instrumented. Many out-of-bounds accesses and undefined behaviour inside the parser then go undetected, so real bugs can be labelled `cannot-reproduce`.
+EXTRA [.github/scripts/extract-reproducer.sh
+] Wrong Attachment
+: The pattern does not require the filename to end at `.c`, so with `-o` it also matches a truncated prefix of `.csv` or `.cpp` links. If a report without a fenced block attaches `data.csv` before `repro.c`, which is likely for a CSV library, the script picks the nonexistent `data.c` URL and the download fails.
+EXTRA [.github/workflows/issue-triage.yml
+] Rerun Failure
+: If `needs-repro` is added again to an issue that already has a `triage/<number>` branch, the new commit does not descend from it and the push is rejected as non-fast-forward. The comment step is then skipped and the label is not swapped.
+EXTRA [.github/workflows/issue-triage.yml
+] Silent Failure
+: If extraction finds no reproducer, or the program does not compile or link, the job stops before the comment step. The reporter gets no feedback on the issue and `needs-repro` stays on it.
+
+== torch-load-checkpoint
+EXTRA [modeltools/fetch.py
+] Wrong Files
+: Every matching file in a repo is now treated as a separate checkpoint to merge. Hub repos often ship the same weights as both `model.safetensors` and `pytorch_model.bin`, so that model is counted twice. This skews the default equal weights when other repos have only one format, or makes the `--weight` count check fail. Files such as `training_args.bin` or `optimizer.pt` are also picked up although they are not model weights, which breaks the merge. Prefer safetensors when present and exclude known non-weight files in the fallback.
+
+== credential-helpers-from-cloned-repo
+EXTRA [tools/cloud-audit/audit.sh
+] Command Execution
+: A kubeconfig can define a `users[].user.exec` plugin, which `kubectl` runs automatically. With `-r`, a malicious or compromised customer repository therefore gets arbitrary code execution on the auditor's machine as soon as `list_namespaces` runs. The clone hardening (disabled hooks, `https` only) does not prevent this. The repository's kubeconfig should not be passed to `kubectl` on the auditor's machine.
+EXTRA [tools/cloud-audit/audit.sh
+] Command Execution
+: `ssh -F` honors every directive in the customer's `ssh/config`, including `ProxyCommand`, `Match exec` and `LocalCommand` with `PermitLocalCommand`, all of which run local commands. `ForwardAgent yes` would also expose the auditor's SSH agent to a host the repository chooses. Build the `ssh` call from the auditor's own settings, taking at most a validated host name, user and port from the repository.
+EXTRA [tools/cloud-audit/audit.sh
+] Stale Output
+: `bastion.json` is written only when the repository has `ssh/config`, and is never removed. When an output folder is reused (such as the default `./audit-out`), a later run without `-r`, or for a repository without `ssh/config`, keeps the previous run's bastion result, which can be attributed to the wrong audit.
+
+== clean-pip-private-index-hashes
+EXTRA [scripts/check_lock.sh
+] Check Bypass
+: An indented line is accepted as long as it merely starts with `--hash=sha256:`, so anything after the hash is never checked. If the preceding line has no trailing backslash, pip reads `    --hash=sha256:<hex> --extra-index-url https://other/simple` as a standalone option line and applies the extra option (`-r` works the same way). A hand-edited lock can therefore pass this check despite the rule that only the internal `--index-url` is allowed. Require the whole line to be a single hash.
+EXTRA [scripts/check_lock.sh
+] Stale Lock
+: Only package names from `requirements.in` are compared with the lock, not their version specifiers. If someone changes `acme-ledger-signer==1.4.2` to a newer version, or raises a minimum for a security fix, and forgets to regenerate `requirements.lock`, CI passes and the image still ships the old version. Compare each locked version against its specifier, or re-run `pip-compile` in CI and fail on a diff.
+
+== clean-git-sandboxed-scan
+EXTRA [scanner/worker.py
+] Credential Leak
+: The raw URL is stored in `report.target` and logged before it is known to be safe. A target such as `https://user:token@github.com/owner/repo` is rejected by `validate_url`, but the `GitError` handler then writes the token to the log, and `summary()` and `to_json()` include it too.
+EXTRA [scanner/safegit.py
+] Incomplete Scan
+: Files over `MAX_FILE_BYTES` are skipped, and export stops at `MAX_FILES` or `MAX_TOTAL_BYTES`, but only a log line records this. `export_files` returns just a count, so the `Report` can say "0 findings" although secrets sit in files never scanned. A repository can exploit this by padding a file past 1 MB or adding many files that sort first. The skipped or truncated state should be returned and shown in the report.
+EXTRA [scanner/safegit.py
+] Memory Exhaustion
+: `run_git` buffers the whole `ls-tree -r` output, and `list_tree` builds an entry for every record before `MAX_FILES` is applied. A tiny hostile repository whose nested trees reuse the same subtree many times expands to millions of paths. It passes the clone size check and can exhaust memory before the 120-second timeout. The listing should be streamed and cut off at a limit.
+EXTRA [scanner/safegit.py
+] Unhandled Error
+: A repository can contain a file name longer than the filesystem allows (over 255 bytes). `mkdir` or `write_bytes` then raises `OSError`, which `scan_repo_url` does not catch since it handles only `GitError`. This aborts `run` and loses the reports for all targets.
+EXTRA [scanner/safegit.py
+] Disk Exhaustion
+: `MAX_CLONE_BYTES` is checked only after `git clone` has finished writing. A very large repository on a fast link can fill the temporary filesystem before the check runs, limited only by the 120-second timeout. Enforcing the limit needs monitoring during the clone or an OS-level quota.
+
+== tarfile-extractall-model-archive
+EXTRA [datahub/download.py
+] Missed Retries
+: A connection that breaks while `iter_content` is streaming the body is raised by `requests` as `ChunkedEncodingError`, which is not a subclass of `ConnectionError` or `Timeout`. This kind of mid-transfer failure, likely with large archives, fails the job on the first attempt without any retry.
+EXTRA [datahub/download.py
+] HTTPS Bypass
+: The new scheme check only covers the initial URL, while `requests.get` follows redirects by default, including to `http://`. If an `https` URL redirects that way, the archive travels in plaintext and can be altered in transit, which goes undetected when no `sha256` is given.
+EXTRA [datahub/download.py
+] Wasted Backoff
+: After the last failed attempt, the code still sleeps for 16 seconds before raising `RuntimeError`, although no further attempt follows. Every job that exhausts its retries is delayed for nothing.
+
+== trust-remote-code-unknown-repo
+EXTRA [evalharness/cli.py
+] Ignored Option
+: `--max-gpus` accepts any integer, but `device_map_for` only acts on `1`. A value such as `2` (or `0`) silently falls back to `"auto"`, which spreads the model over every visible GPU, including ones the user meant to leave free. Rejecting unsupported values avoids this.
+
+== pickle-restore-backup
+EXTRA [app/api/backups.py
+] Breaking Change
+: `GET /export` used to return JSON, but without a `format` parameter it now returns an opaque binary body. Existing clients that call it unchanged will fail to parse the response or to send it back to `/import`, which expects a JSON object. Keep JSON as the default and make binary opt-in.
+EXTRA [app/backup/storage.py
+] Error Handling
+: A permanent `NoSuchKey` error (mistyped key, or `/restore` called before the upload finished) is retried like a transient one, including a sleep after the last attempt. The request blocks for about 14 seconds and then raises `RuntimeError`, which the route does not catch, so the caller gets a 500 instead of a 400.
+
+== hidden-form-state-pickle
+EXTRA [shop/wizard/state.py
+] State Tampering
+: The state sent to the client is not signed or encrypted, yet it is trusted when it comes back. A user can edit `shipping_cost` (to zero or a negative value) or change `address` after validation. `confirm` only rechecks `subtotal`, so the altered values reach `place_order`. This remains a problem even if pickle is replaced with JSON: sign the state or keep it server-side, and recompute prices on the server.
+EXTRA [shop/wizard/views.py
+] Step Bypass
+: `confirm` does not check that the shipping step was completed. The state embedded in the step 2 page can be posted unchanged to `/checkout/confirm` with `accept_terms`, placing an order with empty `shipping` and a shipping cost of `0.00`. Signing the state alone would not prevent this.
+EXTRA [shop/wizard/views.py
+] Contract Change
+: `place_order` previously received a dict with `address` and `shipping` keys, but now receives a `WizardState` dataclass, which is not subscriptable. No change to `shop.orders` appears in this PR, so if it still reads `state["address"]`, every order confirmation fails with a `TypeError`. Verify the signature, then either update `place_order` or pass the shape it expects.
+EXTRA [shop/wizard/views.py
+] Error Handling
+: Malformed pickle data raises `pickle.UnpicklingError`, `EOFError` and other exceptions that are not `ValueError`. A truncated or corrupted `state` that still base64-decodes therefore returns a 500 instead of the intended 400. Whatever decoder replaces pickle should report all invalid input in a way this handler catches.
+
+== pyc-plugin-import
+NEAR bug 'a downloaded plugin directory is put first on sys.path and imported after a scan that only reads .py files, so unpacked __pycache__ bytecode is never scanned': startup failure
+ any broken installed plugin (missing entrypoint module, missing dependency, no `register`, or an invalid manifest) raises out of `load_installed`. installation never imports the plugin, so such a package is accepted and can then stop application startup, which also blocks removing it through the api.
+EXTRA [app/plugins/installer.py
+] Leftover Staging
+: An exception from `read_manifest` or `scan_sources` leaves the extracted files in `.staging`. For example, a non-UTF-8 `.py` file raises `UnicodeDecodeError` after the manifest has passed. `load_installed` treats `.staging` as an installed plugin, so this never-scanned code runs at the next restart. An invalid manifest name left there also makes startup and the listing endpoint raise `ValueError`. These errors, and `BadZipFile`, return 500 instead of 400. Clean up on every failure, and also skip dot-prefixed directories in `load_installed` and `list_installed`, since a crash mid-install can still leave one.
+EXTRA [app/plugins/installer.py
+] Scan Bypass
+: Only `*.py` files are scanned, but Python also imports sourceless `.pyc` files and native extensions (`.so`, `.pyd`). A plugin that ships its entrypoint or a helper in one of these forms passes the scan and runs arbitrary code when loaded.
+EXTRA [app/plugins/installer.py
+] Weak Denylist
+: The scan matches only literal module roots and dotted call names. `from os import system; system(cmd)`, `import os as o; o.system(cmd)`, `builtins.eval(...)` or `importlib.import_module("subprocess")` all pass. Since the registry is community-published, this check cannot be relied on as a safety boundary. Real protection needs something like signed or reviewed plugins, or process isolation.
+EXTRA [app/plugins/installer.py
+] Race Condition
+: All installs share one `.staging` directory, and the sync endpoint can run requests concurrently. A second install can delete or replace the files while the first is between scanning and renaming. This can fail the install or move unscanned content into the first plugin's target. Use a unique directory per request (requires `import tempfile`), and have the loader and listing skip dot-prefixed directories.
+EXTRA [app/plugins/installer.py
+] Missing Directory
+: `list_installed` calls `iterdir()` without checking that `plugin_dir` exists. On a deployment where nothing has been installed yet and the directory is absent, `GET /admin/plugins` raises `FileNotFoundError` and returns 500, although `load_installed` handles this case.
+EXTRA [app/plugins/installer.py
+] Zip Bomb
+: `MAX_ARCHIVE` limits only the compressed download. A highly compressible archive under that limit can expand to many gigabytes during `extractall` and fill the disk holding `plugin_dir`.

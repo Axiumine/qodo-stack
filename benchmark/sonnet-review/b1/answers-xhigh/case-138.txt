@@ -1,0 +1,27 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        url.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The PR deletes `_install_safe_redirect_stripping` and its helpers, and `fetch()` now uses a plain `httpx.Client(**client_kwargs)` while `follow_redirects` is still `True`. httpx only strips `Authorization` and `Cookie` on a cross-origin redirect. Any other credential header a caller sets, such as Redfish's `X-Auth-Token` or an API key, is now forwarded to the redirect target. A malicious or compromised BMC or endpoint can answer with a 30x to an attacker-controlled host and capture the session token. The removed comment block documented exactly this case. The new `build_url` in `redfish.py` only validates `@odata.id` paths and does not cover redirects, so the PR re-opens the leak it is meant to close. If the removal is intentional, `follow_redirects` should be disabled or the header stripping kept. Restoring the removed helpers is more than 10 lines, so no inline fix is given.
+      start_line: 486
+      end_line: 486
+    - relevant_file: |
+        url.py
+      issue_header: |
+        Version Regression
+      issue_content: |
+        `__version__` moves backwards from `2026070700` to `2026070301`. The PR also bumps `redfish.py` forward to `2026070700`, so the two stamps look swapped. This suggests `url.py` was reverted to an older snapshot, which matches the dropped redirect hardening. Any version-based tracking of the lib will see a downgrade, and the stamp no longer identifies which `url.py` code is deployed. If the change is intentional, the stamp should still be bumped past the previous value.
+      start_line: 14
+      end_line: 14
+      existing_code: |
+        __version__ = '2026070301'
+      improved_code: |
+        __version__ = '2026070701'
+  security_concerns: |
+    Sensitive information exposure: removing the cross-origin redirect header stripping in `url.py` while `follow_redirects` stays enabled means credential headers other than `Authorization` and `Cookie` (for example the Redfish `X-Auth-Token` session token or API keys) are forwarded to any host a server redirects to. A malicious or compromised endpoint can return a 30x pointing at an attacker host and harvest the token. The new `build_url` check on `@odata.id` does not mitigate this redirect path.

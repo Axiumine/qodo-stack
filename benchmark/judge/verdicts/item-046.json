@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "Line 64 now does types.includes(type) without the removed type.toLowerCase(), so a mixed-case Content-Type (which a cross-origin simple fetch may send) no longer matches the lowercase form types and any origin/CSRF check built on this helper would be skipped."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The removed toLowerCase() on line 64 makes the comparison case-sensitive, a real regression for media types like Application/JSON, but the practical impact on legitimate clients is small since most send lowercase."}
+]

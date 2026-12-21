@@ -1,0 +1,7 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "repository.ts line 61 uses query.page * limit while pages start at 1, so page 1 skips the first 20 orders."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "The default GET /orders runs with OFFSET 20 because offset is page * limit with a 1-based page, so the first page is unreachable."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "offset = query.page * limit at line 61 skips one full page on every request, contradicting the documented first page 1."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "With 1-based pages the offset must be (page - 1) * limit; line 61 returns rows 21-40 for page 1."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "page defaults to 1 and line 61 multiplies it by limit, so the newest orders are never returned."}
+]

@@ -1,0 +1,240 @@
+{
+ "cache-invalidation-bulk-path": null,
+ "clean-ci-quoted-shell": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-cors-url-parse": null,
+ "clean-money-integer-cents": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/billing/money.ts\n",
+    "issue_header": "Inconsistent Validation\n",
+    "issue_content": "The `sumCents` function only validates the total sum, not individual values. If you pass `[-1, 2]`, it returns 1 without throwing, even though -1 is an invalid cents value. This allows invalid data to silently pass through.\n",
+    "start_line": 29,
+    "end_line": 33,
+    "existing_code": "export function sumCents(values: number[]): number {\n  const total = values.reduce((sum, value) => sum + value, 0)\n  assertCents(total)\n  return total\n}\n",
+    "improved_code": "export function sumCents(values: number[]): number {\n  const total = values.reduce((sum, value) => {\n    assertCents(value)\n    return sum + value\n  }, 0)\n  assertCents(total)\n  return total\n}\n"
+   },
+   {
+    "relevant_file": "src/billing/money.ts\n",
+    "issue_header": "Regex Too Restrictive\n",
+    "issue_content": "The `DECIMAL_AMOUNT` regex `/^(\\d{1,9})(?:\\.(\\d{1,2}))?$/` only allows 1-9 digits before the decimal, limiting parseable amounts to ~99 billion cents. But `MAX_CENTS` is 1 trillion cents (10 billion dollars). This means `toCents` cannot parse valid amounts like '10000000000.00' (10 billion dollars), creating an inconsistency between the parser and validator.\n",
+    "start_line": 6,
+    "end_line": 6,
+    "existing_code": "const DECIMAL_AMOUNT = /^(\\d{1,9})(?:\\.(\\d{1,2}))?$/\n",
+    "improved_code": "const DECIMAL_AMOUNT = /^(\\d{1,12})(?:\\.(\\d{1,2}))?$/\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "clean-python-list-materialised": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "reports/export_invoices.py\n",
+    "issue_header": "Indentation Bug\n",
+    "issue_content": "The `writer.writeheader()` and `writer.writerows(rows)` calls in `write_chunk` have incorrect indentation (9 spaces instead of 8), placing them outside the `with` block. This will cause an IndentationError when the code runs.\n",
+    "start_line": 33,
+    "end_line": 34,
+    "existing_code": "writer.writeheader()\nwriter.writerows(rows)\n",
+    "improved_code": "writer.writeheader()\nwriter.writerows(rows)\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "clean-rn-hooks-refactor": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-sort-whitelist": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/orders/repository.ts\n",
+    "issue_header": "SQL Parameter Type Issue\n",
+    "issue_content": "The buildWhere function pushes an array (filters.statuses) directly as a parameter for use with ANY() in PostgreSQL. While the pg driver can handle array parameters, the params array is typed as unknown[], which loses type safety. More critically, the query construction relies on the database driver properly serializing the array parameter. If the driver doesn't handle this correctly, the query will fail or return incorrect results.\n",
+    "start_line": 6,
+    "end_line": 22,
+    "existing_code": "function buildWhere(orgId: string, filters: OrderFilters) {\n  const params: unknown[] = [orgId]\n  const clauses = ['o.org_id = $1']\n  if (filters.statuses.length > 0) {\n    params.push(filters.statuses)\n    clauses.push(`o.status = ANY($${params.length})`)\n  }\n  if (filters.from) {\n    params.push(filters.from)\n    clauses.push(`o.created_at >= $${params.length}`)\n  }\n  if (filters.to) {\n    params.push(filters.to)\n    clauses.push(`o.created_at < $${params.length}`)\n  }\n  return { where: clauses.join(' AND '), params }\n}\n",
+    "improved_code": "function buildWhere(orgId: string, filters: OrderFilters) {\n  const params: (string | Date)[] = [orgId]\n  const clauses = ['o.org_id = $1']\n  if (filters.statuses.length > 0) {\n    params.push(filters.statuses.join(','))\n    clauses.push(`o.status = ANY(string_to_array($${params.length}, ','))`\n  }\n  if (filters.from) {\n    params.push(filters.from)\n    clauses.push(`o.created_at >= $${params.length}`)\n  }\n  if (filters.to) {\n    params.push(filters.to)\n    clauses.push(`o.created_at < $${params.length}`)\n  }\n  return { where: clauses.join(' AND '), params }\n}\n"
+   },
+   {
+    "relevant_file": "src/orders/filters.ts\n",
+    "issue_header": "Null Handling in parseDate\n",
+    "issue_content": "The parseDate function only checks for undefined and empty string, but does not handle null values. If a query parameter is explicitly set to null, the function will attempt to create a Date from the string \"null\", resulting in an invalid date that throws a FilterError. This could cause unexpected validation failures for legitimate requests.\n",
+    "start_line": 12,
+    "end_line": 21,
+    "existing_code": "function parseDate(raw: unknown, name: string): Date | undefined {\n  if (raw === undefined || raw === '') {\n    return undefined\n  }\n  const date = new Date(String(raw))\n  if (Number.isNaN(date.getTime())) {\n    throw new FilterError(`${name} is not a valid date`)\n  }\n  return date\n}\n",
+    "improved_code": "function parseDate(raw: unknown, name: string): Date | undefined {\n  if (raw === undefined || raw === null || raw === '') {\n    return undefined\n  }\n  const date = new Date(String(raw))\n  if (Number.isNaN(date.getTime())) {\n    throw new FilterError(`${name} is not a valid date`)\n  }\n  return date\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "clean-ssrf-guarded-webhook": null,
+ "clean-upsert-membership": null,
+ "cors-regex-unanchored": null,
+ "cursor-equal-timestamps": null,
+ "dst-day-boundary": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/reports/queries.ts\n",
+    "issue_header": "Logic Bug\n",
+    "issue_content": "Both `meter` and `meters` filters can be applied simultaneously when both are provided, leading to a query with conflicting WHERE conditions. The code uses two independent `if` statements instead of `if-else if`, so if a caller provides both `filter.meter` and `filter.meters`, both conditions get added to the query, which is likely unintended behavior.\n",
+    "start_line": 17,
+    "end_line": 24,
+    "existing_code": "if (filter.meter) {\n  params.push(filter.meter)\n  where.push(`meter = $${params.length}`)\n}\nif (filter.meters && filter.meters.length > 0) {\n  params.push(filter.meters)\n  where.push(`meter = ANY($${params.length})`)\n}\n",
+    "improved_code": "if (filter.meter) {\n  params.push(filter.meter)\n  where.push(`meter = $${params.length}`)\n} else if (filter.meters && filter.meters.length > 0) {\n  params.push(filter.meters)\n  where.push(`meter = ANY($${params.length})`)\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "email-case-uniqueness": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/auth/users.ts\n",
+    "issue_header": "Inconsistent Email Normalization\n",
+    "issue_content": "The registerUser function only trims the email (input.email.trim()) but does not lowercase it, while normalizeEmail performs both trim and lowercase. This inconsistency means emails like 'Ann@example.com' and 'ann@example.com' would be treated as different addresses, potentially allowing duplicate registrations. The unique database index won't prevent this since it's case-sensitive.\n",
+    "start_line": 43,
+    "end_line": 44,
+    "existing_code": "const email = input.email.trim()\nconst existing = await findByEmail(email)\n",
+    "improved_code": "const email = normalizeEmail(input.email)\nconst existing = await findByEmail(email)\n"
+   },
+   {
+    "relevant_file": "src/auth/users.ts\n",
+    "issue_header": "Missing Null Check\n",
+    "issue_content": "The changeEmail function returns rows[0] without verifying it exists. If the user ID doesn't exist in the database, the UPDATE query returns an empty array, causing rows[0] to be undefined. This violates the function's return type Promise<User> and could cause runtime errors for callers.\n",
+    "start_line": 66,
+    "end_line": 71,
+    "existing_code": "const { rows } = await db.query(\n  `UPDATE users SET email = $2, email_verified = false, updated_at = now() WHERE id = $1 RETURNING ${USER_COLUMNS}`,\n  [userId, email],\n)\nlog.info({ userId }, 'email address changed')\nreturn rows[0]\n",
+    "improved_code": "const { rows } = await db.query(\n  `UPDATE users SET email = $2, email_verified = false, updated_at = now() WHERE id = $1 RETURNING ${USER_COLUMNS}`,\n  [userId, email],\n)\nif (!rows[0]) {\n  throw new Error('User not found')\n}\nlog.info({ userId }, 'email address changed')\nreturn rows[0]\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "gha-github-script-injection": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": ".github/workflows/pr-triage.yml\n",
+    "issue_header": "Inconsistent Type Validation\n",
+    "issue_content": "The branch name validation regex only allows types 'feat|fix|chore|docs|refactor', but the PR title classification in triage.js allows 'feat|fix|docs|chore|refactor|test|ci|perf'. This inconsistency means a branch like 'ci/setup-ci' would trigger a warning even though the PR title could be validly classified as 'ci'. The branch name validation should include all types that are valid for PR title classification.\n",
+    "start_line": 26,
+    "end_line": 28,
+    "existing_code": "if [[ ! \"$HEAD_REF\" =~ ^(feat|fix|chore|docs|refactor)/[a-z0-9._-]+$ ]]; then\n  echo \"::warning title=Branch name::'$HEAD_REF' does not follow type/slug\"\nfi\n",
+    "improved_code": "if [[ ! \"$HEAD_REF\" =~ ^(feat|fix|chore|docs|refactor|test|ci|perf)/[a-z0-9._-]+$ ]]; then\n  echo \"::warning title=Branch name::'$HEAD_REF' does not follow type/slug\"\nfi\n"
+   },
+   {
+    "relevant_file": ".github/scripts/triage.js\n",
+    "issue_header": "Missing Null/Undefined Handling\n",
+    "issue_content": "The classify function uses String(title).trim() which converts null/undefined to the strings 'null'/'undefined' instead of returning 'unknown'. While this doesn't cause a crash, it's semantically incorrect - null/undefined titles should return 'unknown' rather than being processed as strings.\n",
+    "start_line": 5,
+    "end_line": 7,
+    "existing_code": "function classify(title) {\n  const match = CONVENTIONAL.exec(String(title).trim())\n  return match ? match[1] : 'unknown'\n}\n",
+    "improved_code": "function classify(title) {\n  if (title == null) return 'unknown'\n  const match = CONVENTIONAL.exec(String(title).trim())\n  return match ? match[1] : 'unknown'\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "jwt-aud-includes-substring": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/auth/middleware.ts\n",
+    "issue_header": "Missing Return Statement\n",
+    "issue_content": "In the catch block, when an unexpected error occurs (not a TokenError), the code sends a 500 response but does not return. This could cause the function to continue executing after the response has been sent, potentially leading to unexpected behavior or errors in more complex scenarios.\n",
+    "start_line": 28,
+    "end_line": 28,
+    "existing_code": "res.status(500).json({ error: 'internal_error' })\n",
+    "improved_code": "return res.status(500).json({ error: 'internal_error' })\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "money-cents-float": null,
+ "non-idempotent-payment-retry": null,
+ "order-by-injection": null,
+ "promise-all-partial-failure": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/checkout/checkout.ts\n",
+    "issue_header": "Missing Refund Logic\n",
+    "issue_content": "When createShipment fails after chargeCustomer succeeds, the payment is not refunded. The old code had explicit refundPayment logic in the shipment failure case, but the new code removed this. This could lead to customers being charged for orders that fail to ship.\n",
+    "start_line": 19,
+    "end_line": 26,
+    "existing_code": "const [, payment, shipment] = await Promise.all([\n  reserveStock(order.id, order.lines),\n  chargeCustomer(order),\n  createShipment(order),\n])\nawait orders.markPaid(order.id, payment.id, shipment.trackingCode)\ntimer.stop('ok')\nreturn { orderId: order.id, paymentId: payment.id, trackingCode: shipment.trackingCode }\n",
+    "improved_code": "const [, payment, shipment] = await Promise.all([\n  reserveStock(order.id, order.lines),\n  chargeCustomer(order),\n  createShipment(order),\n])\nawait orders.markPaid(order.id, payment.id, shipment.trackingCode)\ntimer.stop('ok')\nreturn { orderId: order.id, paymentId: payment.id, trackingCode: shipment.trackingCode }\n"
+   },
+   {
+    "relevant_file": "src/checkout/checkout.ts\n",
+    "issue_header": "Race Condition in Parallel Execution\n",
+    "issue_content": "Using Promise.all for reserveStock, chargeCustomer, and createShipment creates a race condition. If reserveStock fails, chargeCustomer and createShipment may still execute, potentially charging the customer without reserving stock or creating a shipment. The old sequential approach prevented this.\n",
+    "start_line": 19,
+    "end_line": 23,
+    "existing_code": "const [, payment, shipment] = await Promise.all([\n  reserveStock(order.id, order.lines),\n  chargeCustomer(order),\n  createShipment(order),\n])\n",
+    "improved_code": "const [, payment, shipment] = await Promise.all([\n  reserveStock(order.id, order.lines),\n  chargeCustomer(order),\n  createShipment(order),\n])\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "python-generator-twice": null,
+ "rn-stale-effect-deps": null,
+ "shell-rsync-quoted-flags": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/deploy.sh\n",
+    "issue_header": "Command Injection Vulnerability\n",
+    "issue_content": "The DEPLOY_PATH variable is interpolated into an SSH command without proper escaping. If DEPLOY_PATH contains a single quote character, an attacker could break out of the quoting and execute arbitrary commands on the remote host. For example, a DEPLOY_PATH value of `foo'bar` would result in malformed shell syntax.\n",
+    "start_line": 35,
+    "end_line": 35,
+    "existing_code": "ssh \"$DEPLOY_HOST\" \"cd '$DEPLOY_PATH' && npm ci --omit=dev && pm2 reload app\"\n",
+    "improved_code": "ssh \"$DEPLOY_HOST\" \"cd $(printf '%q' \"$DEPLOY_PATH\") && npm ci --omit=dev && pm2 reload app\"\n"
+   },
+   {
+    "relevant_file": "scripts/healthcheck.sh\n",
+    "issue_header": "URL Injection Risk\n",
+    "issue_content": "The HOST variable is used directly in a curl URL without validation or sanitization. If HOST contains special characters or is malformed, it could lead to unexpected behavior or SSRF-like issues. The script should validate that HOST is a valid hostname or IP address before using it.\n",
+    "start_line": 14,
+    "end_line": 14,
+    "existing_code": "if curl --silent --fail --max-time 5 \"http://$HOST/health\" >/dev/null; then\n",
+    "improved_code": "if [[ \"$HOST\" =~ ^[a-zA-Z0-9._-]+$ ]] && curl --silent --fail --max-time 5 \"http://$HOST/health\" >/dev/null; then\n"
+   }
+  ],
+  "security_concerns": "Command Injection: The DEPLOY_PATH variable in deploy.sh (line 35) is interpolated into an SSH command with insufficient escaping. A malicious DEPLOY_PATH value containing shell metacharacters (especially single quotes) could allow arbitrary command execution on the remote host. Additionally, the HOST parameter in both scripts lacks input validation, potentially allowing injection of unexpected values into network operations.\n"
+ },
+ "ssrf-webhook-test": null,
+ "toctou-seat-limit": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/invitations/accept.ts\n",
+    "issue_header": "Missing Null Check\n",
+    "issue_content": "The code queries for an organization's plan and directly accesses orgs[0].plan without checking if the query returned any results. If the organization doesn't exist (e.g., deleted after invitation creation), orgs[0] will be undefined, causing a runtime TypeError when accessing .plan property.\n",
+    "start_line": 28,
+    "end_line": 29,
+    "existing_code": "const { rows: orgs } = await db.query('SELECT plan FROM organizations WHERE id = $1', [invite.orgId])\nconst seatLimit = seatLimitFor(orgs[0].plan)\n",
+    "improved_code": "const { rows: orgs } = await db.query('SELECT plan FROM organizations WHERE id = $1', [invite.orgId])\nif (!orgs[0]) {\n  throw new InvitationError('invalid')\n}\nconst seatLimit = seatLimitFor(orgs[0].plan)\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ }
+}

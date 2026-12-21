@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        app/scheduler.py
+      issue_header: |
+        Late Binding
+      issue_content: |
+        The lambda captures the loop variable `tenant` by reference, not its value at registration time. The hourly jobs run after `register` has looped through the tenants, so with two or more tenants every job syncs the last one and the others are never synced.
+      start_line: 6
+      end_line: 6
+      existing_code: |
+        queue.every_hour(lambda: sync_tenant(tenant))
+      improved_code: |
+        queue.every_hour(lambda tenant=tenant: sync_tenant(tenant))
+  security_concerns: |
+    No
+```

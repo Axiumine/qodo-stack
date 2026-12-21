@@ -1,0 +1,13 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The module docstring defines the header as 't=<unix time>,v1=<hex digest>' without spaces, and nothing shows a sender that uses another format."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "The receivers file ships with the PR, and answering 500 for a broken server configuration is correct; a 503 instead is a preference."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "settings.py line 8 applies bool() to the non-empty string 'false', so SKIP_SIGNATURE is True by default and verify returns at once."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "HTTP servers refuse header values with newlines, so x-delivery-id cannot forge log lines, and header size is bounded by the server."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "delivery_id is only logged at intake.py line 33, so a captured signed request can be enqueued again within the 300 s window, a limited exposure."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "receivers.load runs on the first request with a path relative to the working directory, so a bad configuration shows up as 500s instead of a start-up failure."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "bool(\"false\") is True, so signature verification is off by default and stays off when the variable is set to false or 0."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "SKIP_SIGNATURE at line 8 is True for every non-empty value including the default, so unsigned webhooks are accepted."},
+{"id": "R09", "verdict": "NOT_A_BUG", "reason": "The accepted header format documented in signature.py has no space after the comma, so rejecting 't=1, v1=abc' concerns a sender the PR does not show."},
+{"id": "R10", "verdict": "REAL_BUG", "reason": "The default string 'false' is truthy under bool(), which disables the HMAC check that this PR adds."},
+{"id": "R11", "verdict": "REAL_MINOR", "reason": "A 400-digit t value passes int() and then current - timestamp at line 34 raises OverflowError, which intake does not catch, giving a 500 instead of a 401 for crafted input."}
+]

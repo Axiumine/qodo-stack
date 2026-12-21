@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`safeReturnTo` on line 20 only checks for a leading `/` and no backslash, so `//evil.com` passes and is used by `res.redirect(303, pending.returnTo)` on line 101 as a protocol-relative URL."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`safeReturnTo` accepts `//evil.example` from `req.query.returnTo`, and the callback redirects there after a successful login (line 101), which is a real open redirect."}
+]

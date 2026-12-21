@@ -1,0 +1,22 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/billing/money.ts
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        This only affects very large invoices. `sumCents` accepts a net total up to `MAX_CENTS`, but `buildInvoice` then adds 22% VAT, so `totalCents` can exceed `MAX_CENTS`. `describeInvoice` passes that total to `formatCents`, where `assertCents` throws a `RangeError`. As a result, the invoice route fails for an order whose net amount was accepted (roughly above 8.2 billion currency units).
+      start_line: 49
+      end_line: 49
+      existing_code: |
+        assertCents(cents)
+      improved_code: |
+        // display also covers VAT-inclusive totals, which may exceed MAX_CENTS
+        if (!Number.isSafeInteger(cents) || cents < 0) {
+          throw new RangeError(`not a valid amount in cents: ${cents}`)
+        }
+  security_concerns: |
+    No

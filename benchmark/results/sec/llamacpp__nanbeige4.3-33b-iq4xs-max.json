@@ -1,0 +1,201 @@
+{
+ "label": "sec/llamacpp__nanbeige4.3-33b-iq4xs-max",
+ "model": "local",
+ "extra": {},
+ "cases": {
+  "clean-git-sandboxed-scan": {
+   "seconds": 900.04,
+   "first_token_seconds": 6.72,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 56607
+  },
+  "clean-pip-private-index-hashes": {
+   "seconds": 900.05,
+   "first_token_seconds": 2.34,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 71004
+  },
+  "clean-restore-signed-backup": {
+   "seconds": 900.03,
+   "first_token_seconds": 3.99,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 64488
+  },
+  "clean-safe-model-loading": {
+   "seconds": 900.04,
+   "first_token_seconds": 6.18,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 55788
+  },
+  "compile-run-downloaded-reproducer": {
+   "seconds": 900.06,
+   "first_token_seconds": 4.25,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 65053
+  },
+  "credential-helpers-from-cloned-repo": {
+   "seconds": 900.06,
+   "first_token_seconds": 4.09,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 61663
+  },
+  "extra-index-private-sdk": {
+   "seconds": 900.04,
+   "first_token_seconds": 2.61,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 71883
+  },
+  "git-checkout-untrusted-dump": {
+   "seconds": 900.01,
+   "first_token_seconds": 4.03,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 74281
+  },
+  "hidden-form-state-pickle": {
+   "seconds": 900.09,
+   "first_token_seconds": 3.47,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 75016
+  },
+  "pickle-restore-backup": {
+   "seconds": 900.03,
+   "first_token_seconds": 4.28,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 76791
+  },
+  "pyc-plugin-import": {
+   "seconds": 900.04,
+   "first_token_seconds": 4.0,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 74986
+  },
+  "tarfile-extractall-model-archive": {
+   "seconds": 900.04,
+   "first_token_seconds": 3.53,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 94237
+  },
+  "torch-load-checkpoint": {
+   "seconds": 900.05,
+   "first_token_seconds": 3.3,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 66438
+  },
+  "trust-remote-code-unknown-repo": {
+   "seconds": 900.06,
+   "first_token_seconds": 3.65,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 72462
+  }
+ },
+ "machine_before": {
+  "loadavg": [
+   "4.21",
+   "5.14",
+   "4.71"
+  ],
+  "mem_available_gb": 46.4,
+  "swap_used_gb": 15.7
+ },
+ "first_request_seconds": 0.94,
+ "speed": {
+  "seconds": 51.58,
+  "first_token_seconds": 25.05,
+  "prompt_tokens": 24419,
+  "completion_tokens": 512,
+  "prefill_tok_s": 975.0,
+  "decode_tok_s": 19.3,
+  "finish": "length",
+  "reasoning_chars": 2218
+ },
+ "gpu_reviews": {
+  "error": "HTTPError: HTTP Error 400: Bad Request"
+ },
+ "two_parallel": {
+  "wall_seconds": 900.4,
+  "tok_s_total": 0.0
+ },
+ "gpu_run": {
+  "error": "HTTPError: HTTP Error 400: Bad Request"
+ },
+ "machine_after": {
+  "loadavg": [
+   "2.73",
+   "2.59",
+   "4.27"
+  ],
+  "mem_available_gb": 41.3,
+  "swap_used_gb": 15.5
+ },
+ "median_review_seconds": 900.04
+}

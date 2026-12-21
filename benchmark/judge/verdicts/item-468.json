@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The new `sort=-key` format with ascending as the plain form is the documented and tested intent of sort.ts lines 23-34, and no client that still sends `dir` is shown."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The old handler was also async without a catch, so `throw error` at routes.ts line 20 changes nothing, and the Express version that decides this is not shown."}
+]

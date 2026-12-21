@@ -1,0 +1,45 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/preview.yml
+      issue_header: |
+        Remote Execution
+      issue_content: |
+        Critical: `pull_request_target` runs in the base repository's trusted context, but the job checks out the PR head and runs `npm ci && npm run build`. A PR author controls the lifecycle and build scripts, so they can run arbitrary commands with access to this job's privileges on the self-hosted runner, and possibly persist on that machine to affect later jobs. Newer `actions/checkout` releases may refuse fork heads under this trigger; do not rely on or disable that guard. Return to `pull_request`.
+      start_line: 3
+      end_line: 3
+      existing_code: |2
+          pull_request_target:
+      improved_code: |2
+          pull_request:
+    - relevant_file: |
+        .github/workflows/preview.yml
+      issue_header: |
+        Secret Exposure
+      issue_content: |
+        `DEPLOY_TOKEN` is in the environment of the step that installs and builds PR-controlled code. A malicious dependency script or build script in the PR can read and exfiltrate it. This remains true for same-repository PRs even under `pull_request`. Remove it from this step, and do any deployment in a separate trusted job that does not execute PR code.
+      start_line: 13
+      end_line: 15
+      existing_code: |2
+              - run: npm ci && npm run build
+                env:
+                  DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+      improved_code: |2
+              - run: npm ci && npm run build
+    - relevant_file: |
+        .github/workflows/preview.yml
+      issue_header: |
+        Excessive Permissions
+      issue_content: |
+        `contents: write` gives the job's `GITHUB_TOKEN` write access to the repository. `actions/checkout` persists that credential by default, so PR-controlled scripts run during install or build can use it to push commits or tags, or alter releases, wherever repository protections allow. A preview build should only need read access.
+      start_line: 5
+      end_line: 5
+      existing_code: |2
+          contents: write
+      improved_code: |2
+          contents: read
+  security_concerns: |
+    Untrusted code execution with secret and token exposure: the workflow combines `pull_request_target`, a checkout of the PR head SHA, and `npm ci && npm run build` on a self-hosted runner. PR-controlled scripts can steal `DEPLOY_TOKEN`, use the write-capable `GITHUB_TOKEN` to modify the repository, and compromise the runner host or whatever it can reach. This should block merging.

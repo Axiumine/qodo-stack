@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "It needs `loadSubscribers` to return the same subscriber id twice in one batch, which nothing in the PR suggests, and the leader lock has no lease that could expire during a run."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`redis.set(key, instanceId, 'NX')` at leader.ts line 11 sets no expiry, so a process that dies during a digest leaves the key forever and no instance ever sends a digest again."}
+]

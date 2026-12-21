@@ -1,0 +1,116 @@
+# Qodo stack
+
+> **Requires an NVIDIA GPU.** The stack uses `nvidia-smi` and CUDA builds of llama.cpp. CPU-only and other GPUs do not work yet.
+>
+> **Installing it on your own servers: [`docs/INSTALL.md`](docs/INSTALL.md)**, from zero to a first review.
+
+Everything for self-hosted pull request review with [PR-Agent](https://github.com/The-PR-Agent/pr-agent) (Qodo) on local
+models, in one repository: two models behind one llama.cpp router (a main model, Bonsai 27B, and a backup, Qwen4 35B-A3B,
+one loaded at a time), Qodo's own request dispatcher, the setup and rollout scripts, the exporter, the recorder and the GitHub webhook
+receiver, and the Grafana dashboard.
+
+| Folder | Content |
+|---|---|
+| `dispatcher/` | the request dispatcher (queue in front of the router) with the GPU gate (`gpu_gate.py`) and the GPU probe (`gpu_probe.py`), its tests, `ORIGIN.md` |
+| `rollout/` | install of the router and the dispatcher on the model host (`setup-qodo.sh`, services, `models.ini`, `config.json`), your settings (`site.env.example`), `check.sh` (what is missing), `smoke-test.sh`, the GitHub rollout (`enable-qodo-repos.sh`, `pr-agent-caller.yml`, `reusable-workflow/`, org key) |
+| `benchmark/` | how the two models were chosen: test sets, scripts, results (`benchmark/README.md`; licences of third-party code in `benchmark/ATTRIBUTION.md`) |
+| `rollout/lan/` | the network side: the nginx endpoint in front of the dispatcher (`endpoint.sh`) |
+| `docs/settings.md` | the settings file: what to do when the GPU has too little free memory (wait, fail, CPU offload, maximum wait) |
+| `docs/repository-in-path.md` | the repository and pull request in the model address (fair share between repositories) |
+| `docs/runners.md` | the runners that take the review jobs: labels, groups, hardening |
+| `docs/review-comments.md` | who writes the review comments, where the text comes from, what is skipped, your own GitHub App |
+| `docs/topology.md` | what runs on the GPU host and why, what can run elsewhere, how to use several GPU servers |
+| `db/` | the `qodo` PostgreSQL database: roles, schema, `create-qodo-db.sh` |
+| `receiver/` | the GitHub webhook receiver (`qodo_webhook_receiver.py`): the organisation webhook in, the `qodo_github_*` metrics and the rows of `qodo.github_runs` out. Standard library only, Python 3.9 or newer |
+| `monitoring/` | everything for the monitoring host: the container image (`Containerfile`), `compose.yaml` (receiver, recorder, cloudflared), systemd units, OpenRC scripts, example settings, the Prometheus scrape job |
+| `docs/monitoring-host.md` | install on the monitoring host (Debian, Ubuntu, Fedora, RHEL and rebuilds with SELinux, Alpine), the organisation webhook, the tunnel, rotating the secret |
+| `exporter/`, `collector/`, `deploy/` | the exporter of the router and the dispatcher, the recorder (model events on the model host, one row per review on the monitoring host), and the units and installers of the model host |
+| `build_dashboard.py`, `dashboards/` | the Grafana dashboard and its generator |
+| `tests/` | tests of the receiver, the exporter, the recorder, the database, the dashboard and the packaging files |
+
+Run all tests: `python3 -m unittest discover -s tests` (needs the psycopg package; the database test also needs Docker with the `postgres:18` image, or
+`QODO_TEST_PG_IMAGE`, and is skipped without it), `python3 -I -m unittest discover -s dispatcher/tests` and
+`python3 -m unittest discover -s rollout/tests`. Secrets scan, from the repository root: `gitleaks dir . --redact`.
+
+## Install
+
+`docs/INSTALL.md`: prerequisites (GPU memory, llama.cpp, models and their licences), model host, TLS front, PostgreSQL, monitoring host, GitHub
+side, Grafana and the smoke test. In short:
+
+```bash
+cp rollout/site.env.example rollout/site.env     # every host name, address, port, path and model of your installation is in this file
+bash rollout/check.sh                             # what is missing
+sudo bash rollout/setup-qodo.sh                   # model host
+sudo bash rollout/lan/endpoint.sh                 # HTTPS endpoint
+sudo bash rollout/smoke-test.sh endpoint
+```
+
+# Dashboard
+
+## What it shows
+
+| Section | Content | Source |
+|---|---|---|
+| Pull requests | reviews (runs that were skipped are not reviews), success rate, failed, cancelled, queued jobs, run time, results over time, the wait for a runner and the jobs by runner label; every repository of the organisation | GitHub's organisation webhook, through the receiver on the monitoring host, `qodo_github_*` |
+| Repositories | when each repository last asked a model, one row per repository | Qodo's dispatcher, `qodo_dispatcher_client_last_request_timestamp_seconds{client="ci:<owner>/<repo>"}` |
+| Models: usage and results | requests, failures, backup share, tokens, time at the model, wait, speed, problems (model errors, pull request too big for the context, dropped, rejected), queue, all split by main and backup | Qodo's dispatcher, `qodo_dispatcher_*` |
+| Time per pull request | average run time, review jobs waiting for a runner now, first model, loading and unloading, second model, reviews that needed the backup; one stacked bar per review; a table of the latest reviews with the models and what was loaded at the start and at the end; load times and load events | PostgreSQL, `qodo.reviews` and `qodo.model_events` (written by `collector/qodo_recorder.py` from the rows of the receiver, `qodo.github_runs`) |
+| Model loading | which model is loaded, loads of each, share of the time the GPU is held, time since the last change | model router, `qodo_model_*` |
+| GPU | memory, utilisation, power, temperature | DCGM exporter |
+
+A review makes one request to the main model, or two when the main model fails and PR-Agent falls back to the backup.
+The dispatcher has one queue per model (`REVIEW` = main, `BACKUP` = backup), which is how the statistics are split.
+
+## Requirements
+
+- The dispatcher of this repository (`dispatcher/`), with the queues `REVIEW` and `BACKUP`, and its `/metrics`.
+- A llama.cpp server in router mode (`--models-preset`, `--models-max 1`) whose models are named `qodo-review` and `qodo-backup`.
+- node_exporter with the textfile collector on the model host, Prometheus scraping it, and the DCGM exporter.
+- The webhook receiver on the monitoring host, Prometheus scraping its metrics port (`monitoring/prometheus-scrape.yml`), and the organisation webhook of GitHub.
+- Grafana with a Prometheus data source and the PostgreSQL data source `qodo-pg`.
+- PostgreSQL with `python3-psycopg` for the recorder (the container image and `monitoring/requirements.txt` bring their own).
+
+## Install the exporter and the dashboard
+
+On the model host, the exporter of the router and the dispatcher (they listen on loopback) and the recorder of the model events:
+
+```bash
+sudo bash deploy/install-exporter.sh
+```
+
+The GitHub panels
+(reviews, success rate, failed, cancelled, queued jobs, run time, wait for a runner) read the metrics of the receiver and `qodo.reviews` is built from its rows,
+so they cover every repository of the organisation from the moment the webhook delivers, with no token and no list of repositories. The list of
+repositories that asked a model comes from the dispatcher.
+
+The dashboard: import `dashboards/qodo.json` in Grafana, or provision it into the root folder:
+
+```bash
+GRAFANA_SSH="ssh admin@grafana.example" bash deploy/deploy-grafana.sh
+```
+
+## Notes
+
+- Loads and unloads are counted by comparing runs of the exporter (every 15 seconds); a load and an unload between two
+  runs are not seen. The exporter only reads `GET /models` of the router: any request that names a model, even a metrics
+  request, would load it.
+- The database (`db/`): `create-qodo-db.sh` makes database `qodo` with its own logins (dispatcher: insert only; recorder; a read-only one for
+  Grafana) and the Grafana data source `qodo-pg`. Passwords are made and hashed by the script and never printed.
+- The dispatcher writes `dispatcher.request_log`; the receiver writes `qodo.github_runs` (one row per PR-Agent run, from the webhook); the recorder
+  writes `qodo.model_events` (router status read every second, on the model host) and one `qodo.reviews` row per finished run (on the monitoring host,
+  with no call to GitHub), from the job's time window, the requests of the same repository in that window (`ci:<owner>/<repo>`) and the model events.
+- Reviews that overlap in time cannot be told apart: they are marked `ambiguous`.
+
+## Change it
+
+`dashboards/qodo.json` is generated. Edit `build_dashboard.py`, then:
+
+```bash
+python3 build_dashboard.py
+python3 -m unittest discover -s tests
+python3 tools/check_queries.py --prometheus http://prometheus.example:9090
+```
+
+## Licence
+
+GPL-3.0-or-later. See `LICENSE`.

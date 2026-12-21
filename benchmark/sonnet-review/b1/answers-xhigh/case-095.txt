@@ -1,0 +1,43 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        rembg/sessions/ben_custom.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The check that confined `model_path` to the models directory is removed, so `BenCustomSession` now accepts any path on the filesystem. When `model_path` comes from a request (for example the extras/session parameters of the HTTP server started by `s_command`), a caller can point the session at any file readable by the server process, for instance `/etc/...` or `../../..` paths. This lets them load arbitrary files as models and probe which paths exist from the resulting errors. The change is also unrelated to the `--no-ui` flag described in the PR and looks accidental. Restore the validation.
+      start_line: 78
+      end_line: 78
+      existing_code: |
+        return os.path.abspath(os.path.expanduser(model_path))
+      improved_code: |
+        abs_path = os.path.abspath(os.path.expanduser(model_path))
+        allowed_dir = os.path.abspath(os.path.expanduser(cls.u2net_home()))
+        if not abs_path.startswith(allowed_dir + os.sep) and abs_path != allowed_dir:
+            raise ValueError(
+                f"model_path must be within the models directory: {allowed_dir}"
+            )
+        return abs_path
+    - relevant_file: |
+        rembg/sessions/dis_custom.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The same directory restriction on `model_path` is removed from `DisCustomSession`. Any absolute path or `..` traversal is now accepted and passed on to model loading. If `model_path` is controllable by a remote client of the server, this allows loading arbitrary readable files as models and probing the server filesystem through error messages. Restore the validation.
+      start_line: 77
+      end_line: 77
+      existing_code: |
+        return os.path.abspath(os.path.expanduser(model_path))
+      improved_code: |
+        abs_path = os.path.abspath(os.path.expanduser(model_path))
+        allowed_dir = os.path.abspath(os.path.expanduser(cls.u2net_home()))
+        if not abs_path.startswith(allowed_dir + os.sep) and abs_path != allowed_dir:
+            raise ValueError(
+                f"model_path must be within the models directory: {allowed_dir}"
+            )
+        return abs_path
+  security_concerns: |
+    Path traversal / arbitrary file access: `BenCustomSession` and `DisCustomSession` no longer verify that `model_path` stays inside the models directory (`u2net_home()`). If a remote client of the web server can supply `model_path` (for example through the extras/session parameters of the API), it can make the server open arbitrary files readable by the server process, such as `/etc/passwd` or `../../secret.onnx`. It can also probe the filesystem through the resulting error messages. The removed check should be reinstated.

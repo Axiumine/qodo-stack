@@ -1,0 +1,25 @@
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/orders/fulfil.ts
+      issue_header: |
+        Unawaited Queries
+      issue_content: |
+        `forEach` does not await its async callbacks, so the transaction callback goes on to mark the order `fulfilled` and returns while line queries are still pending. For any order with lines, the `stock_moves` inserts are only issued after the stock updates resolve, so they can run after the commit or fail on a closed transaction. A failing line query also becomes an unhandled rejection that may not roll anything back, leaving a fulfilled order with missing or inconsistent stock changes. Use a sequential `for...of` loop.
+      start_line: 6
+      end_line: 9
+      existing_code: |2
+            order.lines.forEach(async (line) => {
+              await tx.query('UPDATE stock SET qty = qty - $1 WHERE sku = $2', [line.qty, line.sku])
+              await tx.query('INSERT INTO stock_moves (sku, qty, order_id) VALUES ($1, $2, $3)', [line.sku, -line.qty, order.id])
+            })
+      improved_code: |2
+            for (const line of order.lines) {
+              await tx.query('UPDATE stock SET qty = qty - $1 WHERE sku = $2', [line.qty, line.sku])
+              await tx.query('INSERT INTO stock_moves (sku, qty, order_id) VALUES ($1, $2, $3)', [line.sku, -line.qty, order.id])
+            }
+  security_concerns: |
+    No

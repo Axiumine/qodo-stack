@@ -1,0 +1,57 @@
+[
+ {
+  "id": "R01",
+  "verdict": "NOT_A_BUG",
+  "reason": "A logger throwing after commit is speculation with no support in the diff; ordinary loggers do not throw on log.info."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_MINOR",
+  "reason": "CREATE UNIQUE INDEX fails if memberships already holds duplicate (org_id, user_id) rows, which the old unguarded insert allowed, so the migration can abort; a loud failure fixable by manual dedupe."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_MINOR",
+  "reason": "CREATE UNIQUE INDEX fails if memberships already holds duplicate (org_id, user_id) rows, which the old unguarded insert allowed, so the migration can abort; a loud failure fixable by manual dedupe."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_MINOR",
+  "reason": "CREATE UNIQUE INDEX fails if memberships already holds duplicate (org_id, user_id) rows, which the old unguarded insert allowed, so the migration can abort; a loud failure fixable by manual dedupe."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_MINOR",
+  "reason": "CREATE UNIQUE INDEX fails if memberships already holds duplicate (org_id, user_id) rows, which the old unguarded insert allowed, so the migration can abort; a loud failure fixable by manual dedupe."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_MINOR",
+  "reason": "CREATE UNIQUE INDEX fails if memberships already holds duplicate (org_id, user_id) rows, which the old unguarded insert allowed, so the migration can abort; a loud failure fixable by manual dedupe."
+ },
+ {
+  "id": "R07",
+  "verdict": "NOT_A_BUG",
+  "reason": "Line 20 already handles an empty result: '!invite' throws InviteNotFoundError."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_MINOR",
+  "reason": "Plain CREATE UNIQUE INDEX takes a SHARE lock that blocks writes to memberships during the build; real but brief on a typical memberships table."
+ },
+ {
+  "id": "R09",
+  "verdict": "NOT_A_BUG",
+  "reason": "reserveSeat already throws a clear error when orgs is empty (lines 12-14), so the case is handled."
+ },
+ {
+  "id": "R10",
+  "verdict": "REAL_MINOR",
+  "reason": "On alreadyMember the persisted role is kept but line 29 returns invite.role, so the returned role can differ from the stored one (viewer accepting an admin invite)."
+ },
+ {
+  "id": "R11",
+  "verdict": "NOT_A_BUG",
+  "reason": "Keeping the existing membership and not updating its role is the documented intended behaviour (docs step 3)."
+ }
+]

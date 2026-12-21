@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Migration 0031 builds the unique index on the existing `notes` table without CONCURRENTLY, so note writes are blocked during the build."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "`apiRequest` has an `extraHeaders` parameter for caller headers, the overwrite of `init.headers` already existed in `apiFetch`, and no shown caller passes `init.headers`."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The only client sends a fresh `randomUUID()` per note with a body that never changes, so a reused key with another text needs a client bug that the PR does not contain."}
+]

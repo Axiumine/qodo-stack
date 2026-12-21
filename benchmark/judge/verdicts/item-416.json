@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Adding length limits at migration lines 3-6 needs an exclusive lock with a check or rewrite of the table, and the plain index build at line 10 blocks writes, which only hurts when contacts is large."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`normalise_header` can map two columns such as phone and mobile to one name, and DictReader then keeps only the last one, so a value is dropped without a message."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "It needs an index that already has this exact new name but another definition, and nothing in the PR suggests that one exists."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "The PHONE pattern at csv_contacts.py line 10 also matches strings made only of dashes, spaces or brackets, so junk without digits can be stored as a phone number."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "FastAPI parses and spools the whole multipart body before `import_contacts` runs, so the 5 MB check in `spool_upload` does not limit what is written to temporary storage first."},
+  {"id": "R06", "verdict": "NOT_A_BUG", "reason": "Referring to the existing row as `contacts.phone` in the SET clause of ON CONFLICT DO UPDATE is valid PostgreSQL."}
+]

@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "When the chunk aborts, `raise self.retry` on tasks.py line 101 skips the follow-up on lines 102-103, and the released subscribers are tried again only by the chunk retry, so they are lost if all five retries fail too."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Queued chunks do not run at the same time without limit: the worker's concurrency bounds the open SMTP connections, and the provider limits in the remark are not shown."}
+]

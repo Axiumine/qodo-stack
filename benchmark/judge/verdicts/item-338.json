@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`ws.terminate()` destroys the socket and ws then always emits 'close', where line 80 clears the interval, so the case without a close event is imagined."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "ws adds its own socket error listener at the start of `handleUpgrade` and destroys a socket that is no longer readable or writable, and `reject()` runs while `onSocketError` is still attached, so the claimed crash does not happen."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "server.ts has no graceful shutdown or SIGTERM handler that calls `server.close()`, so the default signal ends the process and the described hang depends on code that does not exist."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "The session is looked up only at the upgrade on line 98, so a socket stays open after sign-out or expiry and keeps receiving the workspace's presence messages; only names and statuses are exposed."}
+]

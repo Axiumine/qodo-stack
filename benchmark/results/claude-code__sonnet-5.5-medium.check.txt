@@ -1,0 +1,35 @@
+== path-traversal
+EXTRA [src/files/read.ts
+] Unhandled Rejection
+: Without the allowlist, client input can now make `readFile` reject, for example with a missing file or with an empty `name`, which resolves to the `ROOT` directory. Nothing visible here catches the error. On Express 4 this leaves the request hanging and raises an unhandled rejection, which by default terminates current Node versions. On Express 5 it returns an error response instead of a 404.
+
+== workflow-pwn-request
+EXTRA [.github/workflows/preview.yml
+] Secret Exposure
+: `DEPLOY_TOKEN` is placed in the environment of the step that installs and builds PR-controlled code. A modified `package.json` script or a malicious dependency in a PR can read and exfiltrate it. Keep the token out of this step; if deployment is needed, do it in a separate trusted job that never executes PR code.
+
+== large-mixed
+NEAR bug '|| turns retries: 0 into 3, repeating non-idempotent calls': retry bug
+ `options.retries || 3` turns an explicit `0` into `3`. callers that disable retries for non-idempotent requests, such as a `post`, can have the request sent up to four times when responses are not ok, duplicating side effects.
+MISSED || turns retries: 0 into 3, repeating non-idempotent calls
+SECURITY SECTION: Authorization bypass: in `download`, the un-awaited `canAccess` call disables the permission check, so users can download documents they neither own nor have been shared.
+
+Sensitive information exposure: `monthlySummary` caches results under a key without `tenantId`, so one tenant can be served another tenant's invoice totals.
+
+Tenant isolation: the unparenthesized `OR` in `purgeExpired` lets one tenant's purge delete other tenants' revoked sessions.
+
+== jwt-expiry-units
+EXTRA [src/auth/verify.ts
+] Unbounded Cache
+: Every distinct verified token is added to the module-level `cache` and nothing ever removes it, including after it expires. In a long-running service with many users or frequently refreshed tokens, memory grows until the process restarts or runs out of memory.
+
+== rm-empty-variable
+EXTRA [scripts/clean.sh
+] Wider Deletion
+: The script used to delete only the `cache` subdirectory of the build directory. It now deletes every non-hidden entry in the build directory, so existing callers would lose other build outputs or any other files kept there.
+EXTRA [scripts/clean.sh
+] Unquoted Path
+: `$BUILD_DIR` is unquoted and the `--` separator was dropped. A path containing spaces or glob characters is split or expanded, so `rm -rf` can delete unrelated paths (`/tmp/my build` targets `/tmp/my` and `build/*`). A value starting with `-` is parsed as an option.
+EXTRA [scripts/clean.sh
+] Masked Failure
+: With `set -e` removed, a failing `rm` (for example, permission denied) does not stop the script. The final `echo` still prints "cleaned" and makes the script exit with status 0, so callers treat a failed cleanup as successful.

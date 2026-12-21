@@ -1,0 +1,30 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/backfill_email_normalized.py
+      issue_header: |
+        Infinite Loop
+      issue_content: |
+        The batch subquery selects `ORDER BY id LIMIT n` among all rows with a non-NULL `email`. It does not exclude rows that are already backfilled. Every batch therefore re-updates the same first `n` rows. Once the table has at least `batch_size` customers with an email, each batch returns exactly `batch_size`, so the `updated < batch_size` stop condition is never met. The script loops forever, never reaches later rows, and keeps generating write load and dead tuples. It is also not resumable as the runbook claims. Add a `email_normalized IS NULL` filter so each batch picks only unprocessed rows and the loop ends with a short batch.
+      start_line: 20
+      end_line: 20
+      existing_code: |
+        WHERE email IS NOT NULL
+      improved_code: |
+        WHERE email IS NOT NULL
+          AND email_normalized IS NULL
+    - relevant_file: |
+        tests/test_backfill_email_normalized.py
+      issue_header: |
+        Tests Miss Bug
+      issue_content: |
+        `FakeConn` returns scripted row counts and never evaluates the SQL. The tests therefore pass even though `BATCH_SQL` re-selects already-updated rows and the real run never terminates. Nothing checks that the query only targets rows with `email_normalized IS NULL`. Consider an integration test against a real Postgres, or at least an assertion on the SQL text.
+      start_line: 28
+      end_line: 31
+  security_concerns: |
+    No
+```

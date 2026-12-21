@@ -1,0 +1,46 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/kit/src/exports/public.d.ts
+      issue_header: |
+        Type Regression
+      issue_content: |
+        The array checks now use `[T]`, which no longer distributes, so a `null`/`undefined` member of the union is never removed. An optional or nullable array field such as `tags?: string[]` or `files?: File[]` (so `T` is `string[] | undefined`) fails both `[T] extends [string[] | File[]]` and `[T] extends [Array<infer U>]`. It falls through to the object branch, where `KeysOfUnion<T>` turns the Array prototype members (`length`, `push`, `map`, ...) into form fields. The field also loses the `RemoteFormField<T>` shape (e.g. `as(...)`). The previous distributive check handled these cases and produced the array field type. Test the array branches against `NonNullable<T>` instead.
+      start_line: 2017
+      end_line: 2019
+      existing_code: |
+        				[T] extends [string[] | File[]]
+        				? RemoteFormField<T> & { [K in number]: RemoteFormField<T[number]> }
+        				: [T] extends [Array<infer U>]
+      improved_code: |
+        				[NonNullable<T>] extends [string[] | File[]]
+        				? RemoteFormField<NonNullable<T>> & { [K in number]: RemoteFormField<NonNullable<T>[number]> }
+        				: [NonNullable<T>] extends [Array<infer U>]
+    - relevant_file: |
+        packages/kit/src/exports/internal/index.js
+      issue_header: |
+        Removed Validation
+      issue_content: |
+        The `Redirect` constructor no longer checks that `location` can be used in an HTTP header. Previously `redirect(302, '/日本')` or a location containing a newline threw a clear error at the `redirect()` call site. Now the `Redirect` is created and thrown normally, and the failure only appears later, when the `Location` header is built for the response. That failure is a generic `TypeError` detached from the user's code and will most likely surface as a 500. Nothing in the PR explains the removal or adds a test for the new behavior. If the check was not meant to go, restore it.
+      start_line: 30
+      end_line: 31
+      existing_code: |
+        		this.status = status;
+        		this.location = location;
+      improved_code: |
+        		try {
+        			new Headers({ location });
+        		} catch {
+        			throw new Error(
+        				`Invalid redirect location ${JSON.stringify(location)}: ` +
+        					'this string contains characters that cannot be used in HTTP headers'
+        			);
+        		}
+
+        		this.status = status;
+        		this.location = location;
+  security_concerns: |
+    No

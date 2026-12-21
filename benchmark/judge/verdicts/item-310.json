@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "download.py line 43 sleeps in every except branch, also on attempt 4 of 4, so a final failure waits 16 useless seconds before the RuntimeError."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "archive.py line 29 calls `tar.extractall(dest)` without a filter after the PR removed the path and link checks; Python 3.12 still defaults to fully trusted extraction, so a crafted archive can write outside `dest`, even though the remark is wrong about that default."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`from_request` passes `payload.get(\"sha256\")` without `str()`, so a JSON number makes `SHA256_RE.fullmatch` on line 31 raise TypeError instead of the intended ValueError."}
+]

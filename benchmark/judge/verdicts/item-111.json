@@ -1,0 +1,147 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_MINOR",
+  "reason": "install only maps PluginRejected to 400, so BadZipFile, KeyError, JSONDecodeError and ValueError from a bad archive give a 500 on an admin-only endpoint."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_MINOR",
+  "reason": "load_installed (29-37) has no per-plugin try/except so one plugin failing to import or register aborts startup, though fail-fast loading matches the builtin loader."
+ },
+ {
+  "id": "R03",
+  "verdict": "NOT_A_BUG",
+  "reason": "ZipFile validates the archive structure and non-zip content raises BadZipFile, so a content-type check adds nothing concrete."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_MINOR",
+  "reason": "A denylist scan misses 'from os import system; system(...)' and getattr/importlib calls, but 'from subprocess import run' is flagged by lines 64-65, so it is a best-effort scan gap."
+ },
+ {
+  "id": "R05",
+  "verdict": "NOT_A_BUG",
+  "reason": "Installed names always pass the manifest regex, a subset of PLUGIN_NAME, so remove() accepting a wider set causes no failure."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_MINOR",
+  "reason": "The denylist scan is bypassable (import os, importlib.import_module, getattr) while plugins run with full privileges, a hardening gap in a best-effort scan."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_MINOR",
+  "reason": "list_installed/load_installed call read_manifest unguarded so an invalid manifest (e.g. a leftover .staging) gives a 500 and a startup crash, but installed manifests are normally validated."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_MINOR",
+  "reason": "sys.path.insert(0, plugin_dir) lets a plugin module shadow not-yet-imported modules, a real but unlikely collision."
+ },
+ {
+  "id": "R09",
+  "verdict": "REAL_MINOR",
+  "reason": "Only the compressed download is capped (MAX_ARCHIVE) while extractall has no limit on file sizes, so a highly compressible archive could fill the disk; admin-only, registry-restricted."
+ },
+ {
+  "id": "R10",
+  "verdict": "REAL_MINOR",
+  "reason": "The fixed .staging path (36-38) lets two concurrent installs delete or mix each other's extraction, but it needs simultaneous admin installs."
+ },
+ {
+  "id": "R11",
+  "verdict": "NOT_A_BUG",
+  "reason": "Python's ZipFile.extractall sanitizes member names (drops '..' and absolute parts), so entries like ../../etc/passwd cannot escape staging."
+ },
+ {
+  "id": "R12",
+  "verdict": "REAL_MINOR",
+  "reason": "Nothing bounds the extracted size so a zip bomb can fill the disk at lines 39-40; the source is limited to registry hosts and an admin."
+ },
+ {
+  "id": "R13",
+  "verdict": "NOT_A_BUG",
+  "reason": "extractall strips '..' and absolute components from member names, so the zip slip claim is wrong for this code."
+ },
+ {
+  "id": "R14",
+  "verdict": "REAL_MINOR",
+  "reason": "If read_manifest raises, .staging is left behind; the next install wipes it, so it does not accumulate as claimed, and the real consequence is not stated."
+ },
+ {
+  "id": "R15",
+  "verdict": "NOT_A_BUG",
+  "reason": "ZipFile.extractall neutralizes '..' and absolute paths in member names, so files cannot be written outside staging."
+ },
+ {
+  "id": "R16",
+  "verdict": "NOT_A_BUG",
+  "reason": "ZipFile.extractall sanitizes traversal components, so entries like ../../etc/cron.d/x extract inside staging."
+ },
+ {
+  "id": "R17",
+  "verdict": "REAL_MINOR",
+  "reason": "Non-PluginRejected failures (BadZipFile, KeyError, ValueError, httpx errors) propagate as 500 from the install endpoint instead of a 400."
+ },
+ {
+  "id": "R18",
+  "verdict": "REAL_BUG",
+  "reason": "On read_manifest or scan_sources exceptions .staging is left with a plugin.json, and list_installed/load_installed pick it up, so unscanned code is imported at next startup or the boot fails."
+ },
+ {
+  "id": "R19",
+  "verdict": "NOT_A_BUG",
+  "reason": "The headline zip slip claim is wrong because ZipFile.extractall strips '..' and absolute components; the side remark on decompressed size does not rescue it."
+ },
+ {
+  "id": "R20",
+  "verdict": "REAL_MINOR",
+  "reason": "sys.path.insert(0, ...) is never undone, so a plugin's modules can shadow or collide for later imports; a real but unlikely effect."
+ },
+ {
+  "id": "R21",
+  "verdict": "NOT_A_BUG",
+  "reason": "Unvalidated description and min_app_version strings are speculation; no failing use is shown in the diff."
+ },
+ {
+  "id": "R22",
+  "verdict": "REAL_MINOR",
+  "reason": "list_installed calls root.iterdir() without an is_dir guard so GET /admin/plugins returns 500 when plugin_dir does not exist yet, unlike load_installed."
+ },
+ {
+  "id": "R23",
+  "verdict": "NOT_A_BUG",
+  "reason": "A DELETE that is idempotent and returns 204 for an already missing plugin is acceptable behavior, not a defect."
+ },
+ {
+  "id": "R24",
+  "verdict": "NOT_A_BUG",
+  "reason": "alias.name is the real module name, so 'import subprocess as sp' is caught, and ast.walk visits nested imports."
+ },
+ {
+  "id": "R25",
+  "verdict": "REAL_MINOR",
+  "reason": "load_installed has no per-plugin error handling so a failing plugin import or register aborts startup, matching the existing fail-fast builtin loader."
+ },
+ {
+  "id": "R26",
+  "verdict": "REAL_MINOR",
+  "reason": "Plugin directories stay on sys.path forever and sys.modules caching lets a same-named module of one plugin be reused by another, an unlikely collision."
+ },
+ {
+  "id": "R27",
+  "verdict": "REAL_MINOR",
+  "reason": "Prepending plugin dirs to sys.path can shadow modules not yet imported, though already imported modules like json or os stay cached, so the stated examples are overstated."
+ },
+ {
+  "id": "R28",
+  "verdict": "REAL_MINOR",
+  "reason": "import_module returns the cached module for a repeated entrypoint name and sys.path[0] shadowing is possible, but entrypoint defaults to the unique plugin name, so collisions are unlikely."
+ },
+ {
+  "id": "R29",
+  "verdict": "REAL_MINOR",
+  "reason": "A Name call such as f = eval; f(...) is not matched by _dotted/BANNED_CALLS (71-72), a bypass of a best-effort denylist scan for admin-installed registry plugins."
+ }
+]

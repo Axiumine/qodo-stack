@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "The theme class sits on the .app div (App.vue line 17), so color-scheme does not reach the root canvas or viewport scrollbar and the area outside .app stays in the default scheme."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "Number(refreshInput.value) at line 33 accepts forms such as '0x1f' and the field is never resynced, so it can differ from the stored value; unusual input and tiny effect."}
+]

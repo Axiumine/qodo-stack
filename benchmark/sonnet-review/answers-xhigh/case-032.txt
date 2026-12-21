@@ -1,0 +1,38 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/publish.yml
+      issue_header: |
+        Version Mismatch
+      issue_content: |
+        Nothing checks that the pushed tag matches the `version` in `package.json`. If someone tags `v1.3.0` while `package.json` holds a different, not yet published version, `npm publish` releases that other version and the GitHub release is created under the wrong tag.
+      start_line: 41
+      end_line: 42
+      existing_code: |2
+              - name: Build
+                run: npm run build --if-present
+      improved_code: |2
+              - name: Build
+                run: npm run build --if-present
+
+              - name: Verify tag matches package version
+                run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+    - relevant_file: |
+        .github/workflows/publish.yml
+      issue_header: |
+        Prerelease Publishing
+      issue_content: |
+        The `v*` filter also matches prerelease tags such as `v2.0.0-beta.1`. npm 11, used with Node 24, refuses to publish a prerelease version without an explicit `--tag`, so this step fails for such releases. The GitHub release step should also set `prerelease` for these tags.
+      start_line: 45
+      end_line: 45
+      existing_code: |2
+                run: npm publish
+      improved_code: |2
+                run: npm publish ${{ contains(github.ref_name, '-') && '--tag next' || '' }}
+  security_concerns: |
+    Supply chain exposure: the single publish job grants `id-token: write` and `contents: write` to every step. This includes dependency lifecycle scripts run by `npm ci`, the test and build scripts, and the third-party `softprops/action-gh-release@v2`, referenced by a mutable tag. A compromised dependency or retagged action could publish a malicious package through trusted publishing or write to the repository. Consider pinning actions to commit SHAs, setting `persist-credentials: false` on checkout, building and testing in a job without these permissions, and giving the GitHub release its own job with only `contents: write`.
+```

@@ -1,0 +1,42 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_BUG",
+  "reason": "The new try/except Exception (8-12) logs at debug and line 13 returns True regardless, so a failed backup is reported as success."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_BUG",
+  "reason": "check=True was dropped so a non-zero pg_dump exit never raises, and any other error is only debug-logged before return True."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "backup() returns True unconditionally and pg_dump failure is no longer detected, so callers treat failed backups as successful."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_MINOR",
+  "reason": "open(target, 'wb') truncates the old backup before pg_dump runs, but the old code truncated it the same way, so the PR only makes the failure silent."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_BUG",
+  "reason": "log.debug on line 12 makes a failed backup invisible under INFO/WARNING logging, hiding the failure on top of return True."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_BUG",
+  "reason": "The broad handler logs at debug and the function still returns True, so callers cannot detect a backup failure."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_BUG",
+  "reason": "Dropping check=True on line 10 means a failing pg_dump leaves a partial file and the function still returns True."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_BUG",
+  "reason": "try/except Exception swallows every failure, logs only at debug and returns True, so failures look like success."
+ }
+]

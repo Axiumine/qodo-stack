@@ -1,0 +1,9 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "The subquery at line 20 filters only on email IS NOT NULL, so each batch selects the same first rows and the loop never ends on a table with at least batch_size customers."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "BATCH_SQL does not exclude rows already filled, so updated always equals batch_size and the later rows are never reached."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "Rows with a NULL e-mail keep email_normalized NULL, so the NOT NULL change of step 3 in the runbook would fail on them, a gap in a later step."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "ORDER BY id LIMIT without email_normalized IS NULL updates the same rows for ever, and the stop condition at line 35 is never met."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "The batch query re-selects the same lowest ids on every pass and PostgreSQL counts them as updated, so the script loops without progress."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "The missing email_normalized IS NULL filter in the subquery keeps the backfill on the first batch indefinitely."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "FakeConn at lines 28-31 returns scripted row counts and ignores the SQL, so the tests pass although the real query never terminates."}
+]

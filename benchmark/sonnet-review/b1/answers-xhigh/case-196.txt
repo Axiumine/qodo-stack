@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        app/repositories/qdrant/archive.py
+      issue_header: |
+        Failure After Commit
+      issue_content: |
+        The two end-of-export counts run after `partial.replace(path)`, outside the `try` that cleans up on failure. If either `count` call fails (for example a Qdrant node outage or timeout right after a long scan), `export_memories` raises even though the complete file has already been renamed into place and may have overwritten a previous good export. The operator is told the export failed while a finished file sits at the target path. These counts only feed an informational warning, so they should not be able to fail an otherwise successful export after it has been committed. Take the counts before the rename, inside the `try`, so a failure removes the partial file and leaves the target untouched.
+      start_line: 128
+      end_line: 129
+  security_concerns: |
+    No
+```

@@ -1,0 +1,7 @@
+# The PostgreSQL driver of the recorder and of the receiver's database writer. The binary extra brings its own libpq: wheels exist for glibc and musl
+# (Alpine), x86-64 and arm64. psycopg 3.3 needs Python 3.10, so Python 3.9 gets 3.2 and the newer Pythons get 3.3 (the markers in requirements.txt):
+# the last 3.2 has no wheels for the newest Pythons.
+# requirements.txt is made from this file; every wheel is pinned by hash. To update:
+#   uv pip compile requirements.in --universal --python-version 3.9 --generate-hashes -o requirements.txt
+psycopg[binary]>=3.1,<3.3 ; python_version < "3.10"
+psycopg[binary]>=3.3 ; python_version >= "3.10"

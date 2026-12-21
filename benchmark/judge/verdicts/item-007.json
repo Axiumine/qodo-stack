@@ -1,0 +1,11 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Lines 57-60 only block fc00::/7 and fe80::/10, so ff02::1, fec0::1, 64:ff9b::a9fe:a9fe and 2002:: pass despite the 'plain public unicast' comment (line 63), but exploiting NAT64/6to4 needs unusual host routing."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Line 100 returns only records[0] and the pinned lookup (lines 132-138) offers no other address, so an unreachable first address fails the send, though resolver ordering usually favours a reachable family."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "nextBatch (lines 21-32) selects due pending rows with no claim or lock and they stay pending until sent, so overlapping runs would double-POST, but the scheduler or number of instances is not shown."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "redeliverPending awaits each delivery sequentially (lines 91-93) with a 10s timeout each, so slow endpoints delay the rest of the batch; this is a throughput limit, not incorrect behaviour."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "Same as R03: nextBatch (lines 21-32) does not claim rows, so concurrent or overlapping runs can send the same delivery twice, but the overlap depends on scheduling code not shown."},
+  {"id": "R06", "verdict": "REAL_MINOR", "reason": "readLimited at line 150 is inside the try with the abort signal, so a body stall after a 2xx header throws and drops the status (the job then retries, the test route returns 502), but it needs an unusual receiver."},
+  {"id": "R07", "verdict": "REAL_MINOR", "reason": "isBlockedV4 (lines 29-38) does not list 192.0.0.0/24 or 198.18.0.0/15 so they are treated as public, a real but narrow gap in special-use ranges."},
+  {"id": "R08", "verdict": "REAL_MINOR", "reason": "isBlockedV6 (lines 57-60) lets 64:ff9b::/96, 2002::/16, ff00::/8 and fec0::/10 through, but reaching metadata via NAT64 requires a host with NAT64 routing."},
+  {"id": "R09", "verdict": "REAL_MINOR", "reason": "AbortSignal.timeout at line 148 also covers readLimited, so a stalled body throws and discards a 2xx status (lines 150-151), causing a needless retry, but only for slow or stalling receivers."}
+]

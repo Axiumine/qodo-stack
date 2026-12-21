@@ -1,0 +1,43 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/serena/dashboard.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The `check_host` before-request hook is removed, so the dashboard no longer validates the `Host` header. A malicious web page can use DNS rebinding to make the victim's browser talk to the local dashboard API as same-origin and read or call its endpoints while the dashboard is running. Also, `run_in_thread` takes a `host` argument, so if the dashboard is bound to a non-loopback address, requests with any `Host` value are now served (previously they got a 403) and there is no authentication. If remote access is intended, use an explicit allowlist and add authentication rather than dropping the check.
+      start_line: 779
+      end_line: 779
+      existing_code: |
+        self._app.run(host=host, port=port, debug=False, use_reloader=False, threaded=True)
+      improved_code: |
+        @self._app.before_request
+        def check_host() -> Response | None:
+            allowed = {f"127.0.0.1:{port}", f"localhost:{port}"}
+            if request.host not in allowed:
+                return Response(status=403)
+            return None
+
+        self._app.run(host=host, port=port, debug=False, use_reloader=False, threaded=True)
+    - relevant_file: |
+        src/serena/project.py
+      issue_header: |
+        Ignore Rules Bypass
+      issue_content: |
+        Returning `False` for any non-existent path means ignore patterns are never applied to paths that do not exist yet. The stated rationale ("cannot be matched by ignore patterns") is wrong, because gitignore-style patterns and the `.git` rule match on the path string. As a result, `validate_relative_path(..., require_not_ignored=True)` now accepts new files inside ignored locations, for example `.git/hooks/pre-commit`, `.git/config`, or a new file under a gitignored directory such as `node_modules/` or `build/`. Editing tools that create files can then write into places the ignore settings are meant to protect. Only the file-type check needs to be skipped for non-existent paths; the pattern check below should still run.
+      start_line: 210
+      end_line: 212
+      existing_code: |
+        if not os.path.exists(abs_path):
+            log.debug(f"Path {abs_path} does not exist, skipping ignore check")
+            return False
+      improved_code: |
+        if not os.path.exists(abs_path):
+            # file-type check is skipped below (not a file yet), but ignore patterns must still apply
+            log.debug(f"Path {abs_path} does not exist, applying ignore patterns only")
+  security_concerns: |
+    Missing Host validation / DNS rebinding: removing the `check_host` hook in `src/serena/dashboard.py` lets any website reach the local dashboard API through DNS rebinding, and exposes it to any `Host` value when bound to a non-loopback address, with no authentication.
+    Ignore-rule bypass: `_is_ignored_relative_path` now returns `False` for non-existent paths, so `validate_relative_path(..., require_not_ignored=True)` no longer blocks creating new files in ignored locations such as `.git/` (e.g. `.git/hooks/pre-commit`) or gitignored directories.

@@ -1,0 +1,33 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/notes/repository.ts
+      issue_header: |
+        Missing Tenant Scope
+      issue_content: |
+        `archiveNotes` updates rows with `WHERE id = ANY($1::uuid[])` and never filters on `tenant_id`. `tenantId` is only used in the log line. Every other query in this file is scoped by tenant. Any authenticated tenant can POST `/notes/archive` with note ids that belong to another tenant, and those notes are archived. The response lists the ids that were archived, so it also confirms that another tenant's ids exist. Archived notes disappear from that tenant's `searchNotes` results and stop counting toward its limit. The new test mocks `db.query` and does not assert the SQL or params, so it cannot catch this. The fix is to scope the UPDATE by `tenant_id`.
+      start_line: 102
+      end_line: 108
+      existing_code: |
+          const rows = await db.query<{ id: string }>(
+            `UPDATE notes
+                SET archived_at = now()
+              WHERE id = ANY($1::uuid[]) AND archived_at IS NULL
+              RETURNING id`,
+            [ids],
+          )
+      improved_code: |
+          const rows = await db.query<{ id: string }>(
+            `UPDATE notes
+                SET archived_at = now()
+              WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND archived_at IS NULL
+              RETURNING id`,
+            [tenantId, ids],
+          )
+  security_concerns: |
+    Broken access control (cross-tenant IDOR): `archiveNotes` in `src/notes/repository.ts` does not restrict the UPDATE to the caller's tenant. An authenticated user of tenant A can archive notes of tenant B by sending B's note UUIDs to `POST /notes/archive`. This is a data integrity problem for the victim tenant. The returned `archived` list also shows which UUIDs exist in other tenants.
+```

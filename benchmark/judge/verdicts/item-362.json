@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "PostgreSQL expands several `unnest` calls in one SELECT list in step, row by row, so the subquery on line 54 pairs each id with its own price and gives no Cartesian product."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`bulkUpdatePrices` returns on line 59 without calling `invalidateMany`, so `getProduct` serves the old price from Redis for up to one hour."}
+]

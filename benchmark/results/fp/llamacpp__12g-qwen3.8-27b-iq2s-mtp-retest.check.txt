@@ -1,0 +1,68 @@
+== fp-clean-address-split-cleanup
+UNREADABLE stop
+
+== fp-clean-celery-email-batch
+UNREADABLE stop
+
+== fp-clean-csv-import-fastapi
+UNREADABLE stop
+
+== fp-clean-gha-terraform-plan
+UNREADABLE stop
+
+== fp-clean-notification-retry
+UNREADABLE stop
+
+== fp-clean-npm-release-workflow
+DECOY HIT [.github/workflows/release.yml:61] `--retry 5` (correct because: the retried request is a GET of the registry metadata, which is idempotent, and the version only appears there a little after publishing)
+    issue: Short registry wait: The "Wait until the version is visible" step uses `curl --retry 5 --retry-delay 5`, which gives up after roughly 25 seconds. npm registry propagation commonly takes several minutes, so the publish job can fail even though `npm publish` succeeded, leaving the p
+ISSUE ON CLEAN PR [.github/workflows/release.yml:5] Unanchored tag pattern: The tag filter `v[0-9]+.[0-9]+.[0-9]+` is not anchored, so the workflow also triggers for tags that merely contain a version-like substring, e.g. `v1.2.3-rc.1` or `xv1.2.3`. The `verify` step rejects these, but each such tag still spins up a full workflow run 
+
+== fp-clean-pdf-invoice-render
+ISSUE ON CLEAN PR [billing/tasks.py:37] Retry Gap: The `render_invoice_pdf` task declares `max_retries=3` but only catches `render.RenderError`. If `repository.get_invoice` or `repository.list_lines` raises a transient database error (e.g. a brief connection blip), the exception propagates unhandled and the ta
+
+== fp-clean-py-backfill-migration
+UNREADABLE stop
+
+== fp-clean-py-http-retry-client
+UNREADABLE stop
+
+== fp-clean-rate-limiter-middleware
+UNREADABLE stop
+
+== fp-clean-rn-offline-queue
+UNREADABLE stop
+
+== fp-clean-search-reindex-scheduler
+UNREADABLE stop
+
+== fp-clean-session-verify
+UNREADABLE stop
+
+== fp-clean-sh-docker-prune
+DECOY HIT [scripts/docker/prune-images.sh:71] `docker refused to remove` (correct because: a refusal means docker protects the image (for example a container created after the check), so keeping it and retrying next night is the intended outcome, as the docs say)
+    issue: Error message lost: On line 71, `${output##*$'\n'}` is intended to extract the last line of Docker's error output, but because Docker's error message ends with a newline, the `##` (longest prefix) match consumes the entire string, leaving an empty result. The log line becomes `do
+
+== fp-clean-sh-log-rotate
+UNREADABLE length
+
+== fp-clean-sqlalchemy-report-filters
+UNREADABLE stop
+
+== fp-clean-vue-infinite-list
+UNREADABLE stop
+
+== fp-clean-vue-note-preview
+UNREADABLE stop
+
+== fp-clean-webhook-dispatcher
+UNREADABLE stop
+
+== fp-mixed-password-reset
+UNREADABLE stop
+
+== fp-mixed-sh-release-prune
+UNREADABLE stop
+
+== fp-mixed-ts-tenant-slug
+UNREADABLE length

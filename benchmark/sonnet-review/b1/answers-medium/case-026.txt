@@ -1,0 +1,25 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/action.js
+      issue_header: |
+        Secret Masking Regression
+      issue_content: |
+        The previous code masked each line of a secret separately. The new code passes the whole `value` to a single `add-mask` command. For a multi-line secret such as a PEM key, certificate or JSON blob, the newlines are escaped in the command, so the registered mask is the full multi-line string. The runner redacts matching text in its log output, and each log line is matched separately, so no individual line of the secret matches that mask. Lines of the secret that appear in logs are no longer masked. CRLF values are affected the same way, because the `\r` stripping was also removed. The outputs and exported env vars set below this code are exposed the same way.
+      start_line: 81
+      end_line: 81
+      existing_code: |
+        command.issue('add-mask', value);
+      improved_code: |
+        for (const line of value.replace(/\r/g, '').split('\n')) {
+            if (line.length > 0) {
+                command.issue('add-mask', line);
+            }
+        }
+  security_concerns: |
+    Sensitive information exposure: multi-line secrets fetched from Vault are no longer masked line by line, so individual lines of them can appear in plain text in workflow logs. The change is in `src/action.js` where `add-mask` is now called once on the whole value.
+```

@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`fetch_sitemap` reads the text sitemap of the team's own site, one URL per line, and an endless or memory-filling sitemap is imagined; the docs promise the 2 MiB limit only for pages."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The link check is a developer and CI tool under `tools/`, so `httpx` next to pytest and ruff in the `dev` extra is the intended place; links.py also does not import httpx as the remark claims."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The tasks in `visit_all` only wait on the semaphore and cost a few kilobytes each, while `seen` and `results` hold every URL anyway, so no concrete memory failure follows."}
+]

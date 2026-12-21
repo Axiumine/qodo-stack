@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The failing case needs a non-integer or negative qty from the DB, but the shown code never indicates qty can be anything but a whole count, and an oversized product is already caught because sumCents asserts the non-negative total (line 27, money.ts line 31)."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The 9-digit regex cap (about 1 billion units) is a deliberate stricter parse bound, the test explicitly rejects '1234567890', and a parser narrower than MAX_CENTS is not a defect."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "sumCents allows net up to MAX_CENTS, then totalCents = net + vat (invoice.ts line 35) can exceed it and formatCents' assertCents (money.ts line 49) throws in describeInvoice, but only for invoices above roughly 8.2 billion units."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "sumCents only asserts the total (money.ts lines 30-31), so [-1, 2] returns 1 as claimed, but the inputs are internal non-negative unit amounts times qty, so the practical impact is low."}
+]

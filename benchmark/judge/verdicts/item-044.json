@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The old code inserted memberships with no existence check (and the new test/docs imply no prior unique index), so duplicate (org_id, user_id) rows are plausible and CREATE UNIQUE INDEX on line 4 would fail without a dedupe step, though the failure is loud and only on affected databases."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Line 4 builds a plain (non-CONCURRENTLY) unique index on an existing table with no duplicate cleanup; old plain INSERTs make duplicates possible so it can fail, and the build blocks writes, but impact is limited to the deploy and the partial-migration claim is speculative."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Correct that IF NOT EXISTS does not skip on duplicate data and CREATE UNIQUE INDEX aborts if duplicates exist; the old code allowed duplicates, but it is a loud deploy-time failure only on affected data."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "On line 29 the outcome returns invite.role even when seat.inserted is false and the existing membership keeps its old role, so the reported role can differ from the stored one, though alreadyMember: true signals this case."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "reserveSeat returns only {inserted} and line 29 reports invite.role for an existing member who keeps a different role, so the outcome role can be wrong for callers that use it, with a limited consequence."},
+  {"id": "R06", "verdict": "REAL_MINOR", "reason": "Line 4 creates the unique index without removing duplicates the old unchecked INSERT could have created, so the migration can fail on such data and the ON CONFLICT insert then has no index; loud failure on affected databases only."}
+]

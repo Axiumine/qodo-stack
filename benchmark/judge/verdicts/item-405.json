@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "A rejected `releaseLock` in the finally block at schedule.ts line 37 replaces the 'queued' result, so a queued index is reported as failed, but only when Redis fails at that moment."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The miss path at swr.ts line 61 has no claim, so concurrent callers on a cold key all run `load()`, which costs extra load but returns correct values."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The job uses a fixed jobId per index and version, so a kept failed job would block the next enqueue; `removeOnFail: true` at queue.ts line 7 is what lets the next tick retry."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "The claim at swr.ts line 53 expires after a fixed 5 seconds, so a loader slower than that can be started a second time, which only duplicates work."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "The fan-out at schedule.ts line 42 covers the application's own list of search indexes, and nothing shown suggests a number large enough to saturate anything."}
+]

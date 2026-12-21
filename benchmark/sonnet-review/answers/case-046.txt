@@ -1,0 +1,27 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/orders/fulfil.ts
+      issue_header: |
+        Broken Transaction
+      issue_content: |
+        `forEach` ignores the promises returned by the async callback, so the transaction callback does not wait for the per-line work. For any order with lines, the status update is issued and the transaction can commit while stock updates or `stock_moves` inserts are still pending. In particular, each `INSERT` is only issued after its `UPDATE` resolves, so it is queued after the status update and may run late, outside the transaction, or fail on a closed one. A failing line query becomes an unhandled rejection and may not roll back the transaction, leaving an order marked `fulfilled` with missing stock changes or movement records.
+      start_line: 6
+      end_line: 9
+      existing_code: |
+        order.lines.forEach(async (line) => {
+          await tx.query('UPDATE stock SET qty = qty - $1 WHERE sku = $2', [line.qty, line.sku])
+          await tx.query('INSERT INTO stock_moves (sku, qty, order_id) VALUES ($1, $2, $3)', [line.sku, -line.qty, order.id])
+        })
+      improved_code: |
+        for (const line of order.lines) {
+          await tx.query('UPDATE stock SET qty = qty - $1 WHERE sku = $2', [line.qty, line.sku])
+          await tx.query('INSERT INTO stock_moves (sku, qty, order_id) VALUES ($1, $2, $3)', [line.sku, -line.qty, order.id])
+        }
+  security_concerns: |
+    No
+```

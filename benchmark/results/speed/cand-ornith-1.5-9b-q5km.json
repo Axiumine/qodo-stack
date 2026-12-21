@@ -1,0 +1,49 @@
+{
+ "label": "speed/cand-ornith-1.5-9b-q5km",
+ "model": "local",
+ "extra": {},
+ "cases": {},
+ "machine_before": {
+  "loadavg": [
+   "77.31",
+   "58.44",
+   "32.19"
+  ],
+  "mem_available_gb": 32.0,
+  "swap_used_gb": 39.1
+ },
+ "first_request_seconds": 0.49,
+ "speed": {
+  "seconds": 12.91,
+  "first_token_seconds": 5.7,
+  "prompt_tokens": 21036,
+  "completion_tokens": 512,
+  "prefill_tok_s": 3692.2,
+  "decode_tok_s": 71.0,
+  "finish": "length",
+  "reasoning_chars": 1146
+ },
+ "two_parallel": {
+  "wall_seconds": 0.0,
+  "tok_s_total": 0.0
+ },
+ "gpu_run": {
+  "seconds": 13.4,
+  "peak_vram_mib": 19569.0,
+  "avg_power_w": 130.5,
+  "max_power_w": 145.152,
+  "energy_j": 1729,
+  "avg_gpu_util": 83.8,
+  "max_temp_c": 53.0,
+  "power_capped_s": 4.9
+ },
+ "machine_after": {
+  "loadavg": [
+   "80.17",
+   "60.30",
+   "33.35"
+  ],
+  "mem_available_gb": 32.8,
+  "swap_used_gb": 39.8
+ }
+}

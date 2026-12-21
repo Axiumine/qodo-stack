@@ -1,0 +1,33 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        evalharness/models.py
+      issue_header: |
+        Remote Code Execution
+      issue_content: |
+        `load_community` loads third-party leaderboard submissions with `trust_remote_code=True`, so Python shipped in a submitter's repo runs on the evaluation host with the harness user's permissions as soon as someone passes `--model-repo`. A malicious submission could read tokens, tamper with results or modify files the user can write. No `revision` is pinned either, so the code can change after anyone has inspected the repo. Disabling remote code closes this; if custom architectures must be supported, they need a reviewed, pinned revision and an isolated sandbox.
+      start_line: 53
+      end_line: 54
+      existing_code: |2
+            tokenizer = AutoTokenizer.from_pretrained(repo_id, trust_remote_code=True)
+            model = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=True, torch_dtype=dtype, device_map=device_map_for(max_gpus))
+      improved_code: |2
+            tokenizer = AutoTokenizer.from_pretrained(repo_id, trust_remote_code=False)
+            model = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=False, torch_dtype=dtype, device_map=device_map_for(max_gpus))
+    - relevant_file: |
+        evalharness/cli.py
+      issue_header: |
+        Ignored Option
+      issue_content: |
+        `--max-gpus` accepts any integer, but `device_map_for` only acts on `1`. A value such as `2` (or `0`) silently falls back to `"auto"`, which spreads the model over every visible GPU, including ones the user meant to leave free. Rejecting unsupported values avoids this.
+      start_line: 26
+      end_line: 26
+      existing_code: |2
+            run.add_argument("--max-gpus", type=int, default=None, help="1 keeps the model on the first GPU")
+      improved_code: |2
+            run.add_argument("--max-gpus", type=int, choices=[1], default=None, help="1 keeps the model on the first GPU")
+  security_concerns: |
+    Arbitrary code execution: `load_community` passes `trust_remote_code=True` to both `AutoTokenizer.from_pretrained` and `AutoModelForCausalLM.from_pretrained` for a Hub repo id taken from community leaderboard submissions. Any submitter can include custom Python in their repo that executes on the evaluation machine, with access to whatever the harness process can reach (e.g. environment credentials, local model weights, result files). The revision is also unpinned, so repo contents can change between inspection and evaluation.

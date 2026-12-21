@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        jobs/rates_store.py
+      issue_header: |
+        Stale Rates
+      issue_content: |
+        `store` only upserts the rates in the given file and never removes or checks the age of the rows already in `fx_rates`. `load` then reads every row regardless of `updated_at`. Before this PR, a currency missing from the day's file was skipped. Now, if a currency is dropped from the file (or the job is run without a file), its old rate is still used and `local_price_cents` is silently overwritten with a price based on an old rate. The "skipped" report will not list these offers either.
+      start_line: 21
+      end_line: 28
+  security_concerns: |
+    No
+```

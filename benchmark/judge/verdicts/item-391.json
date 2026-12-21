@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`addMonths` clamps on purpose (dueDates.test.ts lines 40-44), snooze moves the currently stored due date by one month, and no original day is stored that the code would have to restore."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`todayDateOnly()` at DueDateBadge.vue line 13 is not reactive, so the cached computed keeps yesterday's text when a page stays open past midnight until a prop changes."}
+]

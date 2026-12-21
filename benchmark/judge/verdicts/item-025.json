@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "The diff removes the 403 session check and the flag assignment while the route keeps auth_required=false, so an anonymous GET/POST on index() (line 52-58) now reaches Adminer.php with the passwordless login plugin and no administration authentication."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The removed `frosh_adminer_authenticated` check was the only gate on the unauthenticated route, and `unset($_POST['auth'])` at line 55 does not authenticate, so any anonymous request now runs Adminer; restoring both the flag and the check is the right fix."}
+]

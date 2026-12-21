@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        plugins/proxy-backend/src/service/router.ts
+      issue_header: |
+        Removed Security Guard
+      issue_content: |
+        The middleware that rejected requests whose decoded path contains a `..` segment (with 400) is deleted, and nothing replaces it. The change is unrelated to the PR's stated purpose and the diff does not show the check moved elsewhere. Every route registered in `configureMiddlewares` now passes the raw `req.url` straight to `buildMiddleware`. A request such as `/api/proxy/<route>/%2e%2e/%2e%2e/admin` or `/api/proxy/<route>/..%5c..%5cadmin` used to be blocked. It can now be forwarded upstream with the traversal segments intact. If the upstream normalizes the path, the caller can escape the configured target base path and reach endpoints the proxy route was not meant to expose, using the proxy's configured credentials or headers. Restore the guard, or confirm it is enforced elsewhere and add a regression test.
+      start_line: 349
+      end_line: 351
+  security_concerns: |
+    Path traversal: the deleted middleware in `plugins/proxy-backend/src/service/router.ts` was the only visible check that blocked `..` segments (including percent-encoded and backslash variants) in proxied request paths. Without it, a request like `/api/proxy/<route>/%2e%2e/%2e%2e/admin` is forwarded to the upstream target with the traversal intact. This can reach resources outside the configured target path prefix, with any auth headers the proxy route injects.
+```

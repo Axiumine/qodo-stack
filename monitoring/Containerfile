@@ -1,0 +1,36 @@
+# The monitoring side of the Qodo stack in one image: the GitHub webhook receiver (qodo_webhook_receiver.py) and the recorder of the
+# reviews (qodo_recorder.py, --jobs reviews). Build it from the repository root (the build context), with Docker or Podman:
+#   monitoring/build-image.sh
+#
+# Base: Python on Alpine (musl: small, and the same libc as the Alpine hosts), pinned by tag and by digest. The digest of a tag:
+#   docker buildx imagetools inspect python:3.13-alpine3.23      (the "Digest:" line is the index of all platforms)
+# To update: take the new digest from that command, replace it in both FROM lines, build and run the tests.
+#
+# - no shell script and no bash: the program is started directly, as a Python process;
+# - runs as the user 10001, nothing in the image is writable by it: use a read-only root file system (compose.yaml does);
+# - the PostgreSQL driver (psycopg with its own libpq) comes from monitoring/requirements.txt, installed with hashes, as wheels only.
+
+FROM python:3.13-alpine3.23@sha256:bf88c40985006a79ca25458159a4da1dffc457f9ae234e948b2d6df56ca5ebd2 AS build
+COPY monitoring/requirements.txt /tmp/requirements.txt
+RUN python -m venv /opt/venv \
+ && /opt/venv/bin/python -m pip install --no-cache-dir --disable-pip-version-check --only-binary=:all: --require-hashes -r /tmp/requirements.txt \
+ && /opt/venv/bin/python -m pip uninstall -y pip
+
+FROM python:3.13-alpine3.23@sha256:bf88c40985006a79ca25458159a4da1dffc457f9ae234e948b2d6df56ca5ebd2
+LABEL org.opencontainers.image.title="qodo-monitoring" \
+      org.opencontainers.image.description="Qodo stack: GitHub webhook receiver and the recorder of the reviews" \
+      org.opencontainers.image.source="https://github.com/Axiumine/qodo-stack" \
+      org.opencontainers.image.licenses="GPL-3.0-or-later"
+RUN addgroup -g 10001 -S qodo && adduser -S -u 10001 -G qodo -H -h /nonexistent -s /sbin/nologin qodo
+COPY --from=build /opt/venv /opt/venv
+COPY receiver/qodo_webhook_receiver.py collector/qodo_recorder.py /app/
+RUN chmod -R a-w,a+rX /app
+# The receiver listens on all addresses inside the container; compose.yaml publishes the metrics port on the host and leaves the
+# webhook port to the tunnel container (the same network). Outside a container the defaults are 127.0.0.1.
+ENV QODO_WEBHOOK_HOST=0.0.0.0 QODO_METRICS_HOST=0.0.0.0
+USER 10001:10001
+WORKDIR /app
+EXPOSE 9200 9201
+# -I isolated, -B no bytecode files, -u unbuffered logs. The script is the argument: /app/qodo_webhook_receiver.py or /app/qodo_recorder.py.
+ENTRYPOINT ["/opt/venv/bin/python", "-I", "-B", "-u"]
+CMD ["/app/qodo_webhook_receiver.py"]

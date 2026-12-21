@@ -1,0 +1,58 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/runtime/highlighter/shiki.ts
+      issue_header: |
+        Performance Regression
+      issue_content: |
+        Removing the memoized `configs` promise means every `getConfigs()` call now re-runs `getMdcConfigs`. Any config loading or construction it does is repeated on each use instead of once per highlighter, which adds up if it is called for every highlighted code block. If this was meant to pick up config changes during development, consider limiting the cache bypass to that case.
+      start_line: 70
+      end_line: 72
+      existing_code: |2
+          async function getConfigs() {
+            return getMdcConfigs?.() || []
+          }
+      improved_code: |2
+          let configs: Promise<MdcConfig[]> | undefined
+
+          async function getConfigs() {
+            if (!configs) {
+              configs = Promise.resolve(getMdcConfigs?.() || [])
+            }
+            return configs
+          }
+    - relevant_file: |
+        src/module.ts
+      issue_header: |
+        Config Order
+      issue_content: |
+        File-based configs used to be in the array before any `mdc:configSources` listener ran. Now they are appended by a listener, so listeners registered earlier (for example by modules set up before this one) add their sources ahead of the project's `mdc.config` files and cannot see those files. Config precedence therefore changes and depends on module order. Prepending keeps the file configs first in the final array.
+      start_line: 136
+      end_line: 140
+      existing_code: |2
+            nuxt.hook('mdc:configSources', (configs) => {
+              for (const path of fileConfigs) {
+                if (!configs.includes(path)) configs.push(path)
+              }
+            })
+      improved_code: |2
+            nuxt.hook('mdc:configSources', (configs) => {
+              configs.unshift(...fileConfigs.filter(path => !configs.includes(path)))
+            })
+    - relevant_file: |
+        src/runtime/parser/utils/props.ts
+      issue_header: |
+        Incomplete Sanitization
+      issue_content: |
+        The new check matches only `xlinkhref`, the lowercased property-style name. If an attribute reaches `validateProp` in its markup form `xlink:href` (not normalized to `xLinkHref`), it skips `isAnchorLinkAllowed`, and a `javascript:` value is accepted unless `unsafeAttributes` already covers it.
+      start_line: 50
+      end_line: 50
+      existing_code: |2
+          if (attribute === 'href' || attribute === 'src' || attribute === 'xlinkhref') {
+      improved_code: |2
+          if (attribute === 'href' || attribute === 'src' || attribute === 'xlinkhref' || attribute === 'xlink:href') {
+  security_concerns: |
+    Possible XSS (conditional): the link validation in `validateProp` covers `xlinkhref` but not the literal `xlink:href` name. If un-normalized attribute names can reach it, an unsafe URL such as `javascript:alert(1)` would pass through that attribute.

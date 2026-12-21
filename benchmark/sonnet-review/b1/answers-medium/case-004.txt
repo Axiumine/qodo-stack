@@ -1,0 +1,28 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        vllm/v1/sample/rejection_sampler.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The PR removes the masking of out-of-vocabulary lanes (`tl.where(vocab_mask, score, -inf)`) and the final `tl.minimum(recovered_id, vocab_size - 1)` clamp. Masked lanes are loaded with `other=0.0`, so their score is 0. When every valid entry in the last tile has score 0 (for example zero probability after the target/draft difference), `tl.max` can return an out-of-range lane. That makes `recovered_id` >= `vocab_size`, which is an invalid token id and can cause out-of-bounds embedding lookups or crashes downstream. The comment that explained this guard is also deleted. This change is unrelated to the lazy aiter import described in the PR and looks accidental. Restore the masking, and the clamp after the loop.
+      start_line: 924
+      end_line: 926
+      existing_code: |
+        # Local tile reduction
+        score = prob * inv_q
+        local_max, local_id = tl.max(score, axis=0, return_indices=True)
+      improved_code: |
+        # Local tile reduction.
+        # Mask out-of-vocabulary entries to -inf so they can never win
+        # the argmax, preventing recovered_id >= vocab_size.
+        score = prob * inv_q
+        score = tl.where(vocab_mask, score, float("-inf"))
+        local_max, local_id = tl.max(score, axis=0, return_indices=True)
+  security_concerns: |
+    No
+```

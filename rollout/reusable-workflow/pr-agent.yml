@@ -1,0 +1,127 @@
+name: PR-Agent (reusable)
+
+# Copy this file to .github/workflows/pr-agent.yml of a PUBLIC repository of your organisation (for example <org>/.github) and set
+# QODO_WORKFLOW in rollout/site.env to it, pinned to a commit: docs/INSTALL.md, "GitHub side". It does not run from this folder.
+
+# AI pull request review with the open-source PR-Agent (https://github.com/The-PR-Agent/pr-agent),
+# on your own runners (label `pr-agent`, or the variable PR_AGENT_RUNNER_LABEL), against a self-hosted OpenAI-compatible model.
+# No checkout: PR-Agent reads the pull request through the GitHub API and never runs its code.
+
+on:
+  workflow_call:
+    secrets:
+      PR_AGENT_API_BASE:
+        description: Base URL of the OpenAI-compatible endpoint, ending in /v1
+        required: false
+      PR_AGENT_API_KEY:
+        description: Bearer token of that endpoint
+        required: false
+      PR_AGENT_CA_CERT:
+        description: PEM of the private CA that signed the endpoint's certificate, if there is one
+        required: false
+      PR_AGENT_APP_PRIVATE_KEY:
+        description: Private key of your review GitHub App; with the variable PR_AGENT_APP_ID the review is posted as the App
+        required: false
+
+permissions: {}
+
+jobs:
+  pr-agent:
+    name: Review
+    # Off unless the variable PR_AGENT_ENABLED is "true".
+    # Automatic runs: same-repository, non-draft pull requests opened by people.
+    # Commands (/review, /ask ...): owners, members and collaborators only, so this
+    # is also how a pull request from a fork gets reviewed.
+    if: >-
+      vars.PR_AGENT_ENABLED == 'true' &&
+      github.event.sender.type != 'Bot' &&
+      ((github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.draft == false) ||
+       (github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request &&
+        startsWith(github.event.comment.body, '/') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)))
+    # One label: the runners that do reviews carry it (no `self-hosted` here, so that a runner registered without default labels fits).
+    runs-on: ${{ vars.PR_AGENT_RUNNER_LABEL || 'pr-agent' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      # Public roots plus the optional private one. The model call reads this file
+      # through SSL_CERT_FILE; GitHub API calls keep their own bundle.
+      - name: Trust the model endpoint's CA
+        env:
+          CA_PEM: ${{ secrets.PR_AGENT_CA_CERT }}
+        run: |
+          cp /etc/ssl/certs/ca-certificates.crt "$GITHUB_WORKSPACE/pr-agent-trust.crt"
+          printf '\n%s\n' "$CA_PEM" >> "$GITHUB_WORKSPACE/pr-agent-trust.crt"
+
+      # The repository and the pull request go into the model address (https://host/r/<owner>/<repo>/<number>/v1): PR-Agent cannot send
+      # extra headers, and the dispatcher shares the model fairly between repositories by this. Without the secret nothing changes.
+      - name: Model address
+        env:
+          BASE: ${{ secrets.PR_AGENT_API_BASE }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          root="${BASE%/v1}"
+          if [ -n "$BASE" ] && [ "$root" != "$BASE" ] && [[ "$REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] && [[ "$PR" =~ ^[0-9]+$ ]]; then
+            echo "PR_AGENT_BASE=$root/r/$REPO/$PR/v1" >> "$GITHUB_ENV"
+          else
+            echo "PR_AGENT_BASE=$BASE" >> "$GITHUB_ENV"
+          fi
+
+      # The review is posted as your review GitHub App when the organisation has set
+      # PR_AGENT_APP_ID and PR_AGENT_APP_PRIVATE_KEY. The token is made for this repository only, with the three permissions the review
+      # needs. When it cannot be made (no id, no key, the App is not installed), the step fails softly and the review is posted with
+      # the token of the workflow, as `github-actions[bot]` (docs/review-comments.md).
+      - name: Token of the review App
+        id: app
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.PR_AGENT_APP_ID }}
+          private-key: ${{ secrets.PR_AGENT_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-issues: write
+          permission-pull-requests: write
+
+      # PR-Agent is a Python program: it runs from a Python environment of the runner's own (made once, then reused), the same on every
+      # runner, with or without Docker. The version is pinned here; it needs Python 3.12 or newer on the runner.
+      - name: PR-Agent
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token || secrets.GITHUB_TOKEN }}
+          OPENAI.KEY: ${{ secrets.PR_AGENT_API_KEY }}
+          OPENAI.API_BASE: ${{ env.PR_AGENT_BASE }}
+          config.model: ${{ vars.PR_AGENT_MODEL }}
+          # Backup models, for example '["openai/qodo-backup"]': only models of the same private endpoint, never another
+          # provider. Empty means no fallback: a failed request goes nowhere else.
+          config.fallback_models: ${{ vars.PR_AGENT_FALLBACK_MODELS || '[]' }}
+          # A call that ran out of time goes to the backup at once instead of waiting for the same model again.
+          config.retry_same_model_on_timeout: 'false'
+          # Input budget: keep it below the served context window, so the answer fits too.
+          config.custom_model_max_tokens: ${{ vars.PR_AGENT_MAX_TOKENS || '24000' }}
+          SSL_CERT_FILE: ${{ github.workspace }}/pr-agent-trust.crt
+          config.ai_timeout: '600'
+          config.publish_output: ${{ vars.PR_AGENT_PUBLISH || 'true' }}
+          github_action_config.auto_describe: 'false'
+          github_action_config.auto_review: 'true'
+          github_action_config.auto_improve: 'false'
+          github_action_config.pr_actions: '["opened","reopened","ready_for_review","review_requested"]'
+        run: |
+          ver=0.51.0
+          # The Python of the runner's tool cache has venv; the system one may not.
+          py=$(ls -d "${RUNNER_TOOL_CACHE:-/nonexistent}"/Python/3.1[2-9]*/x64/bin/python3 2>/dev/null | tail -n 1 || true)
+          py=${py:-python3}
+          "$py" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' || { echo "PR-Agent needs Python 3.12 or newer on the runner ($py is $("$py" --version 2>&1))" >&2; exit 1; }
+          venv="$HOME/.cache/pr-agent/$ver"
+          if [ ! -f "$venv/.ok" ]; then
+            rm -rf "${venv:?}"
+            "$py" -m venv "$venv"
+            "$venv/bin/pip" install --quiet --disable-pip-version-check "pr-agent[github]==$ver"
+            touch "$venv/.ok"
+          fi
+          "$venv/bin/python" -m pr_agent.servers.github_action_runner

@@ -1,0 +1,54 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/httpx2/httpx2/_models.py
+      issue_header: |
+        Conflicting Headers
+      issue_content: |
+        The rule that skipped the default `Content-Length` when `Transfer-Encoding` was set explicitly was removed. A request with a streaming or generator body and an explicit `Transfer-Encoding: chunked` header may now also receive a default `Content-Length`. Sending both headers is invalid HTTP/1.1 and can cause request-smuggling or parsing errors on the server. Only the opposite direction (skipping `Transfer-Encoding` when `Content-Length` is set) is still handled.
+      start_line: 454
+      end_line: 458
+      existing_code: |
+        for key, value in default_headers.items():
+            # Ignore Transfer-Encoding if the Content-Length has been set explicitly.
+            if key.lower() == "transfer-encoding" and "Content-Length" in self.headers:
+                continue
+            self.headers.setdefault(key, value)
+      improved_code: |
+        for key, value in default_headers.items():
+            # Ignore Content-Length if Transfer-Encoding has been set explicitly.
+            if key.lower() == "content-length" and "Transfer-Encoding" in self.headers:
+                continue
+            # Ignore Transfer-Encoding if Content-Length has been set explicitly.
+            if key.lower() == "transfer-encoding" and "Content-Length" in self.headers:
+                continue
+            self.headers.setdefault(key, value)
+    - relevant_file: |
+        src/httpx2/httpx2/_transports/wsgi.py
+      issue_header: |
+        Possible Regression
+      issue_content: |
+        The block that set `environ["CONTENT_LENGTH"]` from `len(request.content)` when no `Content-Length` header was present was removed. `CONTENT_LENGTH` is now set only if the request carries a `Content-Length` header. A request whose content is buffered but has no `Content-Length` header (for example, one built with a `Transfer-Encoding` header and a bytes body) now reaches the WSGI app with no `CONTENT_LENGTH`. The app then sees an empty or unbounded body. Nothing in the diff shows a replacement mechanism.
+      start_line: 109
+      end_line: 110
+    - relevant_file: |
+        src/httpx2/httpx2/_status_codes.py
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        The loop now iterates `codes.__members__`, which includes the new deprecated alias names. It therefore creates lowercase attributes such as `codes.request_entity_too_large`. Those names are not in `_DEPRECATED_CODES`, so they no longer emit a `DeprecationWarning`. Before this change, the lowercase deprecated names were absent. The loop also leaks `name` and `code` as module-level globals. Overriding `__getattribute__` on the metaclass also adds a dict lookup to every attribute access on `codes`, including `codes.NOT_FOUND`.
+      start_line: 188
+      end_line: 189
+      existing_code: |
+        for name, code in codes.__members__.items():
+            setattr(codes, name.lower(), int(code))
+      improved_code: |
+        for _code in codes:
+            setattr(codes, _code._name_.lower(), int(_code))
+  security_concerns: |
+    HTTP request smuggling: removing the check that skips `Content-Length` when `Transfer-Encoding` is explicitly set can produce requests carrying both headers. Servers and proxies that disagree about which header to honor can desync on such requests.
+```

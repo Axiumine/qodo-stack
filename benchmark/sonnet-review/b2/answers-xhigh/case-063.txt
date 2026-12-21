@@ -1,0 +1,44 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        app/auth/permissions.py
+      issue_header: |
+        Stale Permissions Cache
+      issue_content: |
+        `get_permissions` is wrapped in `lru_cache` keyed only by `user_id`, and nothing invalidates it. `grant_role` and `revoke_role` never clear it, and `cache_clear()` is only called in the test fixture. After a role is revoked, `require_scope` and `guard_owner_role` keep using the old scopes for as long as the process lives or until LRU eviction. A demoted or removed admin or owner keeps `roles:write`, `users:write` and `owners:write`, so they can keep granting and revoking roles. A newly granted role gets 403 until the process restarts. The self-revoke 409 check does not help here. Calling `cache_clear()` from the endpoints would not fix it either, because each worker process has its own cache. Drop the cache, or use a short TTL, so revocation takes effect right away. If the decorator is removed, the `cache_clear()` call in the `fresh_db` fixture in `tests/test_permissions.py` must go too.
+      start_line: 30
+      end_line: 32
+      existing_code: |
+        @lru_cache(maxsize=4096)
+        def get_permissions(user_id: int) -> frozenset[str]:
+            return scopes_for(active_roles(user_id))
+      improved_code: |
+        def get_permissions(user_id: int) -> frozenset[str]:
+            return scopes_for(active_roles(user_id))
+    - relevant_file: |
+        app/api/admin_users.py
+      issue_header: |
+        Swallowed IntegrityError
+      issue_content: |
+        Every `IntegrityError` on commit is rolled back silently, but the handler goes on to log `role ... granted` and return 201 with the roles list. The duplicate-grant case is expected. Other constraint failures are hidden too, for example a `granted_by` or `user_id` foreign-key violation when the user is deleted between the existence check and the commit. In those cases the caller sees a "created" response and the audit log records a grant that never happened. Only ignore the error when the role is already active, and re-raise otherwise.
+      start_line: 62
+      end_line: 65
+      existing_code: |
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+      improved_code: |
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            if role not in active_roles(user_id):
+                raise
+  security_concerns: |
+    Broken access control: `get_permissions` caches scopes per user in a process-local `lru_cache` that is never invalidated when roles are granted or revoked. A user whose `admin` or `owner` role was revoked keeps the cached scopes, including `roles:write` and `owners:write`. They can keep managing roles and users until the process restarts or the entry is evicted. The cache is also per worker, so behaviour differs between workers.
+```

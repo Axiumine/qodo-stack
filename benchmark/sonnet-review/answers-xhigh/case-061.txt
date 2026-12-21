@@ -1,0 +1,60 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        jwt/algorithms.py
+      issue_header: |
+        Removed Validation
+      issue_content: |
+        The check that the public key derived from `d` matches `x` was deleted. A private OKP JWK with a mismatched `x` (corrupted, mixed up or tampered) previously raised `InvalidKeyError`, but is now accepted. The returned key then produces signatures that do not verify against the advertised public key.
+      start_line: 1107
+      end_line: 1109
+      existing_code: |2
+                        if curve == "Ed25519":
+                            return Ed25519PrivateKey.from_private_bytes(d)
+                        return Ed448PrivateKey.from_private_bytes(d)
+      improved_code: |2
+                        private_key = (
+                            Ed25519PrivateKey if curve == "Ed25519" else Ed448PrivateKey
+                        ).from_private_bytes(d)
+                        public_bytes = private_key.public_key().public_bytes(
+                            Encoding.Raw, PublicFormat.Raw
+                        )
+                        if public_bytes != x:
+                            raise InvalidKeyError("Public key does not match private key")
+                        return private_key
+    - relevant_file: |
+        jwt/jwks_client.py
+      issue_header: |
+        Lock Contention
+      issue_content: |
+        `_client_lock` is held around the whole lookup, including network fetches that can take up to `timeout` (30s by default). While one thread refreshes for an unknown `kid`, other threads calling `get_signing_key` block even if their key is already cached (unless served by the `cache_keys` LRU). With `cache_jwk_set=False`, every lookup is serialized behind an HTTP request. Match against the cached set without the lock, and lock only when a fetch or refresh is needed.
+      start_line: 246
+      end_line: 260
+    - relevant_file: |
+        jwt/jwks_client.py
+      issue_header: |
+        Cooldown Bypass
+      issue_content: |
+        A forced refresh that raises (endpoint down, timeout, error response) does not update the timestamp, so no cooldown starts. Once the last successful fetch is older than `cooldown_duration`, each token with an unknown `kid` triggers another request. This defeats the minimum interval between forced refreshes, and with the new lock these slow requests also queue behind each other.
+      start_line: 257
+      end_line: 260
+      existing_code: |2
+                        if not cooling_down:
+                            signing_keys = self.get_signing_keys(refresh=True)
+                            self._last_successful_fetch = time.monotonic()
+                            signing_key = self.match_kid(signing_keys, kid)
+      improved_code: |2
+                        if not cooling_down:
+                            try:
+                                signing_keys = self.get_signing_keys(refresh=True)
+                            finally:
+                                # also start the cooldown when the forced refresh fails
+                                self._last_successful_fetch = time.monotonic()
+                            signing_key = self.match_kid(signing_keys, kid)
+  security_concerns: |
+    Key validation regression: private OKP JWKs are no longer checked for consistency between `d` and `x`, so a tampered or mismatched key is silently accepted. This matters where JWKs come from untrusted or error-prone sources, or where `x` is used to identify or publish the key.
+
+    Denial of service: `kid` is read from the token header, so it is controlled by the sender. If the JWKS endpoint is slow or failing, tokens with unknown `kid` values can repeatedly force fetches while holding `_client_lock`, stalling verification of legitimate tokens.

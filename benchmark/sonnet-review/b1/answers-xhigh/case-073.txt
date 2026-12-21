@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        dns/name.py
+      issue_header: |
+        Valid Messages Rejected
+      issue_content: |
+        The hard cap of 16 pointer hops can reject valid compressed names. Compression pointers may legitimately chain: a name ends in a pointer to a suffix that itself ends in a pointer, and so on. This happens when successive owner names each add one label to the previous name, for example in a zone transfer of a deeply nested zone, where chain length can approach the 127-label name limit. Such messages parsed fine before this PR. They now raise `PointerChainTooLong` (a `FormError`) and the whole message fails to parse. The existing strictly-backward check already rules out loops, so the cap only needs to bound the work done. A limit tied to the maximum label count of a name (128) bounds the work without rejecting valid data.
+      start_line: 1143
+      end_line: 1143
+      existing_code: |
+        MAX_COMPRESSION_POINTER_CHAIN = 16
+      improved_code: |
+        MAX_COMPRESSION_POINTER_CHAIN = 128
+  security_concerns: |
+    No
+```

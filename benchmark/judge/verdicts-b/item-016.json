@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The removed escapeDots (old lines 197-198) did strip `..\\`, and applyPathPrefix (lines 238-241) only checks `..` next to $this->separator, so `..\\x` now passes; but whether `\\` acts as a separator depends on the adapter, which the diff does not show, and the extra claim about segments reaching joinPaths without applyPathPrefix is unsupported."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Same regression: the removed escapeDots was the only filter for `..\\` and lines 238-241 miss it, so a backslash-normalizing adapter could let `..\\other_user` escape the prefix; the adapter behaviour is asserted, not shown in the diff, so the impact is conditional."}
+]

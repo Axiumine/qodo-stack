@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "STYLE", "reason": "It asks to run check-tag-version.test.sh in CI and names no defect in the script or the workflow."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "release.yml checks only the tag format and the package.json version, so a matching tag on a commit outside main would publish; the docs and the protected environment limit the risk."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "The curl wait at line 61 runs after npm publish, so a slow registry fails the job and skips the release, and a re-run fails at npm publish; it needs a delay beyond about 25 s."}
+]

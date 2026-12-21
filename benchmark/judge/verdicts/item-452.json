@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "redeliver.ts line 58 checks one DNS answer and the fetch at line 59 resolves the name again, so a rebinding host can reach an internal address, although the response is never returned to the tenant."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "A database error in `scheduleRetry` at line 76 leaves the catch block and stops the loop at lines 82-84, so the rest of the batch waits for the next run."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`isNonPublicAddress` at url-guard.ts lines 22-31 lets `::`, multicast and reserved ranges pass, which is a real gap in the guard with limited practical reach."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "The `/webhooks/test` route fetches the user's url at routes.ts line 51 without `assertPublicUrl` and returns the body, so any tenant can read internal services."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "`nextBatch` selects pending rows without claiming them (lines 22-33), so two overlapping runs of `redeliverPending` send the same event twice."}
+]

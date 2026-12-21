@@ -1,0 +1,105 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/issue-triage.yml
+      issue_header: |
+        Token Exposure
+      issue_content: |
+        `TRIAGE_BOT_TOKEN` is set in the job-level `env`, so the program built from the issue body inherits it and can read it with `getenv`, send it elsewhere or print it into the log that gets pushed. Moving it to the publish step alone is not enough: the program can still write to `GITHUB_PATH`/`GITHUB_ENV` or tamper with the workspace and runner to capture it later. Run the reproducer in an isolated, ephemeral sandbox or job with no secrets, and publish from a separate job.
+      start_line: 48
+      end_line: 49
+    - relevant_file: |
+        .github/workflows/issue-triage.yml
+      issue_header: |
+        Persisted Credentials
+      issue_content: |
+        `actions/checkout` stores the job's `GITHUB_TOKEN` in `.git/config` by default. The untrusted reproducer runs in that workspace, so it can read a token with `contents: write` and `issues: write` and use it to push to the repository.
+      start_line: 51
+      end_line: 53
+      existing_code: |2
+              - uses: actions/checkout@v4
+                with:
+                  fetch-depth: 1
+      improved_code: |2
+              - uses: actions/checkout@v4
+                with:
+                  fetch-depth: 1
+                  persist-credentials: false
+    - relevant_file: |
+        .github/workflows/issue-triage.yml
+      issue_header: |
+        Missed UB
+      issue_content: |
+        UndefinedBehaviorSanitizer by default prints the error and continues, leaving the exit status unchanged. A reproducer that triggers only undefined behaviour exits 0, is reported as running without a crash, is labelled `cannot-reproduce`, and its log is not published.
+      start_line: 61
+      end_line: 61
+      existing_code: |2
+                run: gcc -std=c11 -O0 -g -fsanitize=address,undefined -Iinclude -o repro repro.c build/libfastcsv.a
+      improved_code: |2
+                run: gcc -std=c11 -O0 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Iinclude -o repro repro.c build/libfastcsv.a
+    - relevant_file: |
+        .github/workflows/issue-triage.yml
+      issue_header: |
+        Uninstrumented Library
+      issue_content: |
+        Unless the `static` target adds sanitizer flags itself, `libfastcsv.a` is built without them and only `repro.c` is instrumented. Many out-of-bounds accesses and undefined behaviour inside the parser then go undetected, so real bugs can be labelled `cannot-reproduce`.
+      start_line: 59
+      end_line: 59
+      existing_code: |2
+                run: make -j"$(nproc)" static
+      improved_code: |2
+                run: make -j"$(nproc)" static CC="gcc -g -fsanitize=address,undefined -fno-sanitize-recover=all"
+    - relevant_file: |
+        .github/scripts/extract-reproducer.sh
+      issue_header: |
+        Wrong Attachment
+      issue_content: |
+        The pattern does not require the filename to end at `.c`, so with `-o` it also matches a truncated prefix of `.csv` or `.cpp` links. If a report without a fenced block attaches `data.csv` before `repro.c`, which is likely for a CSV library, the script picks the nonexistent `data.c` URL and the download fails.
+      start_line: 20
+      end_line: 22
+      existing_code: |2
+          printf '%s\n' "$ISSUE_BODY" |
+            grep -Eo 'https://github\.com/user-attachments/files/[0-9]+/[A-Za-z0-9._-]+\.c' |
+            head -n 1 || true
+      improved_code: |2
+          printf '%s\n' "$ISSUE_BODY" |
+            grep -Eo 'https://github\.com/user-attachments/files/[0-9]+/[A-Za-z0-9._-]+' |
+            grep '\.c$' |
+            head -n 1 || true
+    - relevant_file: |
+        .github/workflows/issue-triage.yml
+      issue_header: |
+        Rerun Failure
+      issue_content: |
+        If `needs-repro` is added again to an issue that already has a `triage/<number>` branch, the new commit does not descend from it and the push is rejected as non-fast-forward. The comment step is then skipped and the label is not swapped.
+      start_line: 80
+      end_line: 80
+      existing_code: |2
+                  git push "https://x-access-token:${TRIAGE_BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "triage/$ISSUE_NUMBER"
+      improved_code: |2
+                  git push --force "https://x-access-token:${TRIAGE_BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "triage/$ISSUE_NUMBER"
+    - relevant_file: |
+        .github/workflows/issue-triage.yml
+      issue_header: |
+        Silent Failure
+      issue_content: |
+        If extraction finds no reproducer, or the program does not compile or link, the job stops before the comment step. The reporter gets no feedback on the issue and `needs-repro` stays on it.
+      start_line: 95
+      end_line: 95
+      existing_code: |2
+                  gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "$label" --remove-label needs-repro
+      improved_code: |2
+                  gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "$label" --remove-label needs-repro
+              - name: Report a failed attempt
+                if: failure()
+                env:
+                  GH_TOKEN: ${{ github.token }}
+                  ISSUE_NUMBER: ${{ github.event.issue.number }}
+                run: |
+                  gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "The reproduce job failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+                  gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label needs-repro
+  security_concerns: |
+    Untrusted code execution and token exposure: the `reproduce` job compiles and runs C code supplied by the issue author on a self-hosted runner without any sandbox. That code can read `TRIAGE_BOT_TOKEN` from its environment and the persisted `GITHUB_TOKEN` from `.git/config`, access whatever the runner host and its network allow, leave processes or modified files behind for later jobs, and influence later steps through `GITHUB_ENV`/`GITHUB_PATH`. Requiring a maintainer to add `needs-repro` reduces the risk but does not contain it: the author can edit the body just before the label is added, and attachment contents are not visible in the issue itself.

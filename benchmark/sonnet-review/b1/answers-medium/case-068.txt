@@ -1,0 +1,41 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        lib/asn1.js
+      issue_header: |
+        Integer Overflow
+      issue_content: |
+        `value << 7` is a 32-bit signed bitwise operation, and the PR also removes the size guard. An OID arc that needs more than 31 bits, such as `2.999.4294967296`, is silently truncated or turned negative while parsing. The decoded OID string then differs from the bytes that were actually encoded. Two parsers can then disagree about the same certificate or signature OID, which is an OID confusion/spoofing risk. The previous code used `value * 128` plus a check against `Number.MAX_SAFE_INTEGER` and threw on oversized values.
+      start_line: 822
+      end_line: 822
+      existing_code: |
+        value = value << 7;
+      improved_code: |
+        if(value > 0x3fffffffffff) {
+          throw new Error('OID value too large; max is 53-bits.');
+        }
+        value = value * 128;
+    - relevant_file: |
+        lib/asn1.js
+      issue_header: |
+        Removed Validation
+      issue_content: |
+        The `value > 0xffffffff` guard is removed, but the loop still uses `value & 0x7F` and `value >>> 7`. Both coerce the value to uint32. An OID component above 2^32, for example `1.2.4294967297`, is therefore encoded modulo 2^32 and becomes `1.2.1` without any error. The encoder produces a different OID than the one requested, and nothing reports it. The TODO about supporting larger values is not implemented, because the bitwise logic is unchanged. Restore the check, or switch the loop to arithmetic (`% 128`, `Math.floor(value / 128)`).
+      start_line: 775
+      end_line: 776
+      existing_code: |
+        value = parseInt(values[i], 10);
+        do {
+      improved_code: |
+        value = parseInt(values[i], 10);
+        if(value > 0xffffffff) {
+          throw new Error('OID value too large; max is 32-bits.');
+        }
+        do {
+  security_concerns: |
+    OID parsing/encoding integrity: the PR removes the OID size checks in `asn1.derToOid` and `asn1.oidToDer` and uses 32-bit bitwise operations. Oversized OID arcs are silently truncated or wrapped, so a crafted DER structure can decode to a different OID than its bytes encode. This can be abused to bypass OID-based checks, for example on algorithm or extension identifiers.
+```

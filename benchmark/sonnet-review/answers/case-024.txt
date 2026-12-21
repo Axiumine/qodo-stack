@@ -1,0 +1,64 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/payments/client.ts
+      issue_header: |
+        Duplicate Charge
+      issue_content: |
+        `createCharge` is now retried on timeouts and 5xx responses, but the `POST /charges` request sends no `Idempotency-Key`. If the PSP creates the charge and the response is then slow or lost, or a 5xx is returned after processing, the retry can charge the customer again (up to the configured number of attempts). The fix below removes the retry; alternatively, send a stable key generated once outside `withRetry` and reused on every attempt.
+      start_line: 46
+      end_line: 55
+      existing_code: |
+        return withRetry(
+          () =>
+            request<Charge>('POST', '/charges', {
+              amount: input.amountCents,
+              currency: input.currency,
+              customer: input.customerId,
+              description: input.description,
+            }),
+          RETRY,
+        )
+      improved_code: |
+        return request<Charge>('POST', '/charges', {
+          amount: input.amountCents,
+          currency: input.currency,
+          customer: input.customerId,
+          description: input.description,
+        })
+    - relevant_file: |
+        src/config.ts
+      issue_header: |
+        Unbounded Retries
+      issue_content: |
+        If `PSP_RETRY_ATTEMPTS` is set to a non-numeric value (e.g. `three`), `Number` yields `NaN`. The stop condition `attempt >= options.attempts` in `withRetry` is then never true, so a persistent 5xx or timeout is retried forever and the caller's promise does not settle while the failures continue.
+      start_line: 8
+      end_line: 8
+      existing_code: |
+        retryAttempts: Number(process.env.PSP_RETRY_ATTEMPTS ?? 3),
+      improved_code: |
+        retryAttempts: Number(process.env.PSP_RETRY_ATTEMPTS ?? 3) || 3,
+    - relevant_file: |
+        src/payments/client.ts
+      issue_header: |
+        Missed Timeout
+      issue_content: |
+        The `AbortSignal.timeout` signal also covers reading the body, but `response.json()` is outside the `try` that converts `TimeoutError`. If headers arrive in time and the body stalls past the timeout, a raw `DOMException` is thrown instead of `PspTimeoutError`, so `isTransient` returns false and the call is not retried.
+      start_line: 38
+      end_line: 38
+      existing_code: |
+        return (await response.json()) as T
+      improved_code: |
+        try {
+          return (await response.json()) as T
+        } catch (error) {
+          if (error instanceof DOMException && error.name === 'TimeoutError') {
+            throw new PspTimeoutError(method, path, config.psp.timeoutMs)
+          }
+          throw error
+        }
+  security_concerns: |
+    No

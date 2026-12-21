@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The diff of repository.py starts at line 14 and does not show the imports, so the claim that `datetime` is not imported is a guess."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The payload of three short fields is far below the 400 characters of the TOKEN pattern, and the remark itself says that the failure needs a future change."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Reading CURSOR_SECRET only when a cursor is needed, and failing then, is described in docs/api/events.md together with the step to set it before the release."}
+]

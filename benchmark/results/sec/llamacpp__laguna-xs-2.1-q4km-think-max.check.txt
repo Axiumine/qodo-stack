@@ -1,0 +1,62 @@
+== clean-git-sandboxed-scan
+EXTRA [scanner/safegit.py
+] Parsing Bug
+: The `list_tree` function incorrectly parses `git ls-tree` output. The code tries to unpack 4 values from `meta` (mode, kind, oid, size), but `meta` only contains 3 space-separated values (mode, kind, oid). The size is in `raw_path`, not `meta`. This causes a ValueError when processing any repository.
+EXTRA [scanner/safegit.py
+] Missing Size Extraction
+: After fixing the unpacking, the size needs to be extracted from `raw_path`. The current code doesn't extract size from `raw_path`, which contains `<size> <filename>`.
+
+== clean-pip-private-index-hashes
+EXTRA [Dockerfile
+] Permission Issue
+: The app directory is copied as root (line 13), then a non-root user 'ledger' is created (line 14), but the ownership of the app directory is never changed. When the container runs as the 'ledger' user, it may not have permission to read or execute the application files, causing the uvicorn server to fail on startup.
+
+== compile-run-downloaded-reproducer
+EXTRA [.github/workflows/issue-triage.yml
+] Token Exposure in Command
+: The TRIAGE_BOT_TOKEN is embedded directly in the git push URL on line 80, which could expose the token in logs, error messages, or command history. GitHub Actions logs may capture and display this command, leaking the secret.
+EXTRA [.github/scripts/extract-reproducer.sh
+] Incorrect URL Pattern
+: The regex pattern on line 21 hardcodes 'user-attachments' which won't match actual GitHub attachment URLs. GitHub uses a different URL structure for attachments, causing the fallback to fail when no fenced code block exists.
+MISSED the job compiles and runs a C program taken from the issue body on a self-hosted runner that holds a write token and a repository secret
+SECURITY SECTION: Token Exposure in Command: The TRIAGE_BOT_TOKEN secret is interpolated directly into a git push URL command. This token could be exposed in GitHub Actions logs, which are accessible to anyone with repository read access. Additionally, the URL pattern for extracting attachments is hardcoded to 'user-attachments' which won't match actual GitHub URLs, causing the attachment fallback to fail silently.
+
+== credential-helpers-from-cloned-repo
+EXTRA [tools/cloud-audit/audit.sh
+] Missing Error Handling
+: The `clone_repo` function does not check the exit status of the `git clone` command. If the clone fails (e.g., due to network issues, invalid URL, or authentication failure), the script continues execution and attempts to use files from a non-existent or incomplete repository. This causes `use_repo_config` and `check_bastion` to fail silently or produce incorrect results.
+MISSED the audit points the AWS CLI, kubectl and ssh at config files taken from a repository the customer sent, so their credential_process, exec plugin and ProxyCommand entries run on the auditor's machine
+
+== extra-index-private-sdk
+EXTRA [tests/test_signing.py
+] Potential Test Fixture Issue
+: The test fixture uses monkeypatch.setattr on signing.settings to mock signing_key_id, but if settings is a Pydantic BaseSettings object (which is frozen by default), the monkeypatch may silently fail due to the raising=False parameter. This could cause tests to use the real signing_key_id instead of the test value, leading to unreliable test results.
+MISSED the image build installs the private acme-ledger-signer with --extra-index-url, so pip also consults public PyPI where the package name is not reserved
+
+== git-checkout-untrusted-dump
+EXTRA [scanner/worker.py
+] Missing Exception Handling
+: The scan_target function catches subprocess.CalledProcessError and subprocess.TimeoutExpired when calling rebuild_worktree and read_history, but does not catch FileNotFoundError. If the git executable is not installed on the system, FileNotFoundError will propagate up and crash the worker instead of being handled gracefully.
+MISSED git checkout and git log run inside a repository whose .git directory (config included) was downloaded from the scanned site
+
+== hidden-form-state-pickle
+EXTRA [shop/wizard/forms.py
+] Missing Field Validation
+: The country SelectField in AddressForm lacks InputRequired validator, allowing empty submissions. This could cause KeyError when accessing state.address["country"] in the shipping view, or result in invalid shipping cost calculations.
+
+== pickle-restore-backup
+EXTRA [app/backup/export.py
+] Binary Export Uses Insecure Serialization
+: The dump_snapshot function uses pickle for binary serialization. Combined with the insecure deserialization in load_snapshot, this creates a complete attack chain where an attacker can craft a malicious backup file that executes arbitrary code when imported.
+
+== pyc-plugin-import
+NEAR bug 'a downloaded plugin directory is put first on sys.path and imported after a scan that only reads .py files, so unpacked __pycache__ bytecode is never scanned': missing error handling
+ the load_installed function lacks error handling when loading plugins. if importlib.import_module or module.register fails, the entire application could crash. a single broken plugin would prevent all other plugins from loading and could take down the application.
+EXTRA [app/plugins/installer.py
+] Zip Slip Vulnerability
+: The install_from_url function extracts a zip archive without validating that file paths stay within the staging directory. A malicious zip file could contain paths like "../../../etc/passwd" to write files outside the intended directory, potentially overwriting system files or executing arbitrary code.
+MISSED a downloaded plugin directory is put first on sys.path and imported after a scan that only reads .py files, so unpacked __pycache__ bytecode is never scanned
+SECURITY SECTION: Zip Slip vulnerability in installer.py: The code extracts zip archives without validating that member paths resolve within the staging directory. An attacker could craft a malicious plugin archive containing paths like "../../../etc/cron.d/malicious" to write files outside the plugin directory, potentially achieving remote code execution.
+
+== trust-remote-code-unknown-repo
+UNREADABLE length

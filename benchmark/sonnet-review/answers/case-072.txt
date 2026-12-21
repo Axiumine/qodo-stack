@@ -1,0 +1,28 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/core/router/sse-stream.ts
+      issue_header: |
+        SSE Injection
+      issue_content: |
+        The removal of `sanitize` means CR/LF characters in `message.type`, `message.id` or `message.retry` are now written straight into the event stream. If any of these derives from user input or external data, a value such as `"1\n\ndata: forged"` can end the current frame and inject arbitrary fields or whole events to the client. Even accidental newlines will corrupt the stream framing.
+      start_line: 100
+      end_line: 102
+      existing_code: |
+        let data = message.type ? `event: ${message.type}\n` : '';
+        data += message.id ? `id: ${message.id}\n` : '';
+        data += message.retry ? `retry: ${message.retry}\n` : '';
+      improved_code: |
+        const sanitize = (val: string | number) =>
+          String(val).replace(/[\r\n]/g, '');
+
+        let data = message.type ? `event: ${sanitize(message.type)}\n` : '';
+        data += message.id ? `id: ${sanitize(message.id)}\n` : '';
+        data += message.retry ? `retry: ${sanitize(message.retry)}\n` : '';
+  security_concerns: |
+    SSE (CRLF) injection: `_transform` in `sse-stream.ts` no longer strips `\r` and `\n` from `message.type`, `message.id` and `message.retry`. Where these values can be influenced by a user or external source, an attacker can inject additional SSE fields or forged events into the stream received by clients.
+```

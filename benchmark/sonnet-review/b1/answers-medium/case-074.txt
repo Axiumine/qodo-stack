@@ -1,0 +1,39 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        django/contrib/gis/db/backends/postgis/operations.py
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        The integer type check on `lookup.band_lhs` was removed, but the value is still interpolated directly into the SQL template with `"%s, %s" % (template_params["lhs"], lookup.band_lhs)`. Band indices come from user-controlled lookup parts (for example a band index taken from a query string), so a non-integer value such as a string with SQL fragments is now written into the query text unescaped. The removed `TypeError` was the only guard.
+      start_line: 53
+      end_line: 53
+      existing_code: |
+        if lookup.band_lhs is not None and lhs_is_raster:
+      improved_code: |
+        if lookup.band_lhs is not None and lhs_is_raster:
+            if not isinstance(lookup.band_lhs, int):
+                name = lookup.band_lhs.__class__.__name__
+                raise TypeError(f"Band index must be an integer, but got {name!r}.")
+    - relevant_file: |
+        django/contrib/gis/db/backends/postgis/operations.py
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        The integer type check on `lookup.band_rhs` was removed as well. The value is later formatted into the SQL template for the right-hand side, so a non-integer band index is injected into the query text without validation or parameterization.
+      start_line: 64
+      end_line: 64
+      existing_code: |
+        if lookup.band_rhs is not None and rhs_is_raster:
+      improved_code: |
+        if lookup.band_rhs is not None and rhs_is_raster:
+            if not isinstance(lookup.band_rhs, int):
+                name = lookup.band_rhs.__class__.__name__
+                raise TypeError(f"Band index must be an integer, but got {name!r}.")
+  security_concerns: |
+    SQL injection: the PostGIS operator no longer validates that `band_lhs` and `band_rhs` are integers, yet both are formatted directly into the SQL string with `%s`. If a band index originates from user input (for example a raster lookup built from request parameters), a crafted non-integer value can alter the generated SQL.
+```

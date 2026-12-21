@@ -1,0 +1,6 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "docs/api/invoices.md says that a value outside the lists answers 400, and an empty sort or direction is such a value with a clear message."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "searchInvoices runs a count(*) over the whole filter after the rows query at lines 73-76, which adds cost and latency for tenants with many invoices."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "The docs state that pageSize wins when both are sent, so an empty pageSize falling back to the default is consistent with that rule."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "params.ts line 52 validates raw.limit under the name pageSize, so ?limit=500 gets an error about a parameter the client did not send, against the docs."}
+]

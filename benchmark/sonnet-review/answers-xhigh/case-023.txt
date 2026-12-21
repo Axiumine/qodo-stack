@@ -1,0 +1,63 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        geopandas/io/sql.py
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        The parameterized `Find_SRID` query was replaced with an f-string, so `schema_name`, `name` and `geom_name` are now inserted into the SQL unescaped when `if_exists="append"`. A crafted table, schema or geometry column name can alter the query, and a legitimate name containing a single quote now causes a syntax error. Restore the bound parameters.
+      start_line: 434
+      end_line: 434
+      existing_code: |2
+                            text(f"SELECT Find_SRID('{schema_name}', '{name}', '{geom_name}');")
+      improved_code: |2
+                            text(
+                                "SELECT Find_SRID(:schema_name, :name, :geom_name);"
+                            ).bindparams(
+                                schema_name=schema_name, name=name, geom_name=geom_name
+                            )
+    - relevant_file: |
+        geopandas/geodataframe.py
+      issue_header: |
+        Subclass Lost
+      issue_content: |
+        After `del frame[col]`, the class is hardcoded to `GeoDataFrame`. If `set_geometry(..., drop=True)` is called on a `GeoDataFrame` subclass, the result is silently turned into the base class, even when `__delitem__` did not downcast it. With `inplace=True`, this changes the type of the caller's own object. Save the class before deleting and restore that instead.
+      start_line: 451
+      end_line: 453
+      existing_code: |2
+                        del frame[col]
+                        frame.__class__ = GeoDataFrame
+                        # revert the casting done in __delitem__, keep gdf
+      improved_code: |2
+                        frame_class = type(frame)
+                        del frame[col]
+                        # revert the casting done in __delitem__, keep gdf
+                        frame.__class__ = frame_class
+    - relevant_file: |
+        geopandas/geodataframe.py
+      issue_header: |
+        Unintended Downcast
+      issue_content: |
+        `__delitem__` downcasts whenever no geometry column remains, not only when the last one was just removed. For a `GeoDataFrame` that has no geometry column yet (e.g. one built from plain attribute columns before geometry is added), deleting any column turns it into a `DataFrame`, so it loses its `GeoDataFrame` behavior.
+      start_line: 1917
+      end_line: 1921
+      existing_code: |2
+            def __delitem__(self, key) -> None:
+                """If the last geometry column is removed, downcast to a dataframe."""
+                super().__delitem__(key)
+                if (self.dtypes == "geometry").sum() == 0:
+                    self.__class__ = DataFrame
+      improved_code: |2
+            def __delitem__(self, key) -> None:
+                """If the last geometry column is removed, downcast to a dataframe."""
+                had_geometry = (self.dtypes == "geometry").any()
+                super().__delitem__(key)
+                if had_geometry and not (self.dtypes == "geometry").any():
+                    self.__class__ = DataFrame
+  security_concerns: |
+    SQL injection: in `_write_postgis`, `schema_name`, `name` and `geom_name` are now interpolated directly into the `SELECT Find_SRID(...)` statement instead of being passed as bound parameters. If any of these come from untrusted input (e.g. a user-chosen table name used with `if_exists="append"`), a value containing a single quote can break out of the string literal and inject arbitrary SQL.
+```

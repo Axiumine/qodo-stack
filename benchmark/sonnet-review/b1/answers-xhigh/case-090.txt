@@ -1,0 +1,55 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/PIL/MspImagePlugin.py
+      issue_header: |
+        Missing Bounds Check
+      issue_content: |
+        The per-row clamp to `self.state.xsize` was removed. Run lengths read from the file are now appended to `data` unbounded, so decoded output is no longer limited to the declared image size. A crafted MSP file with a small declared width/height and rows made of repeated `0, 255, x` run records expands about 85x per row (up to roughly 5 MB per row). That can exhaust memory without ever tripping the pixel-count decompression-bomb check. Any row whose runs exceed `xsize` also shifts every following row, so the image is silently corrupted. Restore the per-row limit for both run types.
+      start_line: 141
+      end_line: 150
+      existing_code: |
+                        idx = 0
+                        while idx < rowlen:
+                            runtype = row[idx]
+                            idx += 1
+                            if runtype == 0:
+                                runcount, runval = struct.unpack_from("Bc", row, idx)
+                                data += runval * runcount
+                                idx += 2
+                            else:
+                                runcount = runtype
+      improved_code: |
+                        idx = 0
+                        row_start = len(data)
+                        while idx < rowlen:
+                            runtype = row[idx]
+                            idx += 1
+                            remaining = self.state.xsize - (len(data) - row_start)
+                            if runtype == 0:
+                                runcount, runval = struct.unpack_from("Bc", row, idx)
+                                data += runval * min(runcount, remaining)
+                                idx += 2
+                            else:
+                                runcount = min(runtype, remaining)
+    - relevant_file: |
+        .github/workflows/wheels-dependencies.sh
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The `IS_MACOS` branch that built the first FreeType with `--with-harfbuzz=no` was removed, so every platform now uses `build_freetype` with FreeType's default HarfBuzz auto-detection. On iOS builds (`IOS_SDK` set) the HarfBuzz block is skipped, so there is no second pass, and this is the only FreeType that gets built. If `IS_MACOS` is also set on iOS builds, it can now pick up an unrelated HarfBuzz visible to pkg-config, such as a Homebrew install on the macOS runner. The result is a FreeType linked against a non-iOS, unbundled library. The same happens briefly on macOS before the rebuild. Keep an explicit `--with-harfbuzz=no` for the first FreeType build, at least on iOS.
+      start_line: 326
+      end_line: 326
+      existing_code: |
+            build_freetype
+      improved_code: |
+            if [[ -n "$IOS_SDK" ]]; then
+                build_simple freetype $FREETYPE_VERSION https://download.savannah.gnu.org/releases/freetype tar.gz --with-harfbuzz=no
+            else
+                build_freetype
+            fi
+  security_concerns: |
+    Resource exhaustion: the MSP decoder no longer limits decoded row length to the image width. A small crafted MSP file can expand about 85x per row in memory, bypassing the dimension-based decompression-bomb check and causing a denial of service when an untrusted image is opened.

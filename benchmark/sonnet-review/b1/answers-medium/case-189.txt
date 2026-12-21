@@ -1,0 +1,55 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        app/Http/Controllers/Api/MaintenancesController.php
+      issue_header: |
+        Access Control Regression
+      issue_content: |
+        The PR removes the check that a changed `asset_id` points to an asset the user can access, and it also stops excluding `asset_id` from mass assignment. `fill($request->all())` now lets a user in one company send `asset_id` for another company's asset. The maintenance is then moved to that asset. This breaks multi-company isolation through the update endpoint. If `asset_id` is not fillable, a changed asset is silently ignored instead.
+      start_line: 282
+      end_line: 282
+      existing_code: |
+        $maintenance->fill($request->all());
+      improved_code: |
+        if ($request->filled('asset_id') && (int) $request->input('asset_id') !== $maintenance->asset_id) {
+            $newAsset = Asset::find($request->input('asset_id'));
+
+            if (! $newAsset || ! Company::isCurrentUserHasAccess($newAsset)) {
+                return response()->json(Helper::formatStandardApiResponse('error', null, trans('general.item_not_found', ['item_type' => trans('general.asset'), 'id' => $request->input('asset_id')])));
+            }
+        }
+
+        $maintenance->fill($request->all());
+    - relevant_file: |
+        app/Http/Controllers/Api/MaintenancesController.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The company access check now runs before the null-asset check. If the maintenance's asset is deleted or missing, `Company::isCurrentUserHasAccess(null)` is called with null. Depending on its implementation it can throw a TypeError or return true, so the "item not found" response is not reliably reached. The null check should come first, as it did before.
+      start_line: 273
+      end_line: 280
+      existing_code: |
+        if (! Company::isCurrentUserHasAccess($maintenance->asset)) {
+            return response()->json(Helper::formatStandardApiResponse('error', null, trans('general.action_permission_denied', ['item_type' => trans('admin/maintenances/general.maintenance'), 'id' => $id, 'action' => trans('general.edit')])));
+        }
+
+        // The asset this miantenance is attached to is not valid or has been deleted
+        if (! $maintenance->asset) {
+            return response()->json(Helper::formatStandardApiResponse('error', null, trans('general.item_not_found', ['item_type' => trans('general.asset'), 'id' => $id])));
+        }
+      improved_code: |
+        // The asset this maintenance is attached to is not valid or has been deleted
+        if (! $maintenance->asset) {
+            return response()->json(Helper::formatStandardApiResponse('error', null, trans('general.item_not_found', ['item_type' => trans('general.asset'), 'id' => $id])));
+        }
+
+        if (! Company::isCurrentUserHasAccess($maintenance->asset)) {
+            return response()->json(Helper::formatStandardApiResponse('error', null, trans('general.action_permission_denied', ['item_type' => trans('admin/maintenances/general.maintenance'), 'id' => $id, 'action' => trans('general.edit')])));
+        }
+  security_concerns: |
+    Broken access control: `MaintenancesController::update` now calls `fill($request->all())` with no check on `asset_id`. A user from company A can reassign a maintenance to an asset from company B. The user can also use the endpoint to reach assets they cannot manage. The removed validation should be restored.
+```

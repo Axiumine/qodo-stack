@@ -1,0 +1,8 @@
+# Add to the scrape_configs of prometheus.yml on the monitoring host, then reload Prometheus (the metrics port, not the webhook port).
+scrape_configs:
+  - job_name: qodo-webhook-receiver
+    scrape_interval: 15s
+    static_configs:
+      # QODO_METRICS_BIND in the compose file is the address the metrics port is published on (default 127.0.0.1): Prometheus on the same
+      # host uses it as it is; from another host use the address of this one and publish the port on it.
+      - targets: ["127.0.0.1:9201"]

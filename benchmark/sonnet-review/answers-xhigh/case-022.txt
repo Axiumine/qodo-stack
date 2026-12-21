@@ -1,0 +1,40 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/files/read.ts
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        The check only requires the joined path to start with `/srv`, not to stay inside `ROOT`. Since `path.join` resolves `..` segments, `?name=../app/.env` becomes `/srv/app/.env` and is served, as is anything in sibling paths such as `/srv-backup`. The `ALLOWED` list was also removed, so every file under `/srv/uploads` is now downloadable. If only `terms.pdf` and `privacy.pdf` are meant to be public, restore that list; otherwise restrict the resolved path to `ROOT`.
+      start_line: 9
+      end_line: 10
+      existing_code: |2
+          const target = path.join(ROOT, name)
+          if (!target.startsWith('/srv')) {
+      improved_code: |2
+          const target = path.resolve(ROOT, name)
+          if (!target.startsWith(ROOT + path.sep)) {
+    - relevant_file: |
+        src/files/read.ts
+      issue_header: |
+        Unhandled Rejection
+      issue_content: |
+        Callers can now request arbitrary names, so `readFile` will reject for a missing file or a directory (for example, no `name` parameter or `?name=.`), and nothing catches it. On Express 4 this leaves the request hanging and raises an unhandled rejection, which terminates the process under Node's default settings. On Express 5 it returns a 500 instead of a 404.
+      start_line: 13
+      end_line: 13
+      existing_code: |2
+          res.send(await readFile(target))
+      improved_code: |2
+          try {
+            res.send(await readFile(target))
+          } catch (err) {
+            const code = (err as NodeJS.ErrnoException).code
+            res.status(code === 'ENOENT' || code === 'EISDIR' ? 404 : 500).end()
+          }
+  security_concerns: |
+    Path traversal / arbitrary file read: the user-controlled `name` query parameter is joined to `ROOT`, and the result is only checked for the `/srv` string prefix. A request such as `?name=../app/.env` or `?name=../../srv-backup/db.sql` passes the check and returns the file if it exists and the process can read it, potentially exposing secrets, source code or backups.
+
+    Broadened access: removing the two-file allowlist also exposes everything stored in `/srv/uploads`, which may include private uploads unless access is restricted elsewhere.

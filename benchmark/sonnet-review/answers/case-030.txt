@@ -1,0 +1,78 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/issue-triage.yml
+      issue_header: |
+        Token Exposure
+      issue_content: |
+        `TRIAGE_BOT_TOKEN` is set in the job-level `env`, so the compiled reproducer, which is code taken from the issue body, inherits it. A malicious reproducer can read it with `getenv` and send it out, or print it in an encoded form into the log that gets pushed. Set the token only on the publish step, and preferably run the untrusted binary in a separate job that has no secrets or write permissions, since a process on this self-hosted runner can also affect later steps.
+      start_line: 48
+      end_line: 49
+    - relevant_file: |
+        .github/workflows/issue-triage.yml
+      issue_header: |
+        Persisted Credentials
+      issue_content: |
+        `actions/checkout` by default stores the job's `GITHUB_TOKEN` in the git configuration, and this job grants it `contents: write` and `issues: write`. The untrusted reproducer runs afterwards and can read it, then modify the repository. The stored authorization header also takes precedence over the token in the later push URL, so that push does not actually use `TRIAGE_BOT_TOKEN`.
+      start_line: 51
+      end_line: 53
+      existing_code: |
+        - uses: actions/checkout@v4
+          with:
+            fetch-depth: 1
+      improved_code: |
+        - uses: actions/checkout@v4
+          with:
+            fetch-depth: 1
+            persist-credentials: false
+    - relevant_file: |
+        .github/workflows/issue-triage.yml
+      issue_header: |
+        Uninstrumented Library
+      issue_content: |
+        The library is built by plain `make static`, and the sanitizer flags are applied only when compiling `repro.c` and linking. Unless the Makefile adds them itself, memory errors and undefined behaviour inside the library go largely undetected, so real bugs can be labelled `cannot-reproduce`.
+      start_line: 59
+      end_line: 59
+      existing_code: |
+        run: make -j"$(nproc)" static
+      improved_code: |
+        run: make -j"$(nproc)" static CFLAGS="-std=c11 -O0 -g -fsanitize=address,undefined -Iinclude"
+    - relevant_file: |
+        .github/workflows/issue-triage.yml
+      issue_header: |
+        Missed UB
+      issue_content: |
+        By default UBSan prints a diagnostic and continues, so a reproducer that triggers only undefined behaviour still exits with status 0. It is then reported as `cannot-reproduce` and its log is not published.
+      start_line: 61
+      end_line: 61
+      existing_code: |
+        run: gcc -std=c11 -O0 -g -fsanitize=address,undefined -Iinclude -o repro repro.c build/libfastcsv.a
+      improved_code: |
+        run: gcc -std=c11 -O0 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Iinclude -o repro repro.c build/libfastcsv.a
+    - relevant_file: |
+        .github/workflows/issue-triage.yml
+      issue_header: |
+        Rerun Failure
+      issue_content: |
+        If a maintainer adds `needs-repro` again to an issue that already reproduced, `triage/<number>` already exists on the remote. The new commit is based on the checked-out main branch rather than on that branch, so the push is rejected as non-fast-forward. The comment and label steps are then skipped.
+      start_line: 80
+      end_line: 80
+      existing_code: |
+        git push "https://x-access-token:${TRIAGE_BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "triage/$ISSUE_NUMBER"
+      improved_code: |
+        git push --force "https://x-access-token:${TRIAGE_BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "triage/$ISSUE_NUMBER"
+    - relevant_file: |
+        .github/workflows/issue-triage.yml
+      issue_header: |
+        Silent Failure
+      issue_content: |
+        If extraction fails (no reproducer, or too large) or the reproducer does not compile, the job stops before this step. The reporter and maintainer get no comment on the issue, and `needs-repro` stays on it. Add a failure path, for example a step with `if: failure()` that comments and removes the label.
+      start_line: 81
+      end_line: 86
+  security_concerns: |
+    Secret exposure through untrusted code execution: the `reproduce` job compiles and runs C code supplied in an issue on a self-hosted runner. The process inherits `TRIAGE_BOT_TOKEN` from the job environment and can read the `GITHUB_TOKEN` that checkout persists, which has `contents: write`. The maintainer's label is the only gate, and nothing isolates the binary from the runner, so a malicious or overlooked reproducer could steal tokens, alter the repository or leave persistent changes on the runner. Run it in a sandboxed or ephemeral environment with no secrets and read-only permissions, and publish results from a separate job.
+```

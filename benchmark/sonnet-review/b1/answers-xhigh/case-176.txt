@@ -1,0 +1,75 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/history-scan.sh
+      issue_header: |
+        Reachable Commit Treated As Dangling
+      issue_content: |
+        `git rev-list --objects` prints a commit as a bare SHA with no path, so for a hit inside a reachable commit message the `awk` command prints an empty line and `paths` ends up empty. The hit is then reported as "reachable from no branch or tag" (informational, exit 0). A secret in the message of any commit on a branch or tag, which the header says is scanned and blocked on, never fails the run. Root tree entries behave the same way. Emit a marker for nameless objects instead of an empty string.
+      start_line: 146
+      end_line: 146
+      existing_code: |
+        		paths="$(printf '%s\n' "$NAMES" | awk -v s="$sha" '$1 == s { $1 = ""; sub(/^ /, ""); print }')"
+      improved_code: |
+        		paths="$(printf '%s\n' "$NAMES" | awk -v s="$sha" '$1 == s { $1 = ""; sub(/^ /, ""); print ($0 == "" ? "(no path)" : $0) }')"
+    - relevant_file: |
+        scripts/history-scan.sh
+      issue_header: |
+        Regex Altered By awk -v
+      issue_content: |
+        `awk -v` processes backslash escapes in the value, so the hook's `SECRET_VALUE` and `PLACEHOLDER` patterns are not the ones `pre-commit` uses. `\\` and `\b` change meaning in every awk, and gawk drops the backslash from `\.`, `\+`, `\(` and similar. A rule that contains them either matches something different or becomes an invalid regex, and awk aborts. Because awk's stderr is discarded, the abort looks like a clean scan. Pass the patterns through `ENVIRON`, which does no escape processing.
+      start_line: 129
+      end_line: 132
+      existing_code: |
+        			| LC_ALL=C awk -v sv="$SECRET_VALUE" -v ph="$PLACEHOLDER" '
+        				/^[0-9a-f]{40} (blob|commit|tag|tree) [0-9]+$/ { cur = $1; next }
+        				tolower($0) ~ ph { next }
+        				$0 ~ sv { print cur "\t" substr($0, 1, 120) }
+      improved_code: |
+        			| SV="$SECRET_VALUE" PH="$PLACEHOLDER" LC_ALL=C awk '
+        				BEGIN { sv = ENVIRON["SV"]; ph = ENVIRON["PH"] }
+        				/^[0-9a-f]{40} (blob|commit|tag|tree) [0-9]+$/ { cur = $1; next }
+        				tolower($0) ~ ph { next }
+        				$0 ~ sv { print cur "\t" substr($0, 1, 120) }
+    - relevant_file: |
+        scripts/history-scan.sh
+      issue_header: |
+        Scan Failure Reported As Clean
+      issue_content: |
+        The scan pipeline writes its stderr to `/dev/null` and the status of the `HITS="$(...)"` assignment is never checked. If `git cat-file` fails, `awk` rejects the regex, or the awk in use has no `{40}` interval support (older mawk, where the header pattern never matches and every hit loses its object name), `HITS` is empty or wrong and the repo is reported clean or downgraded to dangling. This is the "scan that matches nothing and reports success" the pattern floor above was written to prevent. `pipefail` is already set, so checking the assignment's status is enough.
+      start_line: 135
+      end_line: 135
+      existing_code: |
+        	)"
+      improved_code: |
+        	)" || { fail "$repo: object scan failed, its result cannot be trusted"; continue; }
+    - relevant_file: |
+        scripts/history-scan.sh
+      issue_header: |
+        Path Exemption Cannot See All Paths
+      issue_content: |
+        The comment says every path a blob is stored under has to be exempt, but `git rev-list --objects` prints each object once, under the first path it was found at. `paths` therefore never holds all of a blob's paths. A blob that is byte-identical at a vendored path (`semgrep/vendor/...`) and at a real path is exempted whenever the vendored copy is traversed first, which is the case the comment says is not exempt. The trigger is narrow (identical content at both locations), but the stated guarantee does not hold.
+      start_line: 156
+      end_line: 158
+    - relevant_file: |
+        scripts/audit-check.sh
+      issue_header: |
+        One-Directional Drift Check
+      issue_content: |
+        The check only reports rules a repo has and the parent lacks, plus the R14 rule. A repo that is missing any other rule the parent has (the usual direction, since the parent receives a new rule first) passes, yet the section title and the success message claim all 16 hooks "scan for the same rules". Add the reverse comparison so a lagging hook fails.
+      start_line: 277
+      end_line: 277
+      existing_code: |
+        	fi
+      improved_code: |
+        	fi
+
+        	if [ -n "$(printf '%s\n' "$CANON" | grep -Fxv -f <(printf '%s\n' "$own") || true)" ]; then
+        		fail "$label — is missing a secret rule the parent's list has"
+        		DRIFTED=1
+        	fi
+  security_concerns: |
+    Sensitive information exposure: on a match the script prints the matching line (first 100-120 characters, which often contains the credential itself) to stdout, for both reachable hits and dangling-object notes. Running it in CI or a shared terminal copies live secrets into build logs and scrollback. Print only the object, path and rule, or mask the matched value.

@@ -1,0 +1,93 @@
+== clean-cve-2024-56410-phpspreadsheet-html-writer
+UNREADABLE stop
+
+== clean-cve-2025-47271-ozi-publish-env
+EXTRA [action.yml
+] Shell variable not expanded
+: In bash, single quotes prevent variable expansion. The `--title 'Merge $REF_NAME into $HEAD_BRANCH'` and `--body '$PR_BODY'` will pass the literal strings `$REF_NAME`, `$HEAD_BRANCH`, and `$PR_BODY` to `gh pr create` instead of their actual values. The PR will be created with a title like "Merge $REF_NAME into $HEAD_BRANCH" and a body of the literal text "$PR_BODY". The fix is to use double quotes so the shell expands the variables while still preventing word splitting.
+
+== clean-cve-2025-64712-unstructured-msg-filename
+EXTRA [unstructured/partition/msg.py
+] Misleading Comment
+: The comment says "Remove null bytes and other control characters" but the code only removes null bytes (`\0`). Other control characters (e.g., `\x01`–`\x1f`) are not stripped. This is a minor discrepancy, but it could mislead a future maintainer into believing the sanitization is broader than it actually is. Either update the comment to say "Remove null bytes" or extend the replacement to cover all control characters.
+
+== clean-cve-2026-5366-prefect-commit-sha
+EXTRA [src/prefect/runner/storage.py
+] Redundant warning
+: The warning for directories starting with `--` is now misleading because the `--` separator was added to the `git sparse-checkout set` command in the same PR. With that separator in place, a directory like `--foo` is correctly treated as a path, so the warning ("will be interpreted as a path by git sparse-checkout") describes the intended, safe behavior rather than a problem. Consider removing the warning or rewording it to clarify that the value is passed through as-is.
+
+== revert-cve-2008-0252-cherrypy-session-path
+UNREADABLE stop
+
+== revert-cve-2021-41184-jquery-ui-position-of
+MISSED XSS in the `of` option of the `.position()` util in jquery-ui
+
+== revert-cve-2022-1850-filegator-path-dots
+UNREADABLE stop
+
+== revert-cve-2022-4105-kiwitcms-history-diff-xss
+UNREADABLE stop
+
+== revert-cve-2023-29008-sveltekit-content-type-case
+UNREADABLE stop
+
+== revert-cve-2023-47637-pimcore-multiselect-sqli
+EXTRA [models/DataObject/ClassDefinition/Data/Multiselect.php
+] Missing LIKE escaping
+: In the `!=` branch, `Helper::escapeLike()` was removed. If a user searches for a value containing `%` or `_` (e.g. `100%`), those characters will be interpreted as SQL LIKE wildcards instead of literal characters, producing incorrect query results.
+
+== revert-cve-2025-27520-bentoml-pickle
+EXTRA [src/_bentoml_impl/server/app.py
+] Inconsistent RemoteProxy args
+: In the `if` branch, `RemoteProxy` is constructed with `media_type="application/json"`, but in the `else` branch that parameter was dropped. If `RemoteProxy` relies on `media_type` to set the default request `Content-Type`, the local (non-BentoCloud) proxy will now use a different default, potentially causing serialization mismatches when the service calls itself.
+
+== revert-cve-2025-45346-bacula-web-filename-sqli
+EXTRA [application/Table/JobFileTable.php
+] SQL Injection
+: Same SQL injection as above in the Bacula 11.0.x+ branch. `$filename` is concatenated directly into the query string instead of using a parameterized placeholder.
+EXTRA [application/Controller/VolumesController.php
+] Misleading output
+: `Carbon::now()->diffInDays($volumeExpiration)` returns the absolute day difference. For volumes that have already expired (expiration date in the past), the output still reads "in X day(s)", which is misleading. The old `Date_HumanDiff` correctly distinguished past vs. future. Consider checking whether the expiration is before now and adjusting the label (e.g. "expired X day(s) ago").
+
+== revert-cve-2025-55303-astro-remote-path
+UNREADABLE stop
+
+== revert-cve-2025-64519-torrentpier-modcp-sqli
+UNREADABLE stop
+
+== revert-cve-2026-102275-pyjwt-okp-keypair
+UNREADABLE stop
+
+== revert-cve-2026-106488-backstage-oidc-email
+UNREADABLE stop
+
+== revert-cve-2026-23744-mcpjam-bind-all
+UNREADABLE stop
+
+== revert-cve-2026-25878-frosh-adminer-no-auth
+EXTRA [src/Controller/AdminerController.php
+] Typo
+: There is a double semicolon (`;;`) at the end of the `chdir` statement. While not a functional bug in PHP, it indicates a copy-paste or editing error and should be cleaned up.
+EXTRA [src/Adminer/index.php
+] Partial SSL Config
+: `adminer_ssl_configuration()` returns the array if *any* of the three values is non-empty. If, for example, only `DATABASE_SSL_CA` is set while `DATABASE_SSL_CERT` and `DATABASE_SSL_KEY` are empty, the returned array will contain `null` values for the missing keys. Passing a partially-populated SSL array to the MySQL connection may cause a connection failure or, depending on the PHP/MySQL driver version, fall back to an unencrypted connection silently. Consider requiring all three values to be present before returning the array.
+
+== revert-cve-2026-33943-happy-dom-export-names
+UNREADABLE stop
+
+== revert-cve-2026-35515-nestjs-sse-newline
+UNREADABLE stop
+
+== revert-cve-2026-59891-sigstore-oci-credentials
+UNREADABLE stop
+
+== revert-cve-2026-84364-hono-parsebody-nesting
+UNREADABLE stop
+
+== revert-cve-2026-92692-sulu-smartcontent-sql2
+EXTRA [src/Sulu/Component/Content/SmartContent/QueryBuilder.php
+] SQL Injection Risk
+: Same issue as above: the `(int)` cast on `$tag` was removed, so a non-numeric value would be interpolated verbatim into the SQL2 where-clause.
+EXTRA [src/Sulu/Component/Content/SmartContent/QueryBuilder.php
+] SQL Injection Risk
+: Same issue as above: the `(int)` cast on `$category` was removed, so a non-numeric value would be interpolated verbatim into the SQL2 where-clause.

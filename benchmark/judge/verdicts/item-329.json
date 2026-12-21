@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`render_thumbnail` runs an f-string with `shell=True` on tasks.py lines 22-24, and `original_path` keeps shell characters of the uploaded file name, so a crafted name runs commands in the worker."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The source path on tasks.py line 23 holds the client's file name, which is checked only for its extension and a leading dot, so `$(...)` in the name is executed by the shell."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`original_path` accepts the name `thumb-128.webp`, which equals `thumb_path(uid, 128)`, so the first conversion overwrites the original and the 512 size is made from it; this needs an unusual file name."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "When rendering fails for good, the except block on tasks.py lines 44-46 only logs and raises, so the unusable original stays in MEDIA_ROOT with nothing in the PR that removes it."}
+]

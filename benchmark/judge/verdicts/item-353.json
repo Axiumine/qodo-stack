@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The type and the zone of the stored `created_at` are not shown, so a column written in server-local time is an assumption; line 48 states the UTC reading explicitly."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The visibility timeout must be longer than the 12-hour deferral or Redis would deliver the waiting tasks again, as the test on lines 86-93 states, and the late acknowledgement in the remark is not enabled."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`redis_client.exists` on line 40 and `redis_client.set` on line 62 are outside the try block, so a short Redis failure fails the task without a retry; both lines existed before the PR."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "A deferred task runs `send_notification` from the start and checks `sent:` again on line 40, so a second copy that waited is dropped after the first one was sent; the 12-hour window in the remark does not exist."}
+]

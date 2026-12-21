@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "preview.sh line 21 syncs every file without cache headers and only index.html gets no-cache, so an unhashed public file changed between pushes can be served stale by the CDN in a preview."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "Both runs share one concurrency group, and GitHub starts the new run only after the cancelled one has stopped, so the teardown cannot overlap the upload."}
+]

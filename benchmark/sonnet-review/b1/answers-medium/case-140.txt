@@ -1,0 +1,53 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/datasets/packaged_modules/folder_based_builder/folder_based_builder.py
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        The PR removes the validation of `file_name` values from metadata files. The deleted code rejected URL schemes (`file://`, `local://`), absolute paths and `..` traversal. Without it, a metadata file in an untrusted dataset can set `file_name` to `/etc/passwd`, `../../secret` or `file:///home/user/.ssh/id_rsa`. `os.path.join(downloaded_metadata_dir, file_relpath)` returns the absolute path unchanged, and a `..` prefix escapes the dataset directory. When the dataset is loaded, the builder then reads arbitrary files on the host. This reintroduces an arbitrary local file read for anyone loading a third-party dataset. The change looks unrelated to the PR's stated purpose (fingerprint cost with many chunks).
+      start_line: 404
+      end_line: 405
+      existing_code: |
+        file_relpath = os.path.normpath(item).replace("\\", "/")
+        item = os.path.join(downloaded_metadata_dir, file_relpath)
+      improved_code: |
+        if "://" in item:
+            raise ValueError(
+                f"Invalid metadata file_name '{item}': URL schemes are not allowed in `file_name`."
+            )
+        file_relpath = os.path.normpath(item).replace("\\", "/")
+        if (
+            os.path.isabs(item)
+            or os.path.isabs(file_relpath)
+            or file_relpath == ".."
+            or file_relpath.startswith("../")
+        ):
+            raise ValueError(
+                f"Invalid metadata file_name '{item}': `file_name` must be a relative path "
+                f"pointing inside the directory containing the metadata file."
+            )
+        item = os.path.join(downloaded_metadata_dir, file_relpath)
+    - relevant_file: |
+        src/datasets/utils/_dill.py
+      issue_header: |
+        Memory Usage
+      issue_content: |
+        The comment claims the table is combined "one at a time ... never a full-table copy". The list comprehension builds every combined column and holds them all in `args` before `save_reduce` runs, so the whole table is copied in memory. For large or memory-mapped tables, hashing a dataset now loads the entire table into RAM and roughly doubles its footprint. Fingerprinting happens on every `map`/`filter`, so this can cause OOM for datasets bigger than memory.
+      start_line: 163
+      end_line: 163
+    - relevant_file: |
+        src/datasets/utils/_dill.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `ChunkedArray.combine_chunks()` concatenates the chunks into one contiguous array. For `string`/`binary` columns (32-bit offsets) whose total size exceeds 2GB, this raises `ArrowInvalid` (offset overflow). Before this PR such tables hashed fine chunk by chunk. Fingerprinting (`Hasher.hash`) on large text or binary datasets can now fail. The same applies to the `pa.ChunkedArray` handler.
+      start_line: 176
+      end_line: 176
+  security_concerns: |
+    Path traversal / arbitrary file read: the PR removes the checks in `folder_based_builder.py` that rejected absolute paths, `..` traversal and URL schemes (`file://`, `local://`) in metadata `file_name` values. A malicious dataset's metadata file (for example `metadata.jsonl` with `"file_name": "/etc/passwd"` or `"../../.ssh/id_rsa"`) can make the loader read arbitrary files on the host.
+```

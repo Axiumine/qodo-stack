@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "report.ts lines 62-64 await three independent metric queries one after another, so each report pays three round trips in sequence; only latency is affected."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The type of `usage_events.quantity` is not shown and nothing in the PR stores a fractional quantity, so decimal values in `used` are an assumption."}
+]

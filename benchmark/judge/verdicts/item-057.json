@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "Line 37 wraps --title and --body in single quotes, so bash passes the literal strings 'Merge $REF_NAME into $HEAD_BRANCH' and '$PR_BODY' and the pull-request-body input is never used (the cited line number 137 is off but the claim holds)."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Line 37 wraps --title and --body in single quotes, so the env vars are not expanded and every created PR gets the literal title and body '$PR_BODY', losing the user's input; double quotes would fix it without re-evaluating the values."}
+]

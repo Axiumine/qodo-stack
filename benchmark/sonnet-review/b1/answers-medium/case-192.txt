@@ -1,0 +1,84 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        tools/attach/libs/attach.lib.php
+      issue_header: |
+        Reflected XSS
+      issue_content: |
+        `showUploadForm` now takes `$_GET['file']` raw and writes it into the HTML, both in the `<h3>` and in the hidden `file` input's `value="..."`. The previous `FILTER_SANITIZE_FULL_SPECIAL_CHARS` and `realpath` handling, and the empty-value check, are all gone. A crafted link such as `?file="><script>...</script>` runs script in the victim's session. The same raw value is also posted back as the hidden `file` field and used by `performUpload`.
+      start_line: 726
+      end_line: 728
+      existing_code: |
+        $this->file = $_GET['file'];
+        echo '<h3>' . _t('ATTACH_UPLOAD_FORM_FOR_FILE') . ' ' . $this->file . "</h3>\n";
+      improved_code: |
+        $this->file = filter_input(INPUT_GET, 'file', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+        if (empty($this->file)) {
+            echo '<div class="alert alert-danger">No valid filename</div>';
+            return;
+        }
+        echo '<h3>' . _t('ATTACH_UPLOAD_FORM_FOR_FILE') . ' ' . htmlspecialchars($this->file) . "</h3>\n";
+    - relevant_file: |
+        tools/attach/libs/attach.lib.php
+      issue_header: |
+        Removed Sanitization
+      issue_content: |
+        `CheckParams` no longer applies `htmlspecialchars` to the `attachfile` and `file` action parameters. `$this->file` is later used to build output and file paths, so a page author can inject markup or path-like values that were previously escaped.
+      start_line: 408
+      end_line: 410
+      existing_code: |
+        $this->file = $this->wiki->GetParameter('attachfile');
+        if (empty($this->file)) {
+            $this->file = $this->wiki->GetParameter('file');
+      improved_code: |
+        $this->file = htmlspecialchars($this->wiki->GetParameter('attachfile'));
+        if (empty($this->file)) {
+            $this->file = htmlspecialchars($this->wiki->GetParameter('file'));
+    - relevant_file: |
+        tools/attach/libs/attach.lib.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The `?? ''` fallback was dropped from `$pathinfo['extension']`. An uploaded filename with no extension (for example `file`) now triggers an "Undefined array key" warning, and `strtolower(null)` is deprecated in PHP 8.1 and later. The warning can break the page output, or the request when warnings are converted to exceptions.
+      start_line: 744
+      end_line: 744
+      existing_code: |
+        $ext = strtolower($pathinfo['extension']);
+      improved_code: |
+        $ext = strtolower($pathinfo['extension'] ?? '');
+    - relevant_file: |
+        tools/lang/actions/translation.php
+      issue_header: |
+        Unescaped Output
+      issue_content: |
+        When no flag file exists, `$img` is set to the raw `destination` action parameter and echoed into the anchor body without escaping. Markup in the parameter, for example `destination="<script>..."`, is rendered as HTML. The flag-file lookup on the line above also concatenates the unvalidated parameter into a filesystem path.
+      start_line: 13
+      end_line: 13
+      existing_code: |
+        $img = $destination; // we are using the iso code if no flag available
+      improved_code: |
+        $img = htmlspecialchars($destination, ENT_QUOTES); // we are using the iso code if no flag available
+    - relevant_file: |
+        tools/lang/actions/translation.php
+      issue_header: |
+        Missing Early Exit
+      issue_content: |
+        When `destination` is empty, the code prints the error message but carries on. It then builds a link with an empty `lang`, so an empty flag path, a broken anchor and a nonsense `lang=` query are rendered after the error text. The code needs to stop after the message.
+      start_line: 6
+      end_line: 8
+      existing_code: |
+        if (empty($destination)) {
+            echo _t('LANG_DESTINATION_REQUIRED');
+        }
+      improved_code: |
+        if (empty($destination)) {
+            echo _t('LANG_DESTINATION_REQUIRED');
+            return;
+        }
+  security_concerns: |
+    Cross-site scripting: `showUploadForm` in `attach.lib.php` outputs the raw `$_GET['file']` into the page body and into a hidden input attribute, after the sanitization was removed. The `translation.php` action also echoes the unescaped `destination` parameter when no flag image exists, and `CheckParams` no longer escapes the `attachfile` and `file` parameters.
+```

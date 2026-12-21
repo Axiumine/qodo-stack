@@ -1,0 +1,57 @@
+== cache-invalidation-bulk-path
+NEAR bug 'bulkUpdatePrices writes prices to Postgres but never invalidates the cached products, unlike updateProduct and deleteProduct': possible bug the bulkupdateprices function contains an invalid sql query syntax, which will cause the update statement to fail when executed, preventing bulk price updates from working.
+MISSED bulkUpdatePrices writes prices to Postgres but never invalidates the cached products, unlike updateProduct and deleteProduct
+
+== clean-ci-quoted-shell
+EXTRA [scripts/deploy.sh
+] Possible Bug
+: The EXCLUDES array includes single quotes around patterns, causing rsync to receive quoted arguments which may prevent proper file exclusion during staging or upload.
+EXTRA [scripts/deploy.sh
+] Possible Bug
+: The restart function constructs an ssh command incorrectly, likely causing the remote restart to fail due to wrong argument passing.
+
+== clean-cors-url-parse
+EXTRA [apps/gateway/src/config.ts] Possible Bug: Removal of corsOrigins config and new CORS implementation may disallow previously allowed origins, breaking CORS for clients relying on CORS_ORIGINS environment variable.
+
+== clean-ssrf-guarded-webhook
+EXTRA [apps/api/src/integrations/safe-fetch.ts] Security Issue: isBlockedV6 fails to block IPv6 documentation addresses such as 2001:db8::, allowing non-public addresses to be considered safe, which could enable fetching from unintended networks.
+
+== cors-regex-unanchored
+EXTRA [src/http/cors.ts] Possible Bug: If CORS_MAX_AGE environment variable is not a valid number, corsMaxAgeSeconds becomes NaN, causing Access-Control-Max-Age header to be set to 'NaN', which is invalid and may lead to CORS preflight requests being sent repeatedly.
+MISSED origin allow-list regex has no end anchor, so https://example.com.evil.io is accepted with credentials
+
+== cursor-equal-timestamps
+EXTRA [src/feed/cursor.ts] Possible Bug: decodeCursor returns normalized ISO string instead of original cursor value, breaking pagination for non-normalized timestamps.
+MISSED keyset pagination compares only created_at with a strict less-than, so rows sharing the cursor timestamp are skipped
+
+== dst-day-boundary
+EXTRA [src/reports/timezone.ts] Bug: The zoneOffsetMs function calculates the timezone offset incorrectly by subtracting the seconds part of the timestamp instead of the actual offset, leading to wrong local day calculations during DST transitions. This can cause startOfLocalDay to return incorrect dates.
+MISSED day buckets advance by a fixed 24 hours, so on the 23- and 25-hour DST days buckets overlap, repeat or skip a day
+
+== gha-github-script-injection
+MISSED the PR title is interpolated into the github-script source, so a title containing a quote runs arbitrary JavaScript with the job token (script injection)
+
+== jwt-aud-includes-substring
+MISSED audience is checked with includes on a value that may be a plain string, which is a substring match, so billing-api-staging passes for billing-api
+
+== money-cents-float
+MISSED decimal amounts are converted to cents with floor on a float product, so 19.99 becomes 1998 cents
+
+== non-idempotent-payment-retry
+MISSED createCharge is wrapped in withRetry but sends no Idempotency-Key, so a timeout after the PSP processed the charge triggers a second charge
+
+== promise-all-partial-failure
+UNREADABLE stop
+
+== rn-stale-effect-deps
+EXTRA [src/api/orders.ts] Possible Bug: The loadOrders function passes `{ params }` instead of `{ params: params }` to http.get, resulting in a malformed request.
+MISSED useEffect reads status but its dependency array omits it, so choosing a status chip on page 1 never refetches and the list keeps showing the old filter
+
+== shell-rsync-quoted-flags
+MISSED EXCLUDES holds single quotes inside a string and is expanded unquoted, so the quotes become part of the patterns and nothing is excluded: the git directory and the env file are uploaded and the host's own files are deleted
+
+== ssrf-webhook-test
+UNREADABLE stop
+
+== toctou-seat-limit
+MISSED seat limit is checked with a separate count and the membership inserted afterwards, outside a transaction or lock

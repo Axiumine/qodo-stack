@@ -1,0 +1,30 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        deploy/certbot/deploy-hook.sh
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The copy step runs under `set -e` before `nginx -t` and the nginx reload, and none of `mktemp`, `cat`, `chown` or `mv` is guarded. If an entry for the renewed certificate cannot be written (the target directory does not exist, the disk is full, `chown` fails), the hook exits right there. nginx is never reloaded, and the remaining entries and units are skipped. Only the raw tool message reaches stderr, with no `die` line in syslog. certbot runs the hook only when it renews, so a mistake in a side copy leaves nginx on the old certificate until someone reloads it by hand or the old certificate expires. The previous hook always reloaded nginx. Consider recording copy failures (as is done for `failed_units`) and reporting them at the end, or reloading nginx before the copy step.
+      start_line: 47
+      end_line: 50
+    - relevant_file: |
+        deploy/certbot/test-deploy-hook.sh
+      issue_header: |
+        Test Gap
+      issue_content: |
+        The preceding test regenerates `shop.example.com` with a 1-day validity and does not replace it before the key is removed. The hook therefore refuses the certificate at the expiry check whether or not `privkey.pem` exists, so "a missing key was accepted" passes without exercising the missing-key path. A regression in the key check would go unnoticed. Regenerate a 90-day certificate before removing the key.
+      start_line: 80
+      end_line: 80
+      existing_code: |
+        rm "$CERTBOT_LIVE_DIR/shop.example.com/privkey.pem"
+      improved_code: |
+        certificate shop.example.com 90
+        rm "$CERTBOT_LIVE_DIR/shop.example.com/privkey.pem"
+  security_concerns: |
+    No
+```

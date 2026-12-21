@@ -1,0 +1,52 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        modules/events/events_function.php
+      issue_header: |
+        Authorization Bypass
+      issue_content: |
+        The block that forced `$getUserUuid` to the current user's UUID for non-leaders was removed. Unless the same restriction is enforced elsewhere in this file (not visible in the diff), a non-leader can submit a request naming another user's UUID and change that user's event participation. Restore the check, or make sure the participation handling code enforces it.
+      start_line: 414
+      end_line: 416
+      existing_code: |
+        }
+
+        if (isset($eventsParticipationEditForm)) {
+      improved_code: |
+        }
+
+        // if user is no leader of the event then only allow to handle their own participation
+        if (!$participants->isLeader($gCurrentUserId)) {
+            $getUserUuid = $gCurrentUser->getValue('usr_uuid');
+        }
+
+        if (isset($eventsParticipationEditForm)) {
+    - relevant_file: |
+        src/Infrastructure/Database.php
+      issue_header: |
+        Invalid Postgres SQL
+      issue_content: |
+        `ENCODING 'UTF8'` is a `CREATE DATABASE` option. Postgres does not accept it in `CREATE TABLE` or `ALTER TABLE`. If a MySQL table definition containing `DEFAULT CHARSET = utf8mb4` (with spaces around `=`) is translated, the output is invalid SQL and table creation fails on Postgres. If the table definitions use `DEFAULT CHARSET=utf8mb4` without spaces, the replacement never matches and the clause stays in the SQL, which Postgres also rejects. These clauses should be removed (replaced with an empty string), not rewritten to `ENCODING`.
+      start_line: 722
+      end_line: 723
+      existing_code: |
+        'DEFAULT CHARSET = utf8mb4' => 'ENCODING \'UTF8\'',
+        'COLLATE = utf8mb4_unicode_ci' => ''
+      improved_code: |
+        'DEFAULT CHARSET = utf8mb4' => '',
+        'COLLATE = utf8mb4_unicode_ci' => ''
+    - relevant_file: |
+        src/InstallationUpdate/Service/UpdateStepsCode.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `updateStep51ConvertCharsetToUtf8mb4` has no check for the database type. It queries `information_schema.tables.table_collation` and runs `ALTER TABLE ... CONVERT TO CHARACTER SET`, and both are MySQL/MariaDB-only. On a Postgres installation the query fails (no `table_collation` column), which aborts the update step. Skip the step when the database engine is not MySQL/MariaDB. Table names are also used unquoted and `$row['TABLE_NAME']` depends on the driver's column-name casing. In addition, `_` in the `LIKE` pattern is a single-character wildcard, so `adm_%` can also match unrelated tables such as `admx...`.
+      start_line: 58
+      end_line: 69
+  security_concerns: |
+    Authorization bypass: the removed check in `modules/events/events_function.php` was what stopped non-leaders from acting on another user's event participation. Without it (and without an equivalent check elsewhere), a regular user could pass another user's UUID and change that user's participation.
+```

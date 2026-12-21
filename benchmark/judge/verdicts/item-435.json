@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`result.items` at line 26 is one page of a cursor-paginated endpoint, and nothing suggests pages with tens of thousands of items."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The PR removes the local STATUS_LABELS from OrdersView.vue, as the old hunk shows, so only the imported constant exists."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "`createdAt` is a required string timestamp of the API type, and no malformed or missing value is shown to reach line 15."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "Refusing the export with a clear message above MAX_PAGES (line 32) is deliberate and safer than a silently incomplete file, and no stored data is lost."}
+]

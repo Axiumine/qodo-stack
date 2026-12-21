@@ -1,0 +1,45 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        Classes/Mfa/MailProvider.php
+      issue_header: |
+        Authentication Bypass
+      issue_content: |
+        The guard that rejected an empty submitted code or an empty/missing stored `authCode` was removed. If the stored `authCode` is an empty string, an empty (or omitted) `authCode` request parameter now compares equal under `!==` and `verify` proceeds as a successful verification. Stored values of `''` exist for every provider created by the previous setup code, which seeded `'authCode' => ''`, and for any path that clears the code. An attacker who passes the first factor can submit an empty code and skip MFA for those users. For providers activated after this PR the key is absent, so the direct `$properties['authCode']` read also raises an undefined array key warning on PHP 8. Restore the empty checks and read the code with a `?? ''` default.
+      start_line: 114
+      end_line: 114
+      existing_code: |
+        if ($authCodeInput !== $properties['authCode']) {
+      improved_code: |
+        $authCode = (string)($properties['authCode'] ?? '');
+        if ($authCodeInput === '' || $authCode === '') {
+            // Cannot verify when authCode was not saved or passed empty
+            return false;
+        }
+
+        if ($authCodeInput !== $authCode) {
+    - relevant_file: |
+        Classes/Mfa/MailProvider.php
+      issue_header: |
+        Brute-force Protection
+      issue_content: |
+        The code is no longer invalidated once the failed-attempt counter reaches `getMaxAttempts()`. The counter is still incremented, but nothing in the visible `verify` path acts on it. Unless `isLocked()` independently enforces the limit, an attacker who has the first factor can keep guessing the short numeric code until it matches. The old reset only worked together with the removed empty-code guard (see the previous issue), so restore both.
+      start_line: 116
+      end_line: 117
+      existing_code: |
+        $properties['attempts']++;
+        $propertyManager->updateProperties($properties);
+      improved_code: |
+        $properties['attempts']++;
+        if ($properties['attempts'] >= $this->getMaxAttempts()) {
+            // Invalidate the code after too many failed attempts
+            $properties['authCode'] = '';
+        }
+        $propertyManager->updateProperties($properties);
+  security_concerns: |
+    Authentication bypass / weakened brute-force protection: `verify` no longer rejects an empty submitted code or an empty stored `authCode`. If the stored `authCode` is `''`, as for providers created by the previous setup code, sending an empty `authCode` makes the strict comparison succeed and skips the second factor. The authCode is also no longer cleared after the maximum number of failed attempts, so repeated guessing is limited only if `isLocked()` enforces the limit on its own.
+```

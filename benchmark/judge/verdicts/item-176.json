@@ -1,0 +1,8 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "When a task is called directly through .run(), Celery's self.retry(exc=error) re-raises the original exception, so pytest.raises(SMTPServerDisconnected) holds."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "self.retry re-runs the chunk with all subscriber_ids, and the deferred ones had their claims released at line 91, so the retry claims and sends them again."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "Deferred ids live only in memory until apply_async at line 103, so a broker error or crash in that small window loses their follow-up."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "SMTPSenderRefused is re-raised at line 96 without looking at the code, so a permanent 5xx is retried five times and the chunk then fails with no rows recorded; it needs a misconfigured sender."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "smtplib closes the connection on a 421 and raises SMTPRecipientsRefused or SMTPDataError, so the `continue` at line 93 claims the next subscriber, whose send fails and whose row stays in 'sending' and is never mailed."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "The claim commits before build_message, and a ValueError from a malformed address is caught by neither handler, so the task dies and the rest of the chunk is skipped, for unlikely bad data."}
+]

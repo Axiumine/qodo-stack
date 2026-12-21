@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/orders/repository.ts
+      issue_header: |
+        Off-by-one pagination
+      issue_content: |
+        `page` is 1-based (default 1, documented as "the first page is 1", minimum enforced as 1), but the offset is computed as `page * limit`. Page 1 therefore skips the first `limit` orders, and every request returns the wrong slice. With the default `page=1&pageSize=20`, the newest 20 orders are never returned. The tests do not catch this because they only check the first four params and never the offset.
+      start_line: 61
+      end_line: 61
+      existing_code: |
+        const offset = query.page * limit
+      improved_code: |
+        const offset = (query.page - 1) * limit
+  security_concerns: |
+    No
+```

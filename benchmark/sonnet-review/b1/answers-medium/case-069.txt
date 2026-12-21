@@ -1,0 +1,50 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        jwt/api_jwt.py
+      issue_header: |
+        Input Mutation
+      issue_content: |
+        The copy of `options` (`dict(options)`) was removed, so the "defensive" defaults are now written directly into the caller's dict. When a caller passes `options={"verify_signature": False}` and reuses that dict (for example a shared module-level constant), it silently gains `verify_exp`, `verify_aud` and the other keys set to False. A later call that sets `verify_signature` to True with the same dict would then skip claim validation unless the caller overrides each key. `Options` may also be an immutable mapping or a TypedDict shared across threads.
+      start_line: 80
+      end_line: 88
+      existing_code: |
+        if not options.get("verify_signature", True):
+            options["verify_exp"] = options.get("verify_exp", False)
+            options["verify_nbf"] = options.get("verify_nbf", False)
+            options["verify_iat"] = options.get("verify_iat", False)
+            options["verify_aud"] = options.get("verify_aud", False)
+            options["verify_iss"] = options.get("verify_iss", False)
+            options["verify_sub"] = options.get("verify_sub", False)
+            options["verify_jti"] = options.get("verify_jti", False)
+        return {**self.options, **options}
+      improved_code: |
+        merged_options = cast("Options", dict(options))
+        if not merged_options.get("verify_signature", True):
+            merged_options["verify_exp"] = merged_options.get("verify_exp", False)
+            merged_options["verify_nbf"] = merged_options.get("verify_nbf", False)
+            merged_options["verify_iat"] = merged_options.get("verify_iat", False)
+            merged_options["verify_aud"] = merged_options.get("verify_aud", False)
+            merged_options["verify_iss"] = merged_options.get("verify_iss", False)
+            merged_options["verify_sub"] = merged_options.get("verify_sub", False)
+            merged_options["verify_jti"] = merged_options.get("verify_jti", False)
+        return {**self.options, **merged_options}
+    - relevant_file: |
+        .github/workflows/main.yml
+      issue_header: |
+        Pip Version
+      issue_content: |
+        `pip install --group` (PEP 735 dependency groups) is only supported from pip 25.1. The workflow does not upgrade pip before this step, unlike `.readthedocs.yaml`, which does. On runners or Python versions that ship an older pip, the "Install in dev mode" step fails with an unrecognized-option error.
+      start_line: 128
+      end_line: 128
+      existing_code: |
+        run: "python -m pip install -e . --group dev"
+      improved_code: |
+        run: "python -m pip install --upgrade pip && python -m pip install -e . --group dev"
+  security_concerns: |
+    No
+```

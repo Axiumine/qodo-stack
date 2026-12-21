@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Lines 50-53 compare only normalised names from requirements.in against the lock, so a changed version or range with a stale lock passes the check as the remark says, though the documented guarantee only covers missing dependencies."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Install with --no-deps (ci.yml line 28) followed by an unrestricted requirements-dev.txt install (line 29) can mask a lock missing a transitive dependency, which check_lock.sh does not detect, but a pip-compile generated lock normally includes them."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Line 33 only tests startswith('--hash=sha256:'), so a hash line with trailing options such as --extra-index-url passes the check, but it takes a deliberate hand edit of the lock."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "Same as R01: lines 50-53 check names only, so a version change in requirements.in without regenerating the lock passes CI and the image ships the old pin."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "Regex on line 38 requires a trailing backslash, so an exact pin with no hash lines and no backslash is reported as 'not an exact pin' instead of 'no hash', but the file is still rejected."}
+]

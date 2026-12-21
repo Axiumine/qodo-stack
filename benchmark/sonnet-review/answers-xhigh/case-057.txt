@@ -1,0 +1,27 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        backend/Services/Storage/Filesystem.php
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        Removing `escapeDots` drops the only visible filtering of backslash-based traversal. `applyPathPrefix` checks `..` only next to `$this->separator`, so input such as `..\other_user\file` now passes through. If the storage adapter or OS treats `\` as a separator, this can escape the user's path prefix. Any segment passed straight to `joinPaths`, without going through `applyPathPrefix`, also gets no `..` filtering at all, including forward-slash forms.
+      start_line: 267
+      end_line: 269
+      existing_code: |2
+            private function joinPaths(string $path1, string $path2): string
+            {
+                if (! $path2 || ! trim($path2, $this->separator)) {
+      improved_code: |2
+            private function joinPaths(string $path1, string $path2): string
+            {
+                $traversal = '#(?<![^\\\\/])\.{2,}(?![^\\\\/])#'; // dot-only segments, either slash
+                $path1 = preg_replace($traversal, '', $path1);
+                $path2 = preg_replace($traversal, '', $path2);
+
+                if (! $path2 || ! trim($path2, $this->separator)) {
+  security_concerns: |
+    Path traversal: `escapeDots` and its calls in `joinPaths` were removed. The remaining check in `applyPathPrefix` only matches `..` adjacent to the configured separator, so backslash variants such as `..\` are no longer filtered. Other inputs that reach `joinPaths` directly are not filtered at all. Where these paths are user-controlled, this may allow reading, writing or deleting files outside the user's assigned directory.

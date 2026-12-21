@@ -1,0 +1,7 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "deploy-api.yml line 10 sets cancel-in-progress: true, so a second push to main kills a running production deploy between or during migration and rollout."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "node-postgres reads PGOPTIONS from the environment for its options parameter and sends it in the startup packet, so lock_timeout does apply to knex."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "A newer push cancels the run at any step, which can interrupt knex migrate:latest or the rollout and leave the migration lock held."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "cancel-in-progress: true at line 10 lets two quick merges abort a production migration or rollout half-way."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "The concurrency setting cancels the running deploy instead of queueing the next one, which can leave production partly deployed."}
+]

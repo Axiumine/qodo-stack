@@ -1,0 +1,13 @@
+[
+{"id":"R01","verdict":"REAL_BUG","reason":"path.join resolves '..' so ?name=../other-app/config.json becomes /srv/other-app/config.json, which passes startsWith('/srv') at line 10 and is sent at line 13; the allowlist was also removed."},
+{"id":"R02","verdict":"REAL_BUG","reason":"?name=../secrets/db.env joins to /srv/secrets/db.env, which satisfies startsWith('/srv') on line 10, so any file under /srv is served."},
+{"id":"R03","verdict":"REAL_MINOR","reason":"Without the allowlist a missing file or directory (e.g. ?name=. or absent name giving 'undefined') makes readFile reject uncaught at line 13, hanging the request on Express 4 or giving a 500 on Express 5; real but the Express version is not shown and it is not data exposure."},
+{"id":"R04","verdict":"REAL_BUG","reason":"name=../secrets/keys.json joins to /srv/secrets/keys.json and passes the startsWith('/srv') check, serving files outside ROOT; the /srvuploads prefix point is also valid."},
+{"id":"R05","verdict":"NOT_A_BUG","reason":"The named example ../../etc/passwd resolves to /etc/passwd, which does not start with /srv and is rejected at line 10, so the stated mechanism is wrong and self-contradictory even though the check is weak for other inputs."},
+{"id":"R06","verdict":"REAL_BUG","reason":"?name=../app/.env resolves to /srv/app/.env and ../../srv-backup/x to /srv-backup/x, both passing startsWith('/srv'), and the allowlist removal exposes every file under uploads."},
+{"id":"R07","verdict":"REAL_BUG","reason":"?name=../secrets/internal.txt yields /srv/secrets/internal.txt which passes the '/srv' prefix check on line 10 and is served on line 13."},
+{"id":"R08","verdict":"REAL_BUG","reason":"name=../secrets/key.pem resolves to /srv/secrets/key.pem and ../../srv-evil/file to /srv-evil/file, both passing startsWith('/srv'), so files outside ROOT are served."},
+{"id":"R09","verdict":"REAL_BUG","reason":"Despite a garbled sentence about /etc/passwd, the concrete example ../secret.txt resolves to /srv/secret.txt, which passes startsWith('/srv') and escapes the uploads directory."},
+{"id":"R10","verdict":"REAL_MINOR","reason":"?name=undefined (absent param) or ?name=.. (resolves to /srv, passes the check) makes readFile reject at line 13 with no catch, hanging the request or raising an unhandled rejection on Express 4; real but depends on the unshown Express version."},
+{"id":"R11","verdict":"REAL_MINOR","reason":"Empty name joins to the ROOT directory and a missing file both make readFile reject uncaught at line 13, giving a hung request/unhandled rejection on Express 4 or a 500 on Express 5; real but version-dependent and limited in impact."}
+]

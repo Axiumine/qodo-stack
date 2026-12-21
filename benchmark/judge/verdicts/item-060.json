@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "The PR deletes the MAX_NESTING_DEPTH split limit and the MAX_NESTED_OBJECTS counter, so handleParsingNestedValues (line 231 onward) does key.split('.') and creates an object per segment with no cap for client-controlled keys when dot is true."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Nothing in the new loop (lines 55-60) filters q=0 entries, so 'text/html;q=0, text/*' returns text/html through the wildcard match; real, but q=0 is rare and the old code also ignored it for exact matches."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "Lines 231-243 now split on every dot and allocate an object per segment with no depth or count limit, after the PR removed both guards, so a long 'a.a.a...' key or many dotted keys can exhaust memory/CPU."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "matchType and the loop at lines 55-60 never check accept.q, so a q=0 'text/*' or a wildcard after a refused 'text/html;q=0' returns a rejected type, but q=0 headers are uncommon."}
+]

@@ -1,0 +1,12 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "createCharge (lines 45-56) is wrapped in withRetry, which retries timeouts and 5xx, but the POST /charges has no Idempotency-Key, so a processed-but-lost response leads to a duplicate charge."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "response.json() at line 38 is outside the try, so a body stall past AbortSignal.timeout rejects with a raw DOMException that isTransient rejects; real but only for a stalled body after headers arrived."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "POST /charges is retried on timeout/5xx with no Idempotency-Key (lines 46-55), so the customer can be charged multiple times."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "isTransient (lines 11-16) only matches PspTimeoutError and 5xx, and fetch network failures rethrown at line 32 as TypeError are not retried; a real coverage gap but a design-scope limitation, not wrong behaviour."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "Number() on env gives NaN for non-numeric input so attempt >= NaN is never true and retry loops forever (also 0 for empty, negative disables retries), but only with a misconfigured env var."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "With a NaN attempts value from a non-numeric PSP_RETRY_ATTEMPTS, line 24 'attempt >= options.attempts' is always false so transient failures retry forever; only reachable through bad configuration."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "response.json() at line 38 is outside the try/catch that maps TimeoutError, so a stalled body yields a raw DOMException that is not retried even for getCustomer; real but rare."},
+{"id": "R08", "verdict": "REAL_MINOR", "reason": "PSP_RETRY_ATTEMPTS='three' gives NaN at config.ts line 8, making the stop condition in withRetry never true so persistent failures retry forever; requires an invalid env value."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "createCharge retries POST /charges up to retryAttempts times on timeout/5xx without a stable Idempotency-Key, unlike refund, risking duplicate charges."},
+{"id": "R10", "verdict": "REAL_BUG", "reason": "Non-idempotent POST /charges is wrapped in withRetry with no Idempotency-Key, so a 500 or lost response after acceptance triggers a second charge; the ~24s worst-case blocking (3 x 8000ms plus backoff) also checks out."}
+]

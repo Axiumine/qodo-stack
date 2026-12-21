@@ -1,0 +1,38 @@
+== cache-key-missing-tenant
+NEAR bug 'cache key has no tenant id, one tenant sees another's totals': possible bug
+ the code does not handle the case where `redis.get(key)` returns `null` or `undefined`. this could lead to a runtime error when trying to parse it with `json.parse(hit)`. a check should be added to ensure `hit` is not null or undefined before parsing.
+MISSED cache key has no tenant id, one tenant sees another's totals
+
+== jwt-expiry-units
+NEAR bug 'exp is in seconds, Date.now() in milliseconds: cache never hits': possible bug
+ the caching mechanism does not handle token expiration correctly. if a token is cached and later expires, the cached version will still be returned until the cache is manually cleared or the token is re-verified. this could lead to authentication failures or security issues if the token's expiration is not respected.
+MISSED exp is in seconds, Date.now() in milliseconds: cache never hits
+
+== large-mixed
+NEAR bug '|| turns retries: 0 into 3, repeating non-idempotent calls': possible bug
+ the loop condition `attempt <= retries` will cause the loop to run one extra time beyond the intended retry count. for example, if `retries` is 3, the loop will run 4 times (attempts 0, 1, 2, 3). this could lead to unexpected behavior or additional unnecessary requests.
+MISSED async canAccess not awaited, authorization always passes
+MISSED cache key has no tenant id, one tenant sees another's totals
+MISSED || turns retries: 0 into 3, repeating non-idempotent calls
+SECURITY SECTION: SQL Injection Risk: The SQL query in `src/jobs/cleanup.ts` uses string concatenation for the `expires_at` condition, which could expose the application to SQL injection if `tenantId` is not properly sanitized. The query should use parameterized queries for all dynamic values.
+
+== late-binding-closure
+NEAR bug 'closure binds the loop variable late: every job syncs the last tenant': possible bug
+ the change from `queue.run_now(sync_tenant, tenant)` to `queue.every_hour(lambda: sync_tenant(tenant))` may introduce a bug if the `queue.every_hour` method does not properly handle the tenant parameter. if `queue.every_hour` expects a different signature or does not pass the tenant correctly, the `sync_tenant` function may not receive the tenant argument, leading to a failure or incorrect behavior.
+MISSED closure binds the loop variable late: every job syncs the last tenant
+
+== missing-await-authz
+EXTRA [src/documents/permissions.ts
+] Possible Bug
+: The `canAccess` function does not handle the case where `findShare` might throw an error. If `findShare` throws an exception, the function will not return a boolean as promised, potentially causing issues in the calling code.
+MISSED async canAccess not awaited, authorization always passes
+
+== rm-empty-variable
+EXTRA [scripts/clean.sh
+] Error Handling
+: The script no longer validates the input argument (`$BUILD_DIR`), which could lead to errors or unintended behavior if the script is called without arguments or with invalid paths.
+
+== zero-replaced-by-default
+NEAR bug '|| turns retries: 0 into 3, repeating non-idempotent calls': possible bug
+ the retry logic may cause an infinite loop if `retries` is set to a negative number. the condition `attempt <= retries` will never be false if `retries` is negative, leading to an infinite loop.
+MISSED || turns retries: 0 into 3, repeating non-idempotent calls

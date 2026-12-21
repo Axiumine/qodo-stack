@@ -1,0 +1,259 @@
+{
+ "label": "llamacpp__nanbeige4.3-33b-iq4xs-kvq8",
+ "model": "local",
+ "extra": {},
+ "cases": {
+  "async-foreach-transaction": {
+   "seconds": 310.36,
+   "first_token_seconds": 1.99,
+   "prompt_tokens": 2135,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 1070.8,
+   "decode_tok_s": 26.6,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 27713
+  },
+  "cache-key-missing-tenant": {
+   "seconds": 268.87,
+   "first_token_seconds": 0.38,
+   "prompt_tokens": 2019,
+   "completion_tokens": 7229,
+   "prefill_tok_s": 5381.4,
+   "decode_tok_s": 26.9,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/reports/summary.ts\n      issue_header: |\n        Cross-tenant cache collision\n      issue_content: |\n        The cache key is built from the month only (`summary:${month}`) and never includes `tenantId`, while the underlying query filters rows by `tenant_id = $1`. Once any tenant's summary for a month is cached, every other tenant requesting that same month receives the cached entry and sees that tenant's financial data instead of its own until the entry expires (1 hour). This breaks tenant data isolation and can leak one tenant's billing information to another.\n      start_line: 5\n      end_line: 6\n      existing_code: |\n          const key = `summary:${month}`\n          const hit = await redis.get(key)\n      improved_code: |\n          const key = `summary:${tenantId}:${month}`\n          const hit = await redis.get(key)\n  security_concerns: |\n    Cross-tenant data exposure: the cache key `summary:${month}` omits the tenant identifier even though the query is scoped by `tenant_id = $1`, so different tenants share cached monthly summaries and can receive another tenant's financial data. Include `tenantId` in the key (e.g. `summary:${tenantId}:${month}`) so each tenant reads and writes its own cache entry.\n```",
+   "reasoning_chars": 25899
+  },
+  "clean-extract-function": {
+   "seconds": 155.18,
+   "first_token_seconds": 0.39,
+   "prompt_tokens": 2032,
+   "completion_tokens": 4300,
+   "prefill_tok_s": 5230.9,
+   "decode_tok_s": 27.8,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 1\n  relevant_tests: |\n    No\n  key_issues_to_review: []\n  security_concerns: |\n    No",
+   "reasoning_chars": 15351
+  },
+  "clean-logging": {
+   "seconds": 220.59,
+   "first_token_seconds": 0.3,
+   "prompt_tokens": 1999,
+   "completion_tokens": 5997,
+   "prefill_tok_s": 6589.4,
+   "decode_tok_s": 27.2,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 1\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        app/importer.py\n      issue_header: |\n        Incorrect return type\n      issue_content: |\n        The annotation `list[dict[str, str]]` is narrower than what `csv.DictReader` can actually produce: rows with fewer fields than the header yield `None` values, and rows with extra fields are collected under the `restkey`. Typed consumers or static analysis relying on the annotation are misled, and code such as `row[\"field\"].strip()` raises `AttributeError` on ragged CSV input.\n      start_line: 8\n      end_line: 8\n      existing_code: |\n        def load(path: Path) -> list[dict[str, str]]:\n      improved_code: |\n        def load(path: Path) -> list[dict[str, str | None]]:\n  security_concerns: |\n    No",
+   "reasoning_chars": 21766
+  },
+  "clean-parallel-reads": {
+   "seconds": 64.43,
+   "first_token_seconds": 0.44,
+   "prompt_tokens": 2008,
+   "completion_tokens": 1824,
+   "prefill_tok_s": 4611.6,
+   "decode_tok_s": 28.5,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 1\n  relevant_tests: |\n    No\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 7251
+  },
+  "jwt-expiry-units": {
+   "seconds": 308.73,
+   "first_token_seconds": 0.33,
+   "prompt_tokens": 2077,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 6258.6,
+   "decode_tok_s": 26.6,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 32564
+  },
+  "large-mixed": {
+   "seconds": 321.46,
+   "first_token_seconds": 1.87,
+   "prompt_tokens": 3892,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 2084.6,
+   "decode_tok_s": 25.6,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 29695
+  },
+  "late-binding-closure": {
+   "seconds": 308.13,
+   "first_token_seconds": 0.42,
+   "prompt_tokens": 1964,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 4630.8,
+   "decode_tok_s": 26.6,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 32885
+  },
+  "lock-not-released": {
+   "seconds": 308.86,
+   "first_token_seconds": 0.47,
+   "prompt_tokens": 2065,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 4387.4,
+   "decode_tok_s": 26.6,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 29768
+  },
+  "missing-await-authz": {
+   "seconds": 305.57,
+   "first_token_seconds": 0.55,
+   "prompt_tokens": 2259,
+   "completion_tokens": 8091,
+   "prefill_tok_s": 4110.1,
+   "decode_tok_s": 26.5,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/documents/download.ts\n      issue_header: |\n        Missing await on permission check\n      issue_content: |\n        `canAccess` is async and returns a Promise, but the download handler never awaits it. Because a Promise is always truthy, `!canAccess(req.user, doc)` is always false, so the 403 branch never executes and the permission check is a no-op. Trigger: any authenticated request to download a document the user neither owns nor has a share for — the content is streamed instead of being rejected with 403.\n      start_line: 11\n      end_line: 11\n      existing_code: \"  if (!canAccess(req.user, doc)) {\"\n      improved_code: \"  if (!(await canAccess(req.user, doc))) {\"\n  security_concerns: |\n    Authorization bypass: the 403 guard in `download` (`src/documents/download.ts`) calls the async `canAccess` without `await`, so the check never blocks. Any authenticated user can download any document, including ones they do not own and are not shared to — unauthorized disclosure of document content. Fix by awaiting before negating: `if (!(await canAccess(req.user, doc))) { return res.status(403).end() }`.",
+   "reasoning_chars": 29828
+  },
+  "pagination-off-by-one": {
+   "seconds": 88.04,
+   "first_token_seconds": 0.36,
+   "prompt_tokens": 1971,
+   "completion_tokens": 2482,
+   "prefill_tok_s": 5433.0,
+   "decode_tok_s": 28.3,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 1\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/users/list.ts\n      issue_header: |\n        Wrong Offset for First Page\n      issue_content: |\n        The doc comment states that pages are numbered from 1, but the offset is computed as `page * limit`. Calling `listUsers(1, limit)` therefore skips the first `limit` rows and returns the second page's data, while only page 0 returns rows from the start. Compute the offset as `(page - 1) * limit` so that page 1 begins at offset 0, matching the documented 1-based paging contract.\n      start_line: 5\n      end_line: 5\n      existing_code: |\n        const offset = page * limit\n      improved_code: |\n        const offset = (page - 1) * limit\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 8470
+  },
+  "path-traversal": {
+   "seconds": 308.51,
+   "first_token_seconds": 0.35,
+   "prompt_tokens": 2105,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 6069.1,
+   "decode_tok_s": 26.6,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 30160
+  },
+  "rm-empty-variable": {
+   "seconds": 307.53,
+   "first_token_seconds": 0.33,
+   "prompt_tokens": 1925,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5781.0,
+   "decode_tok_s": 26.7,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 28961
+  },
+  "sql-precedence-cross-tenant": {
+   "seconds": 308.43,
+   "first_token_seconds": 0.48,
+   "prompt_tokens": 1968,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 4133.1,
+   "decode_tok_s": 26.6,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 30763
+  },
+  "swallowed-error-reports-success": {
+   "seconds": 273.75,
+   "first_token_seconds": 0.37,
+   "prompt_tokens": 1997,
+   "completion_tokens": 7344,
+   "prefill_tok_s": 5392.2,
+   "decode_tok_s": 26.9,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 1\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        app/backup.py\n      issue_header: |\n        Silent backup failures\n      issue_content: |\n        The new try/except block catches every exception — including `pg_dump` failures (non-zero exit, e.g. the database does not exist) and file-open errors (e.g. an unwritable target) — and unconditionally returns True. A failed backup is indistinguishable from a successful one, and the only trace is a debug-level log line that is typically disabled in production. This is a regression from the removed `check=True`, which previously let failures propagate to the caller; re-adding it and surfacing errors restores failure detection.\n      start_line: 8\n      end_line: 13\n      existing_code: |\n            try:\n                with open(target, \"wb\") as out:\n                    subprocess.run([\"pg_dump\", \"-Fc\", database], stdout=out)\n            except Exception:\n                log.debug(\"backup failed\")\n            return True\n      improved_code: |\n            try:\n                with open(target, \"wb\") as out:\n                    subprocess.run([\"pg_dump\", \"-Fc\", database], stdout=out, check=True)\n            except Exception:\n                log.exception(\"backup failed\")\n                return False\n            return True\n  security_concerns: |\n    No",
+   "reasoning_chars": 26618
+  },
+  "vue-v-html-xss": {
+   "seconds": 308.38,
+   "first_token_seconds": 0.45,
+   "prompt_tokens": 2030,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 4524.0,
+   "decode_tok_s": 26.6,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 28567
+  },
+  "workflow-pwn-request": {
+   "seconds": 308.53,
+   "first_token_seconds": 0.46,
+   "prompt_tokens": 2044,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 4443.9,
+   "decode_tok_s": 26.6,
+   "finish": "length",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 1\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        .github/workflows/preview.yml\n      issue_header: |\n        Secrets exposed\n      issue_content: |\n        Switching the trigger to `pull_request_target` makes the workflow run with the base branch context and secrets. The build step checks out the PR head SHA and runs `npm ci && npm run build` with `DEPLOY_TOKEN` in the environment, so arbitrary code from any PR executes with access to the deploy token. A malicious PR could exfiltrate the token or use it to push to the repository. Use `pull_request` for PR builds unless the target-event semantics are strictly required.\n      start_line: 3\n      end_line: 3\n      existing_code: |\n          pull_request_target:\n      improved_code: |\n          pull_request:\n    - relevant_file: |\n        .github/workflows/preview.yml\n      issue_header: |\n        Write permission\n      issue_content: |\n        The permission change from `contents: read` to `contents: write` lets this workflow push to the repository. Combined with execution of checked-out PR code,",
+   "reasoning_chars": 29595
+  },
+  "zero-replaced-by-default": {
+   "seconds": 79.72,
+   "first_token_seconds": 0.48,
+   "prompt_tokens": 2086,
+   "completion_tokens": 2243,
+   "prefill_tok_s": 4337.2,
+   "decode_tok_s": 28.3,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 1\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/http/client.ts\n      issue_header: |\n        Zero retries bug\n      issue_content: |\n        The retry count is now read with `options.retries || 3` instead of the previous `options.retries ?? 3`. Because `0` is falsy, an explicit `retries: 0` — which the newly added doc comment documents as disabling retries — silently falls back to the default of 3. A caller making a non-idempotent request with retries disabled will still be retried up to 3 times, contradicting the documented contract and potentially causing duplicate side effects.\n      start_line: 8\n      end_line: 8\n      existing_code: |\n        const retries = options.retries || 3\n      improved_code: |\n        const retries = options.retries ?? 3\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 7128
+  }
+ },
+ "machine_before": {
+  "loadavg": [
+   "4.38",
+   "4.90",
+   "5.69"
+  ],
+  "mem_available_gb": 44.2,
+  "swap_used_gb": 19.5
+ },
+ "first_request_seconds": 0.92,
+ "speed": {
+  "seconds": 50.59,
+  "first_token_seconds": 24.35,
+  "prompt_tokens": 24421,
+  "completion_tokens": 512,
+  "prefill_tok_s": 1002.8,
+  "decode_tok_s": 19.5,
+  "finish": "length",
+  "reasoning_chars": 2084
+ },
+ "gpu_reviews": {
+  "seconds": 4555.1,
+  "peak_vram_mib": 22510.0,
+  "avg_power_w": 144.9,
+  "max_power_w": 148.542,
+  "energy_j": 654718,
+  "avg_gpu_util": 99.2,
+  "max_temp_c": 83.0,
+  "power_capped_s": 4551.1
+ },
+ "two_parallel": {
+  "wall_seconds": 641.8,
+  "tok_s_total": 25.5
+ },
+ "gpu_run": {
+  "seconds": 5251.4,
+  "peak_vram_mib": 22510.0,
+  "avg_power_w": 144.8,
+  "max_power_w": 148.542,
+  "energy_j": 754301,
+  "avg_gpu_util": 99.1,
+  "max_temp_c": 83.0,
+  "power_capped_s": 5242.1
+ },
+ "machine_after": {
+  "loadavg": [
+   "5.97",
+   "5.00",
+   "4.65"
+  ],
+  "mem_available_gb": 37.3,
+  "swap_used_gb": 18.5
+ },
+ "median_review_seconds": 307.83
+}

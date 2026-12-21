@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Lines 50-53 compare only the normalised name from requirements.in against the lock, so changing a version or range in requirements.in without recompiling passes the lock job and the image ships the old pin."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The ci.yml lines 28-29 install the lock with --no-deps and then the unrestricted dev file, and check_lock.sh checks only direct names, so a hand-edited lock missing a transitive package would be masked in CI; this needs a non-pip-compile lock, so the impact is limited."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Line 33 accepts any indented line starting with --hash=sha256:, so a trailing option like --extra-index-url after the last hash (which has no backslash) passes the check and pip reads it as an options line, but --require-hashes still limits what that index can supply and it needs a deliberate lock edit."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "Same as R01: lines 50-53 match on name only, so a changed specifier or pin in requirements.in with a stale lock still passes CI."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "The regex at line 38 requires a trailing backslash, so a pinned package with no hash lines hits 'not an exact pin' (line 40) instead of 'has no hash'; the lock is still rejected, only the message is misleading."}
+]

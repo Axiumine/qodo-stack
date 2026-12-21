@@ -1,0 +1,23 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Image/Cache.php
+      issue_header: |
+        Circular Reference Regression
+      issue_content: |
+        The old `svgRefs` tracking and `detectCircularRef()` are removed. They are replaced by a check that only catches an SVG referencing its own URL. Indirect cycles (A references B, B references A) are no longer detected. Each nested `resolve_url()` call parses the referenced SVG, which calls `resolve_url()` on the next one. The `self::$_cache[$full_url]` entry is only written after the call returns, so nothing stops the recursion. A pair of mutually referencing external SVGs now causes unbounded recursion. That means a stack overflow or memory exhaustion, which an attacker supplying SVG content can trigger as a denial of service. Keep cycle detection for indirect references, for example a static set of in-progress URLs that is checked on entry and cleared in a `finally`.
+      start_line: 142
+      end_line: 150
+    - relevant_file: |
+        src/Image/Cache.php
+      issue_header: |
+        Missing Empty URL Check
+      issue_content: |
+        The old code skipped the iteration when `build_url()` returned an empty value. The new code does not check `$inner_full_url` and passes `$url` straight to `resolve_url()`. A `$url` that `build_url()` cannot resolve now goes through a full resolve and fetch instead of being skipped. If the empty-result skip was intentional, this is a behavior change.
+      start_line: 143
+      end_line: 147
+  security_concerns: |
+    Denial of service: Removing indirect circular-reference detection for external SVG images lets mutually referencing SVGs (A references B, B references A) cause infinite recursion. This can crash or exhaust memory when untrusted SVG content is rendered.

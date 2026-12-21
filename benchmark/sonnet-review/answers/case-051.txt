@@ -1,0 +1,37 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/auth/users.ts
+      issue_header: |
+        Email Normalization
+      issue_content: |
+        `registerUser` now only trims the address and no longer lowercases it, while `login` and `requestPasswordReset` look it up through `normalizeEmail`. A user who registers as `Ann@Example.com` is stored with that casing, so they cannot log in or reset their password. The duplicate check and the new unique index are also case-sensitive, so the same address can be registered again with different casing. The tests only register lowercase addresses, so they do not catch this.
+      start_line: 43
+      end_line: 43
+      existing_code: |
+        const email = input.email.trim()
+      improved_code: |
+        const email = normalizeEmail(input.email)
+    - relevant_file: |
+        src/auth/users.ts
+      issue_header: |
+        Race Condition
+      issue_content: |
+        Both `registerUser` and `changeEmail` check `findByEmail` and then write. If two concurrent requests use the same address, both can pass the check, and the new `users_email_key` index rejects the second write with a raw database error. Neither function converts it to `EmailTakenError`, so the route rethrows it and the client does not get the 409 `email_taken` response. Catch the unique violation on both the `INSERT` and the `UPDATE` and throw `EmailTakenError`.
+      start_line: 66
+      end_line: 69
+    - relevant_file: |
+        src/auth/users.ts
+      issue_header: |
+        Verification Reset
+      issue_content: |
+        If a user submits their current address to `changeEmail` (including a variant differing only in case or surrounding spaces, when the stored one is lowercase), the `existing.id !== userId` check lets it through and the `UPDATE` sets `email_verified = false`. A verified account becomes unverified although the address did not change. Return the user unchanged, or reset the flag only when the stored email differs.
+      start_line: 62
+      end_line: 69
+  security_concerns: |
+    No
+```

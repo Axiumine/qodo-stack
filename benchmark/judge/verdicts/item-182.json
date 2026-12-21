@@ -1,0 +1,9 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "rolling: true extends the session on every request and loginAt is stored but never checked, so the former hard 8-hour limit is gone; an idle timeout still applies."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "The setting is needed for secure cookies behind one proxy, and the spoofing case assumes a deployment without a proxy that the diff does not show."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "login.ts lines 55-56 set userId on the existing session without req.session.regenerate(), so a planted valid sid becomes the victim's signed-in session."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "The login handler keeps the incoming session id when it sets userId at line 55, which is session fixation."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "express-session keeps the id of an existing session from the cookie, and login at lines 55-57 does not regenerate it, so a known sid is authenticated."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "With rolling: true and loginAt never read in requireAuth, a session in use never expires, unlike the earlier 8-hour JWT."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "req.session.userId is assigned without regenerating the session, so a session id known before login stays valid for the new login."}
+]

@@ -1,0 +1,10 @@
+[
+{"id":"R01","verdict":"NOT_A_BUG","reason":"The claim that attachment filenames may contain other characters is speculation with nothing in the diff showing a failing filename."},
+{"id":"R02","verdict":"NOT_A_BUG","reason":"GitHub file attachments do use github.com/user-attachments/files/<id>/<name>, and nothing in the diff supports the claim that this URL structure is wrong."},
+{"id":"R03","verdict":"REAL_MINOR","reason":"On the persistent self-hosted workspace a local triage/<N> branch from an earlier run makes `git checkout -b` at line 75 fail when the label is re-added, which is real but only on a re-run for the same issue."},
+{"id":"R04","verdict":"REAL_MINOR","reason":"If the gcc step at line 61 fails (an invalid reproducer), the job stops, the comment step is skipped and needs-repro stays, so the issue gets no feedback, though the failure shows in the Actions run."},
+{"id":"R05","verdict":"NOT_A_BUG","reason":"TRIAGE_BOT_TOKEN is a registered secret that Actions masks in logs and git push does not echo the URL on success, so the claimed log or history exposure is unsupported."},
+{"id":"R06","verdict":"REAL_BUG","reason":"TRIAGE_BOT_TOKEN is set in job-level env (lines 48-49), so the step that compiles and runs issue-supplied C code can read it with getenv and exfiltrate it, and any reporter can supply the code once a maintainer labels the issue."},
+{"id":"R07","verdict":"NOT_A_BUG","reason":"The awk patterns already allow trailing whitespace and CRs are stripped, and the remark names no concrete input that is extracted incorrectly."},
+{"id":"R08","verdict":"REAL_MINOR","reason":"If triage/<N> already exists on the remote from an earlier run, pushing a new branch with different history at line 80 is rejected as non-fast-forward, failing the job, but only when the same issue is re-triaged."}
+]

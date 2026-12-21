@@ -1,0 +1,41 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/checkout/checkout.ts
+      issue_header: |
+        Unsafe Concurrency
+      issue_content: |
+        `reserveStock`, `chargeCustomer` and `createShipment` now start together, although each later step depends on the earlier ones succeeding. An out-of-stock order can still be charged and shipped, and a declined payment can still create a shipment. `Promise.all` also rejects without waiting for the other calls, so `releaseStock` can run before a slow `reserveStock` finishes (e.g. on a fast decline), leaving the stock reserved. Run the steps sequentially.
+      start_line: 19
+      end_line: 23
+      existing_code: |2
+            const [, payment, shipment] = await Promise.all([
+              reserveStock(order.id, order.lines),
+              chargeCustomer(order),
+              createShipment(order),
+            ])
+      improved_code: |2
+            await reserveStock(order.id, order.lines)
+            const payment = await chargeCustomer(order)
+            const shipment = await createShipment(order)
+    - relevant_file: |
+        src/checkout/checkout.ts
+      issue_header: |
+        Missing Refund
+      issue_content: |
+        The `refundPayment` compensation was removed. If `createShipment` fails after `chargeCustomer` succeeds (e.g. the carrier is down), the stock is released but the customer stays charged for an order that is not marked paid. This remains true even if the steps are made sequential again, so the catch path needs to refund any successful charge when the shipment was not created.
+      start_line: 27
+      end_line: 31
+    - relevant_file: |
+        src/checkout/checkout.ts
+      issue_header: |
+        Wrong Rollback
+      issue_content: |
+        `orders.markPaid` is now inside the `try`. If it fails (e.g. a transient database error) after the charge and shipment have succeeded, the catch block releases stock for a shipment that already exists, so those items can be sold again. Previously this failure did not release stock. Keep `markPaid` failures out of the stock-release path and handle them by retrying or reconciling.
+      start_line: 24
+      end_line: 24
+  security_concerns: |
+    No

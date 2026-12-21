@@ -1,0 +1,369 @@
+{
+ "rh-fullstackmarke-2f63b89": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "marketplace-docker-DBs/init/rbac-probe.js\n",
+    "issue_header": "Incomplete Teardown\n",
+    "issue_content": "The teardown phase calls `dropUser`, `dropRole` and `dropDatabase` in sequence with no error handling, but `dropUser` and `dropRole` throw when the object is absent (the setup phase itself relies on this). If setup fails part-way, for example `createRole` succeeds and `createUser` fails, the teardown throws at `dropUser`. The role and the probe database are then left behind. This contradicts the stated guarantee that all three are dropped \"whatever the result\". The shell trap hides the failure with `|| true`, so nothing reports it.\n",
+    "start_line": 146,
+    "end_line": 148,
+    "existing_code": "target.dropUser(CFG.probeUser)\ntarget.dropRole(roleNameFor(CFG.probeUser))\ntarget.dropDatabase()\n",
+    "improved_code": "try {\n\ttarget.dropUser(CFG.probeUser)\n} catch (e) {} // eslint-disable-line no-empty\ntry {\n\ttarget.dropRole(roleNameFor(CFG.probeUser))\n} catch (e) {} // eslint-disable-line no-empty\ntarget.dropDatabase()\n"
+   },
+   {
+    "relevant_file": "marketplace-docker-DBs/rbac-probe.sh\n",
+    "issue_header": "Unescaped Credential\n",
+    "issue_content": "`$user` and `$secret` are interpolated into a single-quoted JS string with `printf`, with no escaping. A `MONGO_ROOT_PWD` that contains a single quote or a backslash produces invalid or altered JS. The result is a syntax error, or an authentication failure that is reported as a failed login. The same happens in the teardown phase, where `|| true` hides it, so the probe user and database are left behind. It only occurs for such passwords, and the root password comes from `.env`.\n",
+    "start_line": 59,
+    "end_line": 59
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-axmem-084b466": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/quality/testing.py\n",
+    "issue_header": "Symlink Write-Through\n",
+    "issue_content": "Large files (`model.onnx`, `engine.plan`) are mirrored as symlinks to the user's real cache. The stated goal is that a mutant \"writes and removes in the mirror\" and the user's cache \"stays as it was\", but this holds only for removal. Any write that opens the symlinked path (for example a mutant that changes the engine-cache code so it rewrites or truncates `engine.plan`, or an in-place model re-download) follows the link and overwrites or corrupts the real file in `~/.local/share/axmem/models`. That is the damage the sandbox is meant to prevent, and it is most likely exactly when a mutant changes the fingerprint or path logic.\n",
+    "start_line": 165,
+    "end_line": 168,
+    "existing_code": "elif entry.stat().st_size <= SMALL_FILE_BYTES:\n    shutil.copy2(entry, mirrored)\nelse:\n    mirrored.symlink_to(entry)\n",
+    "improved_code": "elif entry.stat().st_size <= SMALL_FILE_BYTES:\n    shutil.copy2(entry, mirrored)\nelse:\n    try:\n        os.link(entry, mirrored)  # hard link still shares content on in-place writes; prefer a reflink or copy if the files must stay safe\n    except OSError:\n        shutil.copy2(entry, mirrored)\n"
+   },
+   {
+    "relevant_file": "scripts/quality/testing.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "`unusable_listing` now fails the gate when `mutmut results --all true` lists no `__mutmut_` mutant. Only the one test in `test_pre_push_pipeline.py` was updated to return such a line. Any other test or fake `run` that returns `(0, \"\")` for the results call, and any real run whose targeted modules produced no mutants, now fails with \"mutmut listed no mutant at all\". Check that the other mutation-gate tests supply a `__mutmut_` line.\n",
+    "start_line": 235,
+    "end_line": 236
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-marketplaceadm-f396acb": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "rh-fullstackmarke-08595d3": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "docker-mongodb/up.sh\n",
+    "issue_header": "Shell-sourced .env\n",
+    "issue_content": "`.env` is executed as shell code with `set -a; . ./.env` under `set -euo pipefail`. Docker Compose parses the same file with different rules. An unquoted password containing `$`, `&`, `(`, `;` or a space is valid for Compose but breaks here. A `$name` is expanded, and with `set -u` it aborts the script as an unbound variable. The other characters give syntax errors or run unintended commands. Passwords with special characters are common, so this fails during setup. It also reads the passwords differently from the containers.\n",
+    "start_line": 48,
+    "end_line": 51
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-switchboardevo-b623167": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "rh-sankeystudio-3921464": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "rh-marketplacedev-aa36491": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": ".github/workflows/gates.yml\n",
+    "issue_header": "Fail-open detection\n",
+    "issue_content": "The `has` helper does `require('./package.json').scripts[...]`. If a package has no `scripts` object, node throws a TypeError. The error only goes to stderr and the step does not fail, because the failure happens inside a command substitution within `echo`. The outputs are then written as `lint=`, `typecheck=` and `mutation=` (empty). Every conditional gate (lint, typecheck, mutation) is skipped and the required `gates` check goes green. A gate meant to protect `main` should not pass silently when its own script detection breaks. Use optional chaining so a missing `scripts` gives `false`. Fail the step if node errors.\n",
+    "start_line": 89,
+    "end_line": 89,
+    "existing_code": "has() { node -p \"Boolean(require('./package.json').scripts['$1'])\"; }\n",
+    "improved_code": "has() { node -p \"Boolean((require('./package.json').scripts || {})['$1'])\"; }\n"
+   },
+   {
+    "relevant_file": ".github/workflows/gates.yml\n",
+    "issue_header": "Unpinned Image\n",
+    "issue_content": "The workflow header says everything is pinned so Scorecard's Pinned-Dependencies check passes. The trivy container is referenced only by the mutable tag `aquasec/trivy:0.70.0`, not by a digest. Scorecard flags unpinned images in `docker run` commands in workflows, so this may lower the score the PR's own comments say is protected. A re-pushed tag would also run different code inside a security gate. Pin the image with `@sha256:<digest>`.\n",
+    "start_line": 115,
+    "end_line": 115,
+    "existing_code": "aquasec/trivy:0.70.0 fs \\\n",
+    "improved_code": "aquasec/trivy:0.70.0@sha256:<digest> fs \\\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-qpanel-2e26cf4": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/hooks-drift-check-selftest.sh\n",
+    "issue_header": "Fixture Leak\n",
+    "issue_content": "The reset in `build` uses the glob `\"${FIXTURES}\"/*`, which does not match dotfiles. The root repo's `.git` and `.githooks` therefore survive every rebuild, because the root is `$FIXTURES/.` and its hooks live in `$FIXTURES/.githooks`. In case 2 (`build unindexed`) the root's hooks stay in the index from case 1's `git add`. Only the seven submodules are really unindexed, so the case does not prove the check handles an unindexed root. Root index state also carries between all later cases. A regression in the check's root handling (for example, a wrong index lookup for the root) could pass this self-test unnoticed.\n",
+    "start_line": 65,
+    "end_line": 65,
+    "existing_code": "rm -rf \"${FIXTURES:?}\"/* \"${FIXTURES:?}\"/.gitmodules\n",
+    "improved_code": "find \"${FIXTURES:?}\" -mindepth 1 -delete\n"
+   }
+  ],
+  "security_concerns": "Untrusted code on self-hosted runner: the `codeql.yml` workflow triggers on `pull_request` and runs on persistent `[self-hosted, Linux, X64]` runners. The `if` guard is lifted automatically once the repository is public, so from then on PRs from forks are checked out and analysed on the owner's own machine. GitHub advises against using self-hosted runners with public repositories. Use a GitHub-hosted runner for this job, or restrict `pull_request` runs to non-fork PRs, or require approval for all outside contributors.\n"
+ },
+ "rh-qpaneladmin-bb0b665": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "rh-fullstackmarke-8c5a0c8": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/common-consumer-check.mjs\n",
+    "issue_header": "Uncaught Exceptions\n",
+    "issue_content": "`consumerDirs` calls `readdirSync` on `BEs` and `BEs/dev` and `statSync` on every entry, with no guard. If either directory is missing (a partial checkout), `readdirSync` throws `ENOENT`. A broken symlink or unreadable entry makes `statSync` throw. The script then dies with a stack trace before any check runs. `audit-check.sh` reports this as \"a consumer names a marketplace-common path its own lockfile cannot resolve\", which points the reader at the wrong problem. Other reads, such as `readJson` on `BEs/marketplace-common/package.json` and `CHANGELOG.md`, have the same failure mode.\n",
+    "start_line": 59,
+    "end_line": 64,
+    "existing_code": "const candidates = [ROOT, join(ROOT, 'BEs'), join(ROOT, 'BEs/dev')].flatMap((parent) =>\n\treaddirSync(parent)\n\t\t.map((name) => join(parent, name))\n\t\t.filter((path) => statSync(path).isDirectory())\n)\n",
+    "improved_code": "const candidates = [ROOT, join(ROOT, 'BEs'), join(ROOT, 'BEs/dev')]\n\t.filter((parent) => existsSync(parent))\n\t.flatMap((parent) =>\n\t\treaddirSync(parent, { withFileTypes: true })\n\t\t\t.filter((entry) => entry.isDirectory())\n\t\t\t.map((entry) => join(parent, entry.name))\n\t)\n"
+   },
+   {
+    "relevant_file": "scripts/common-consumer-check.mjs\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "`exported` treats `installed.exports` as a map of subpath keys. `exports` may legally be a string (`\"exports\": \"./index.js\"`) or a conditions object with no `.`-prefixed keys. In that case `Object.keys` returns character indexes or condition names, nothing matches, and every specifier, including the bare `@axiumine/marketplace-common`, is reported as \"not exported\". The check then fails for a valid install. A missing `exports` field also falls back to `{}` and fails every import, even though Node allows all subpaths without it.\n",
+    "start_line": 181,
+    "end_line": 181,
+    "existing_code": "(specifier) => !exported(installed.exports ?? {}, specifier === PKG ? '.' : `.${specifier.slice(PKG.length)}`)\n",
+    "improved_code": "(specifier) => {\n\tconst exp = installed.exports\n\tif (exp === undefined) return false\n\tconst map = typeof exp === 'string' || !Object.keys(exp).some((k) => k.startsWith('.')) ? { '.': exp } : exp\n\treturn !exported(map, specifier === PKG ? '.' : `.${specifier.slice(PKG.length)}`)\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-jevclaudecode-0ca77c3": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "rh-marketplacedbs-f693d64": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "lib/keygrip.js\n",
+    "issue_header": "Partial Record Overwrite\n",
+    "issue_content": "`hasRecord` is true only when both `wrapped` and `version` are non-empty. If the hash is half-written or damaged (for example `version` is present but `wrapped` is missing), the script treats it as \"no record\". It then overwrites the hash without `--force` and resets the version to 1. A lower version than the fleet last saw can leave the fleet's version poll unable to detect the change. The \"never overwrite without `--force`\" guarantee does not hold for this case. Treat any existing field as a record, and take the next version from `Number(existing.version) || 0`.\n",
+    "start_line": 146,
+    "end_line": 146,
+    "existing_code": "const hasRecord = Boolean(existing && (existing.wrapped && existing.version));\n",
+    "improved_code": "const hasRecord = Boolean(existing && (existing.wrapped || existing.version));\n"
+   },
+   {
+    "relevant_file": "lib/keygrip.js\n",
+    "issue_header": "Forced Reseed Stale Keys\n",
+    "issue_content": "With `--force` on a machine that has since rotated keys, the new key array is rebuilt from `KEYGRIP_KEY_1`/`KEYGRIP_KEY_2` if they are still in the environment. This replaces the current rotated keys with the old pre-ADR-034 pair. Cookies signed with the rotated keys then stop verifying, and the retired keys sign again. The forced path should not adopt from the environment automatically. It could require explicit opt-in, or at least report `adopted: true` prominently when a record is being replaced.\n",
+    "start_line": 157,
+    "end_line": 158
+   },
+   {
+    "relevant_file": "lib/keygrip.js\n",
+    "issue_header": "Non-atomic Seed\n",
+    "issue_content": "The record is read with `hGetAll` and then written with `hSet` as two separate steps. If two operators, or two machines sharing one Redis, run the seed at the same time, both see \"no record\" and both write. Each mints different random key material under version 1, and the last write wins. Services that already read the first record then hold keys that no longer match Redis. Use an atomic guard such as a `WATCH`/`MULTI` transaction, or a Lua script that checks for the record before writing.\n",
+    "start_line": 145,
+    "end_line": 165
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-marketplacedbs-7b7de4e": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "migrations/20260829000000-account-lifecycle-fields.js\n",
+    "issue_header": "Rollback Fails\n",
+    "issue_content": "`down` runs `unsetLifecycle` while the validator from `up` is still installed. That validator has `dependencies: { disabled: ['disabledReason'] }`. The `$unset` removes `disabledReason` but leaves `disabled: true`, so the updated document fails validation. Any suspended account that carries a reason, which is what `up` requires, therefore makes the `updateMany` fail with a document validation error. The rollback aborts on the first such document and leaves the collection partly unset. The comment says \"fields first\" is the only order that works. That is wrong for this dependency rule. Run the unset with `bypassDocumentValidation: true`, or install the old validator first.\n",
+    "start_line": 113,
+    "end_line": 117,
+    "existing_code": "const unsetLifecycle = async (db, collection) => {\n  await db\n    .collection(collection)\n    .updateMany({}, { $unset: Object.fromEntries(ADDED_PATHS.map((path) => [path, ''])) });\n};\n",
+    "improved_code": "const unsetLifecycle = async (db, collection) => {\n  await db\n    .collection(collection)\n    .updateMany(\n      {},\n      { $unset: Object.fromEntries(ADDED_PATHS.map((path) => [path, ''])) },\n      { bypassDocumentValidation: true }\n    );\n};\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-koautils-79bd2c6": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/semgrep.sh\n",
+    "issue_header": "Corrupted JSON output\n",
+    "issue_content": "`2>&1` merges Docker and Semgrep stderr (progress, warnings, image pull messages) into the stream that is piped through `sed`. With `--json`, which the usage header advertises as \"machine-readable output\", the result is not valid JSON, so any consumer that parses it fails. The script's own `echo \"semgrep: scanning ...\"` line also goes to stdout and has the same effect. This happens on every `--json` run that prints any stderr output, such as a first-time image pull.\n",
+    "start_line": 73,
+    "end_line": 74,
+    "existing_code": "\"$IMAGE\" semgrep \"${CONFIGS[@]}\" --metrics=off --no-git-ignore \"${EXTRA[@]+\"${EXTRA[@]}\"}\" \\\n  2>&1 | sed -E 's/\\.ts([:\"[:space:]]|$)/.mts\\1/g'\n",
+    "improved_code": "\"$IMAGE\" semgrep \"${CONFIGS[@]}\" --metrics=off --no-git-ignore \"${EXTRA[@]+\"${EXTRA[@]}\"}\" \\\n  | sed -E 's/\\.ts([:\"[:space:]]|$)/.mts\\1/g'\n"
+   },
+   {
+    "relevant_file": "scripts/semgrep.sh\n",
+    "issue_header": "Overbroad Rewrite\n",
+    "issue_content": "The `sed` expression rewrites every `.ts` followed by a quote, colon, whitespace or end of line, across the whole output. It is not limited to reported file paths. Rule messages, code snippets and matched source lines are also changed. For example, a finding whose code line contains `import './foo.ts'` or `\"x.ts\"` is printed as `.mts`, and so is any `.ts` mentioned in a custom rule message. With `--json`, this changes the `lines` and `message` fields as well as `path`. The substitution needs to apply only to path fields.\n",
+    "start_line": 74,
+    "end_line": 74
+   },
+   {
+    "relevant_file": "scripts/semgrep.sh\n",
+    "issue_header": "Misleading Comment\n",
+    "issue_content": "The comment says `|| true` is used to keep a non-zero exit code from aborting the script, but the code uses `set +e` and `|| true` appears nowhere. This is only a documentation inaccuracy and does not change behavior.\n",
+    "start_line": 66,
+    "end_line": 67
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-qpaneladmin-0213291": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/components/clients/ClientNotes.tsx\n",
+    "issue_header": "Cancel submits form\n",
+    "issue_content": "The Cancel button is inside the `<form onSubmit={save}>` and has no explicit `type`. If the shared `Button` component does not default to `type=\"button\"`, a plain HTML button defaults to `submit`. Clicking Cancel would then also run `save`, sending the update mutation with the edited text (or showing validation errors) and defeating the cancel. The `Add note` and `Save note` buttons set `type=\"submit\"` explicitly, which suggests no default is applied.\n",
+    "start_line": 128,
+    "end_line": 130,
+    "existing_code": "<Button variant=\"ghost\" onClick={cancel}>\n  Cancel\n</Button>\n",
+    "improved_code": "<Button type=\"button\" variant=\"ghost\" onClick={cancel}>\n  Cancel\n</Button>\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-marketplacedev-ed77032": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": ".github/workflows/gates.yml\n",
+    "issue_header": "Fail-open gate detection\n",
+    "issue_content": "The `has` helper fails silently, so a gate can be skipped while the required `gates` check still passes. If `node -p` errors, for example because `package.json` has no `scripts` object or cannot be parsed, `$(has ...)` prints nothing. The step then writes `lint=`, `typecheck=` and `mutation=` with empty values. The later `if: ... == 'true'` conditions all evaluate false, so lint, typecheck and mutation are skipped with no error. For a required status check, a gate that cannot be evaluated should fail the job, not skip it. Add `set -e` and make `has` tolerate only a missing `scripts` key.\n",
+    "start_line": 89,
+    "end_line": 89,
+    "existing_code": "has() { node -p \"Boolean(require('./package.json').scripts['$1'])\"; }\n",
+    "improved_code": "has() { node -p \"Boolean((require('./package.json').scripts || {})['$1'])\"; }\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-marketplacedbs-9270830": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "rh-fullstackmarke-0390796": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/history-scan.sh\n",
+    "issue_header": "Missed Findings\n",
+    "issue_content": "Commit and tag objects are listed by `git rev-list --objects` with no path, so `paths` comes out empty for them. The script treats an empty `paths` as \"dangling\", prints a note and does not fail. A secret in the message of a commit reachable from a branch or tag is therefore reported as informational only, and the scan exits 0. This contradicts the header, which says commit messages are scanned and that reachable matches block. Reachability should be decided by presence in the `rev-list` output, not by a non-empty path.\n",
+    "start_line": 146,
+    "end_line": 152,
+    "existing_code": "paths=\"$(printf '%s\\n' \"$NAMES\" | awk -v s=\"$sha\" '$1 == s { $1 = \"\"; sub(/^ /, \"\"); print }')\"\n\nif [ -z \"$paths\" ]; then\n",
+    "improved_code": "if ! printf '%s\\n' \"$NAMES\" | awk -v s=\"$sha\" '$1 == s { found = 1 } END { exit !found }'; then\n  paths=''\nelse\n  paths=\"$(printf '%s\\n' \"$NAMES\" | awk -v s=\"$sha\" '$1 == s { $1 = \"\"; sub(/^ /, \"\"); print }')\"\n  [ -n \"$paths\" ] || paths='(commit or tag object)'\nfi\n\nif [ -z \"$paths\" ]; then\n"
+   },
+   {
+    "relevant_file": "scripts/history-scan.sh\n",
+    "issue_header": "Pattern Mismatch\n",
+    "issue_content": "`SECRET_VALUE` is a pattern written for the pre-commit hook, where it is most likely used with `grep -E`. It is passed through `awk -v`, which interprets backslash escapes: `\\.` becomes `.` (with a warning), `\\b` becomes a backspace, and so on. awk ERE also lacks some constructs that grep accepts, such as `\\s` and `\\b`. The rules scanned here can therefore differ from the hook's, giving false positives or silently missed secrets. The `2> /dev/null` on awk hides the warnings. Pass the patterns through `ENVIRON`, which is not escape-processed, or pre-filter the stream with `grep -E`.\n",
+    "start_line": 129,
+    "end_line": 132,
+    "existing_code": "| LC_ALL=C awk -v sv=\"$SECRET_VALUE\" -v ph=\"$PLACEHOLDER\" '\n\t/^[0-9a-f]{40} (blob|commit|tag|tree) [0-9]+$/ { cur = $1; next }\n\ttolower($0) ~ ph { next }\n\t$0 ~ sv { print cur \"\\t\" substr($0, 1, 120) }\n",
+    "improved_code": "| LC_ALL=C SV=\"$SECRET_VALUE\" PH=\"$PLACEHOLDER\" awk '\n\t/^[0-9a-f]{40} (blob|commit|tag|tree) [0-9]+$/ { cur = $1; next }\n\ttolower($0) ~ ENVIRON[\"PH\"] { next }\n\t$0 ~ ENVIRON[\"SV\"] { print cur \"\\t\" substr($0, 1, 120) }\n"
+   },
+   {
+    "relevant_file": "scripts/history-scan.sh\n",
+    "issue_header": "Fails Open\n",
+    "issue_content": "The scan depends on the awk header regex `{40}` matching, since `cur` is only set there. Some awk implementations, such as older mawk builds, do not support interval expressions and treat `{40}` literally. In that case `cur` stays empty for every hit, and `[ -n \"$sha\" ] || continue` drops all of them. The script then prints \"clean\" with exit 0. The `2> /dev/null` on awk also hides any awk error. A scan whose purpose is to block must not report success when attribution fails. Fail loudly when a hit has no `cur`, or use `[0-9a-f]+` for the header match.\n",
+    "start_line": 129,
+    "end_line": 133
+   },
+   {
+    "relevant_file": "scripts/history-scan.sh\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The hook lines are evaluated as `eval \"$(grep '^SECRET_VALUE' \"$HOOK\")\"`, while audit check 8 rewrites `SECRET_VALUE='` into `SECRET_VALUE+='|` before comparing. That suggests the hook has several plain `SECRET_VALUE='...'` assignments. If so, each `eval` overwrites the previous one, and only the last rule is scanned. `RULE_COUNT` counts lines, not rules in the variable, so the \"at least 8\" floor still passes. Apply the same `+=`/`|` rewrite before the eval, or confirm the hook already uses `+=`.\n",
+    "start_line": 61,
+    "end_line": 66
+   },
+   {
+    "relevant_file": "scripts/history-scan.sh\n",
+    "issue_header": "Stale Allowlist\n",
+    "issue_content": "`ALLOW_USED` is only set when a reachable, non-exempt blob is allowlisted. An allowlisted sha that matched but was classified as dangling, or that is stored only under `SKIP_PATH`, never gets marked as used. The allowlist check then fails it with \"matches no object in any of the sixteen\", although it does match an object. Intermittent failures like this make the stale-entry check misleading.\n",
+    "start_line": 171,
+    "end_line": 174
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-marketplacesho-e214bdc": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": ".github/workflows/gates.yml\n",
+    "issue_header": "Silent Gate Skip\n",
+    "issue_content": "The `has()` helper makes lint, typecheck and mutation gates conditional on the script existing in `package.json`. If a script is renamed or removed, or `package.json` has no `scripts` object (`require(...).scripts[...]` throws and the failure is swallowed by the command substitution, leaving `lint=`), the step is skipped and the required `gates` check still passes green. A Dependabot or regular PR can then merge without that gate having run. Since this check is now the server-side control for browser merges, a missing script should fail the job rather than skip it. At minimum, guard against a missing `scripts` object and log which gates were skipped.\n",
+    "start_line": 89,
+    "end_line": 89,
+    "existing_code": "has() { node -p \"Boolean(require('./package.json').scripts['$1'])\"; }\n",
+    "improved_code": "has() { node -p \"Boolean((require('./package.json').scripts || {})['$1'])\"; }\n"
+   },
+   {
+    "relevant_file": ".github/workflows/gates.yml\n",
+    "issue_header": "Brittle Detection\n",
+    "issue_content": "The choice between the full coverage gate and the weaker `yarn test:unit` is made by grepping `vitest.config.mts` for the literal `name: 'integration'`. If a service's config uses double quotes, a different filename (e.g. `.ts`), or a different formatting, the grep misses it. With a missing file or a quote change, `test:cov` runs and fails on a runner without datastores. If an integration project is declared differently but still exists, the result is the wrong mode. This is a fragile coupling to source formatting that controls which security gate runs.\n",
+    "start_line": 93,
+    "end_line": 97
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-axmem-5cb87e1": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/routes/mcp/adapters/memory_arguments.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "`_require_id_pair` accepts a `set` as a valid collection, but `_split_id_sequence` then does `ids[0]` and `ids[1:]`, which sets do not support. A `memory_ids` or `ids` argument passed as a set raises an unhandled `TypeError` instead of a clear validation error. Sets are also unordered, so \"[source, target, ...]\" has no meaning for them. Only accept `list` and `tuple`.\n",
+    "start_line": 101,
+    "end_line": 101,
+    "existing_code": "if not isinstance(ids, (list, tuple, set)) or len(ids) < 2:\n",
+    "improved_code": "if not isinstance(ids, (list, tuple)) or len(ids) < 2:\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-marketplaceadm-ea36835": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "rh-axmem-0b671f4": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ }
+}

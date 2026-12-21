@@ -1,0 +1,70 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/components/TaskColumn.vue
+      issue_header: |
+        Lost Reactivity
+      issue_content: |
+        `status` and `query` are destructured from the `props` variable. This copies the values once at setup, and Vue's reactive props destructure only applies when destructuring directly from `defineProps()`. The `computed` therefore keeps using the initial `query` (an empty string) forever. Typing in the filter input will not filter the cards. Read `props.query` and `props.status` inside the computed and the drop handler instead.
+      start_line: 16
+      end_line: 18
+      existing_code: |
+        const { status, query } = props
+
+        const visible = computed(() => props.tasks.filter((task) => task.status === status && matchesQuery(task, query)))
+      improved_code: |
+        const visible = computed(() =>
+          props.tasks.filter((task) => task.status === props.status && matchesQuery(task, props.query)),
+        )
+    - relevant_file: |
+        src/components/TaskColumn.vue
+      issue_header: |
+        Lost Reactivity
+      issue_content: |
+        The drop handler emits the destructured `status`, a non-reactive copy made at setup. It is only correct while the prop never changes. Use `props.status` so the emitted value follows the prop.
+      start_line: 27
+      end_line: 27
+      existing_code: |
+        emit('drop-task', id, status)
+      improved_code: |
+        emit('drop-task', id, props.status)
+    - relevant_file: |
+        src/stores/tasks.ts
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        After a successful `moveTask`, the server response is discarded and the store keeps only the optimistic copy. Server-side changes such as a new `position` are never applied, and nothing reloads. `ordered` sorts by `position`, so a moved task can show in the wrong order until the next `load()`. Apply the `api.put` result with `replaceTask`, or reload after success.
+      start_line: 44
+      end_line: 44
+      existing_code: |
+        await api.put<Task>(`/tasks/${id}/status`, { status })
+      improved_code: |
+        const saved = await api.put<Task>(`/tasks/${id}/status`, { status })
+        replaceTask(this.tasks, saved)
+    - relevant_file: |
+        src/stores/tasks.ts
+      issue_header: |
+        Unneeded Request
+      issue_content: |
+        `moveTask` does not check whether `previous.status` already equals `status`. Dropping a card back onto its own column, which is easy to do in drag and drop, sends a PUT request and flips the moving state for no change. Return early when the status is unchanged.
+      start_line: 41
+      end_line: 41
+      existing_code: |
+        moving.add(id)
+      improved_code: |
+        if (previous.status === status) {
+          return
+        }
+        moving.add(id)
+    - relevant_file: |
+        src/stores/tasks.ts
+      issue_header: |
+        Silent Failure
+      issue_content: |
+        `load()` now swallows errors, but `setStatus` still does `await this.load()` after its PUT. When the reload fails, `setStatus` resolves normally and the caller sees success while the list stays stale. Only `loadError` signals the failure. Callers that rely on `setStatus` throwing will not notice.
+      start_line: 26
+      end_line: 31

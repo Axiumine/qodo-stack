@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Symfony/Component/Security/Http/Authentication/DefaultAuthenticationFailureHandler.php
+      issue_header: |
+        Security Bypass
+      issue_content: |
+        The request-supplied failure path is now resolved before the `failure_forward` branch, so it also controls the forward target. With `failure_forward` enabled, an unauthenticated user can submit a failing login with `failure_path_parameter` set to a protected path. That path is then executed as a sub-request, where firewall access control is typically not enforced. Previously the request parameter only affected redirects.
+      start_line: 74
+      end_line: 74
+      existing_code: |
+        $failureUrl = ParameterBagUtils::getRequestParameterValue($request, $options['failure_path_parameter']);
+      improved_code: |
+        $failureUrl = $options['failure_forward'] ? null : ParameterBagUtils::getRequestParameterValue($request, $options['failure_path_parameter']);
+  security_concerns: |
+    Access control bypass: in `DefaultAuthenticationFailureHandler`, when `failure_forward` is enabled, user input from `failure_path_parameter` now selects the path of an internal sub-request. An attacker with no credentials could reach routes that are normally protected by `access_control` rules, for example an admin path, by sending it along with a failing login attempt.
+```

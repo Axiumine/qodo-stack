@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`response.json()` at oidc.ts line 45 throws a SyntaxError for a body that is not JSON, which is no SsoError, so the callback answers 500 instead of the intended 401."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Express sets the cookie path to `/` when `res.cookie` gets no path, so the session cookie at session.ts line 19 is valid for the whole site."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "`safeReturnTo` at routes.ts lines 19-24 accepts `//evil.example`, and line 101 redirects to it after the login, which is an open redirect."}
+]

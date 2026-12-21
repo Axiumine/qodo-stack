@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/invoicing/totals.ts
+      issue_header: |
+        Rounding Bug
+      issue_content: |
+        `toCents` floors the raw floating-point product, so some exact two-decimal amounts lose a cent. For example, `"19.99"` becomes 1998 because `19.99 * 100` is `1998.9999999999998`. The float sum from `sumNet` is affected too: lines of `"0.70"` and `"0.10"` show 70 and 10 cents, but `netCents` is 79. This corrupts line, net and tax values, and the same truncation applies to `grossCents`, the amount charged. Float noise needs to be removed before dropping real sub-cent fractions. The current tests do not use amounts that expose this.
+      start_line: 10
+      end_line: 10
+      existing_code: |
+        return Math.floor(parseFloat(String(amount)) * 100)
+      improved_code: |
+        return Math.floor(Number((parseFloat(String(amount)) * 100).toFixed(6)))
+  security_concerns: |
+    No

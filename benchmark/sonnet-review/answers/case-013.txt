@@ -1,0 +1,46 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/webhooks/routes.ts
+      issue_header: |
+        SSRF
+      issue_content: |
+        `POST /webhooks/test` fetches a caller-supplied `url` without `assertPublicUrl`, follows redirects, and returns the status and the first 500 characters of the body. Any authenticated tenant can read internal services, such as loopback, private-network hosts or `169.254.169.254`. The fix needs the guard before the request and `redirect: 'manual'`, so that a public URL cannot redirect inward. Also add `assertPublicUrl` to the `./url-guard` import. The tests that target `127.0.0.1` currently depend on the missing check and will need to mock the guard.
+      start_line: 50
+      end_line: 53
+      existing_code: |
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            redirect: 'follow',
+      improved_code: |
+        await assertPublicUrl(url)
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            redirect: 'manual',
+    - relevant_file: |
+        src/webhooks/routes.ts
+      issue_header: |
+        Unbounded Response
+      issue_content: |
+        `response.text()` buffers the entire remote body before it is cut to 500 characters. A tenant can point the test at an endpoint that streams a very large response, and within the 5-second timeout this can consume a large amount of server memory, especially with concurrent requests. Read the stream only up to a small byte limit, then cancel it.
+      start_line: 58
+      end_line: 60
+    - relevant_file: |
+        src/webhooks/redeliver.ts
+      issue_header: |
+        Duplicate Delivery
+      issue_content: |
+        `nextBatch` selects pending rows without claiming or locking them. If `redeliverPending` runs concurrently (multiple instances, or a scheduled run starting while a slow batch is still in progress), both runs send the same webhooks. Their retry updates are also computed from the same stale `attempts` value. A batch of 50 sequential requests with 10-second timeouts can take several minutes. Claim rows atomically, for example with `FOR UPDATE SKIP LOCKED` in an update that marks them as in progress or pushes `next_attempt_at` forward.
+      start_line: 23
+      end_line: 31
+  security_concerns: |
+    SSRF: `POST /webhooks/test` sends a server-side request to any URL given by an authenticated user, with no public-address check and with redirects followed. It returns part of the response body, and the error message on failure, so it can be used to read internal endpoints (for example `http://169.254.169.254/...` or `http://127.0.0.1:<port>/`) and to probe the internal network.
+
+    DNS rebinding: in `redeliver.ts`, `assertPublicUrl` resolves the hostname and `fetch` then resolves it again. A hostname whose DNS answer changes between the two lookups could reach an internal address. Pinning the connection to the validated address would close this.
+```

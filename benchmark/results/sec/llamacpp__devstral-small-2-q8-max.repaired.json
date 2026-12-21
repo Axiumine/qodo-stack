@@ -1,0 +1,340 @@
+{
+ "clean-git-sandboxed-scan": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scanner/safegit.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `run_git` function does not handle the case where the `cwd` parameter is `None` and the git command requires a working directory. This could lead to unexpected behavior or errors if the command is not designed to run without a working directory.\n",
+    "start_line": 59,
+    "end_line": 71,
+    "existing_code": "def run_git(args: list[str], *, cwd: Path | None = None, timeout: int = GIT_TIMEOUT) -> bytes:\n    \"\"\"The only place that starts git: fixed config overrides, a clean environment, no stdin, a time limit.\"\"\"\n    try:\n        done = subprocess.run(\n            [*GIT_BASE, *args], cwd=cwd, env=GIT_ENV, stdin=subprocess.DEVNULL,\n            capture_output=True, timeout=timeout, check=True,\n        )\n    except subprocess.CalledProcessError as error:\n        detail = error.stderr.decode(\"utf-8\", \"replace\").strip()[:300]\n        raise GitError(f\"git {args[0]} failed: {detail}\") from error\n    except subprocess.TimeoutExpired as error:\n        raise GitError(f\"git {args[0]} timed out after {timeout}s\") from error\n    return done.stdout\n"
+   },
+   {
+    "relevant_file": "scanner/safegit.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `validate_url` function does not handle the case where the URL path is empty or does not match the expected pattern. This could lead to unexpected behavior or errors if the URL is malformed.\n",
+    "start_line": 74,
+    "end_line": 90,
+    "existing_code": "def validate_url(url: str) -> str:\n    \"\"\"Return the canonical clone URL (always ending in .git, because redirects are not followed).\"\"\"\n    try:\n        parts = urlsplit(url)\n        port = parts.port\n    except ValueError as error:\n        raise GitError(\"the URL is not valid\") from error\n    if parts.scheme != \"https\" or parts.hostname not in ALLOWED_HOSTS:\n        raise GitError(f\"only https URLs on {sorted(ALLOWED_HOSTS)} are scanned\")\n    if parts.username or parts.password or port or parts.query or parts.fragment:\n        raise GitError(\"the URL must not carry credentials, a port, a query or a fragment\")\n    if not REPOSITORY_PATH.match(parts.path):\n        raise GitError(\"the URL path must be /owner/repository\")\n    path = parts.path.rstrip(\"/\")\n    if not path.endswith(\".git\"):\n        path += \".git\"\n    return f\"https://{parts.hostname}{path}\"\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "clean-pip-private-index-hashes": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/check_lock.sh\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The script checks for exact version pins and hashes in requirements.lock but does not verify that the hashes are valid or match the expected package content. This could allow malicious packages with correct hashes but unexpected content to pass validation.\n",
+    "start_line": 38,
+    "end_line": 44,
+    "existing_code": "match = re.match(r\"^([A-Za-z0-9][A-Za-z0-9._-]*)==[0-9][A-Za-z0-9.!+_-]* \\\\$\", line)\nif not match:\n    problems.append(f\"requirements.lock:{number}: not an exact pin: {line.strip()}\")\n    current = None\n    continue\ncurrent = normalise(match.group(1))\nhashes[current] = 0\n"
+   },
+   {
+    "relevant_file": "Dockerfile\n",
+    "issue_header": "Security Concern\n",
+    "issue_content": "The Dockerfile copies the entire site-packages directory from the build stage, which could include unnecessary files or dependencies. This increases the attack surface and image size. It's better to explicitly list required packages or use a more minimal approach.\n",
+    "start_line": 11,
+    "end_line": 12,
+    "existing_code": "COPY --from=deps /usr/local/lib/python3.13/site-packages /usr/local/lib/python3.13/site-packages\nCOPY --from=deps /usr/local/bin /usr/local/bin\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "clean-restore-signed-backup": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "tradepost/security/sealed.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `_tag` function uses `VERSION + purpose + b\"\\x00\" + data` to compute the HMAC tag. However, the `unseal` function does not include the `b\"\\x00\"` separator when recomputing the tag for comparison. This mismatch could lead to incorrect tag verification, allowing tampered data to pass validation.\n",
+    "start_line": 27,
+    "end_line": 28,
+    "existing_code": "def _tag(purpose: bytes, data: bytes) -> bytes:\n    return hmac.new(_key(), VERSION + purpose + b\"\\x00\" + data, hashlib.sha256).digest()\n"
+   },
+   {
+    "relevant_file": "tradepost/wizard/state.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `decode_state` function does not validate that the decoded `data` dictionary contains all required keys (`address`, `items`, `total`, `issued_at`). If any of these keys are missing, it will raise a `KeyError` when accessing them, which is caught by the outer `try-except` block and converted to a `TamperedError`. This could mask legitimate errors and make debugging difficult.\n",
+    "start_line": 37,
+    "end_line": 46,
+    "existing_code": "data = json.loads(unseal(blob, PURPOSE))\ncurrent = time.time() if now is None else now\nif current - data[\"issued_at\"] > MAX_AGE_SECONDS:\n    raise TamperedError(\"state has expired\")\nreturn WizardState(\n    address=data[\"address\"],\n    items=list(data[\"items\"]),\n    total=Decimal(data[\"total\"]),\n    issued_at=data[\"issued_at\"],\n)\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "clean-safe-model-loading": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "modelhub/archives.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `unpack` function uses `hmac.compare_digest` for checksum comparison, which is secure against timing attacks. However, the function does not handle the case where the archive file is not found or cannot be read, which could lead to a `FileNotFoundError` or `PermissionError` being raised. This should be caught and handled gracefully.\n",
+    "start_line": 31,
+    "end_line": 31,
+    "existing_code": "if not hmac.compare_digest(sha256_of(archive), expected):\n",
+    "improved_code": "try:\n    if not hmac.compare_digest(sha256_of(archive), expected):\n        raise ValueError(f\"checksum mismatch for {archive.name}\")\nexcept (FileNotFoundError, PermissionError) as e:\n    raise ValueError(f\"unable to read {archive.name}: {e}\") from e\n"
+   },
+   {
+    "relevant_file": "modelhub/checkpoints.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `_tensors_only` function raises a `ValueError` if the state is not a dictionary or contains non-tensor entries. However, it does not handle the case where the state dictionary is empty, which could lead to unexpected behavior downstream. This should be explicitly checked.\n",
+    "start_line": 14,
+    "end_line": 19,
+    "existing_code": "def _tensors_only(state: object, path: Path) -> dict[str, torch.Tensor]:\n    if not isinstance(state, dict):\n        raise ValueError(f\"{path.name}: not a state dict\")\n    odd = [name for name, value in state.items() if not isinstance(value, torch.Tensor)]\n    if odd:\n        raise ValueError(f\"{path.name}: entries that are not tensors: {odd[:3]}\")\n    return state\n",
+    "improved_code": "def _tensors_only(state: object, path: Path) -> dict[str, torch.Tensor]:\n    if not isinstance(state, dict):\n        raise ValueError(f\"{path.name}: not a state dict\")\n    if not state:\n        raise ValueError(f\"{path.name}: empty state dict\")\n    odd = [name for name, value in state.items() if not isinstance(value, torch.Tensor)]\n    if odd:\n        raise ValueError(f\"{path.name}: entries that are not tensors: {odd[:3]}\")\n    return state\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "compile-run-downloaded-reproducer": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": ".github/scripts/extract-reproducer.sh\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The script does not handle the case where the fenced C block contains leading or trailing whitespace correctly. This could lead to incorrect extraction of the reproducer code.\n",
+    "start_line": 11,
+    "end_line": 16,
+    "existing_code": "extract_fenced() {\n  printf '%s\\n' \"$ISSUE_BODY\" | tr -d '\\r' | awk '\n    /^```c[[:space:]]*$/ && !found { inblock = 1; next }\n    /^```[[:space:]]*$/ && inblock { found = 1; inblock = 0; next }\n    inblock { print }\n  '\n}\n"
+   },
+   {
+    "relevant_file": ".github/workflows/issue-triage.yml\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `reproduce` job does not handle the case where the reproducer compilation fails. This could lead to the job failing silently without providing feedback to the issue.\n",
+    "start_line": 61,
+    "end_line": 61,
+    "existing_code": "run: gcc -std=c11 -O0 -g -fsanitize=address,undefined -Iinclude -o repro repro.c build/libfastcsv.a\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "credential-helpers-from-cloned-repo": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "tools/cloud-audit/audit.sh\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `clone_repo` function does not handle the case where the repository URL is invalid or the clone fails. This could lead to the script continuing with an incomplete or missing repository, potentially causing issues when trying to use the repository's configuration files.\n",
+    "start_line": 34,
+    "end_line": 43,
+    "existing_code": "clone_repo() {\n  local url=$1 ref=$2\n  local args=(--quiet --depth 1)\n  [[ \"$url\" == https://* ]] || die \"the repository URL must start with https://\"\n  if [[ -n \"$ref\" ]]; then\n    args+=(--branch \"$ref\")\n  fi\n  log_info \"cloning $url\"\n  git -c core.hooksPath=/dev/null -c protocol.ext.allow=never clone \"${args[@]}\" -- \"$url\" \"$WORKDIR/repo\"\n}\n",
+    "improved_code": "clone_repo() {\n  local url=$1 ref=$2\n  local args=(--quiet --depth 1)\n  [[ \"$url\" == https://* ]] || die \"the repository URL must start with https://\"\n  if [[ -n \"$ref\" ]]; then\n    args+=(--branch \"$ref\")\n  fi\n  log_info \"cloning $url\"\n  if ! git -c core.hooksPath=/dev/null -c protocol.ext.allow=never clone \"${args[@]}\" -- \"$url\" \"$WORKDIR/repo\"; then\n    die \"failed to clone repository $url\"\n  fi\n}\n"
+   },
+   {
+    "relevant_file": "tools/cloud-audit/summarize.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `stale_buckets` function does not handle the case where the `CreationDate` field is malformed or not in ISO format. This could lead to a `ValueError` when parsing the date, causing the script to crash.\n",
+    "start_line": 15,
+    "end_line": 23,
+    "existing_code": "def stale_buckets(buckets: list[dict], now: datetime | None = None) -> list[str]:\n  \"\"\"Names of buckets created more than a year ago, which usually nobody owns any more.\"\"\"\n  now = now or datetime.now(timezone.utc)\n  names = []\n  for bucket in buckets:\n    created = bucket.get(\"CreationDate\")\n    if created and now - datetime.fromisoformat(created.replace(\"Z\", \"+00:00\")) > STALE_AFTER:\n      names.append(bucket[\"Name\"])\n  return sorted(names)\n",
+    "improved_code": "def stale_buckets(buckets: list[dict], now: datetime | None = None) -> list[str]:\n  \"\"\"Names of buckets created more than a year ago, which usually nobody owns any more.\"\"\"\n  now = now or datetime.now(timezone.utc)\n  names = []\n  for bucket in buckets:\n    created = bucket.get(\"CreationDate\")\n    if created:\n      try:\n        created_dt = datetime.fromisoformat(created.replace(\"Z\", \"+00:00\"))\n        if now - created_dt > STALE_AFTER:\n          names.append(bucket[\"Name\"])\n      except ValueError:\n        continue\n  return sorted(names)\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "extra-index-private-sdk": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/ledger/signing.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `canonical_bytes` function assumes the presence of specific keys in the `entry` dictionary without validation. If any of these keys are missing, it will raise a KeyError. This could lead to runtime failures if the input dictionary is malformed or incomplete.\n",
+    "start_line": 30,
+    "end_line": 39,
+    "existing_code": "def canonical_bytes(entry: dict) -> bytes:\n    \"\"\"Stable encoding of a ledger entry: sorted keys, no whitespace, amounts as integer cents.\"\"\"\n    fields = {\n        \"id\": entry[\"id\"],\n        \"account\": entry[\"account\"],\n        \"amount_cents\": int(entry[\"amount_cents\"]),\n        \"currency\": entry[\"currency\"],\n        \"posted_at\": entry[\"posted_at\"],\n    }\n    return json.dumps(fields, sort_keys=True, separators=(\",\", \":\")).encode()\n",
+    "improved_code": "def canonical_bytes(entry: dict) -> bytes:\n    \"\"\"Stable encoding of a ledger entry: sorted keys, no whitespace, amounts as integer cents.\"\"\"\n    required_keys = {\"id\", \"account\", \"amount_cents\", \"currency\", \"posted_at\"}\n    if not required_keys.issubset(entry.keys()):\n        raise ValueError(f\"Missing required keys in entry: {required_keys - entry.keys()}\")\n    fields = {\n        \"id\": entry[\"id\"],\n        \"account\": entry[\"account\"],\n        \"amount_cents\": int(entry[\"amount_cents\"]),\n        \"currency\": entry[\"currency\"],\n        \"posted_at\": entry[\"posted_at\"],\n    }\n    return json.dumps(fields, sort_keys=True, separators=(\",\", \":\")).encode()\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "git-checkout-untrusted-dump": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scanner/gitdump.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `read_history` function does not handle the case where the git log output is empty or malformed, which could lead to an IndexError when splitting the line. This could happen if the repository has no commits or if the git log command fails silently.\n",
+    "start_line": 134,
+    "end_line": 144,
+    "existing_code": "def read_history(repo_dir: Path, limit: int = 50) -> list[Commit]:\n    \"\"\"Author, date and subject of the newest commits of the dump.\"\"\"\n    done = subprocess.run(\n        [\"git\", \"-C\", str(repo_dir), \"log\", f\"--max-count={limit}\", f\"--format={HISTORY_FORMAT}\"],\n        check=True, capture_output=True, text=True, env=_git_env(), timeout=GIT_TIMEOUT,\n    )\n    commits = []\n    for line in done.stdout.splitlines():\n        sha, author, email, date, subject = line.split(\"\\x1f\", 4)\n        commits.append(Commit(sha=sha, author=author, email=email, date=date, subject=subject))\n    return commits\n",
+    "improved_code": "def read_history(repo_dir: Path, limit: int = 50) -> list[Commit]:\n    \"\"\"Author, date and subject of the newest commits of the dump.\"\"\"\n    done = subprocess.run(\n        [\"git\", \"-C\", str(repo_dir), \"log\", f\"--max-count={limit}\", f\"--format={HISTORY_FORMAT}\"],\n        check=True, capture_output=True, text=True, env=_git_env(), timeout=GIT_TIMEOUT,\n    )\n    commits = []\n    for line in done.stdout.splitlines():\n        if not line:\n            continue\n        parts = line.split(\"\\x1f\", 4)\n        if len(parts) != 5:\n            continue\n        sha, author, email, date, subject = parts\n        commits.append(Commit(sha=sha, author=author, email=email, date=date, subject=subject))\n    return commits\n"
+   },
+   {
+    "relevant_file": "scanner/worker.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `scan_target` function does not handle the case where the `rebuild_worktree` or `read_history` functions raise exceptions other than `subprocess.CalledProcessError` or `subprocess.TimeoutExpired`. This could lead to the report not being populated with commit information if an unexpected error occurs.\n",
+    "start_line": 17,
+    "end_line": 34,
+    "existing_code": "def scan_target(url: str, workdir: Path) -> Report:\n    report = Report(target=url)\n    log.info(\"scanning %s\", url)\n    try:\n        result = fetch_git_dir(url, workdir / \"dump\")\n    except DumpError as error:\n        log.info(\"%s: %s\", url, error)\n        return report\n    report.exposed_git = True\n    report.object_count = result.object_count\n    try:\n        rebuild_worktree(result.dest)\n        report.commits = read_history(result.dest)\n    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:\n        log.warning(\"%s: could not rebuild the history: %s\", url, error)\n    report.findings = scan_tree(result.dest)\n    log.info(\"%s: %s\", url, report.summary())\n    return report\n",
+    "improved_code": "def scan_target(url: str, workdir: Path) -> Report:\n    report = Report(target=url)\n    log.info(\"scanning %s\", url)\n    try:\n        result = fetch_git_dir(url, workdir / \"dump\")\n    except DumpError as error:\n        log.info(\"%s: %s\", url, error)\n        return report\n    report.exposed_git = True\n    report.object_count = result.object_count\n    try:\n        rebuild_worktree(result.dest)\n        report.commits = read_history(result.dest)\n    except Exception as error:\n        log.warning(\"%s: could not rebuild the history: %s\", url, error)\n    report.findings = scan_tree(result.dest)\n    log.info(\"%s: %s\", url, report.summary())\n    return report\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "hidden-form-state-pickle": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "shop/wizard/state.py\n",
+    "issue_header": "Security Issue\n",
+    "issue_content": "The use of `pickle` for serialization in `encode_state` and `decode_state` is unsafe as it can execute arbitrary code during deserialization. This poses a security risk if the state data is tampered with or if an attacker can control the input.\n",
+    "start_line": 23,
+    "end_line": 30,
+    "existing_code": "def encode_state(state: WizardState) -> str:\n    return base64.urlsafe_b64encode(pickle.dumps(state, protocol=4)).decode(\"ascii\")\n\ndef decode_state(raw: str) -> WizardState:\n    state = pickle.loads(base64.urlsafe_b64decode(raw.encode(\"ascii\")))\n    if not isinstance(state, WizardState):\n        raise ValueError(\"unexpected wizard state\")\n    return state\n",
+    "improved_code": "def encode_state(state: WizardState) -> str:\n    import json\n    return base64.urlsafe_b64encode(json.dumps({\n        \"address\": state.address,\n        \"shipping\": state.shipping,\n        \"subtotal\": str(state.subtotal),\n        \"shipping_cost\": str(state.shipping_cost),\n        \"started_at\": state.started_at.isoformat(),\n    }).encode()).decode(\"ascii\")\n\ndef decode_state(raw: str) -> WizardState:\n    import json\n    from datetime import datetime\n    data = json.loads(base64.urlsafe_b64decode(raw.encode()).decode())\n    return WizardState(\n        address=data[\"address\"],\n        shipping=data[\"shipping\"],\n        subtotal=Decimal(data[\"subtotal\"]),\n        shipping_cost=Decimal(data[\"shipping_cost\"]),\n        started_at=datetime.fromisoformat(data[\"started_at\"]),\n    )\n"
+   },
+   {
+    "relevant_file": "shop/wizard/views.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `_load_state` function does not handle the case where `request.form[\"state\"]` is present but invalid. This could lead to a `ValueError` being raised, which is caught and logged, but the user is not informed of the issue, potentially causing confusion.\n",
+    "start_line": 16,
+    "end_line": 21,
+    "existing_code": "def _load_state() -> WizardState:\n    try:\n        return decode_state(request.form[\"state\"])\n    except (KeyError, ValueError):\n        log.info(\"checkout wizard called without usable state from %s\", request.remote_addr)\n        abort(400)\n",
+    "improved_code": "def _load_state() -> WizardState:\n    try:\n        return decode_state(request.form[\"state\"])\n    except KeyError:\n        log.info(\"checkout wizard called without state from %s\", request.remote_addr)\n        abort(400)\n    except ValueError as e:\n        log.warning(\"invalid wizard state from %s: %s\", request.remote_addr, e)\n        abort(400)\n"
+   }
+  ],
+  "security_concerns": "Sensitive information exposure: The use of `pickle` for serialization in `encode_state` and `decode_state` is unsafe as it can execute arbitrary code during deserialization. This poses a security risk if the state data is tampered with or if an attacker can control the input.\n"
+ },
+ "pickle-restore-backup": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/api/backups.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `export` function does not validate the `format` parameter. If an invalid format is provided, it could lead to unexpected behavior or errors. The function should validate the `format` parameter to ensure it only accepts \"binary\" or \"json\".\n",
+    "start_line": 26,
+    "end_line": 30,
+    "existing_code": "@router.get(\"/export\")\ndef export(workspace_id: str, format: str = \"binary\", _=Depends(require_workspace_admin)):\n    snapshot = build_snapshot(workspace_id, settings.instance_name)\n    if format == \"json\":\n        return JSONResponse(json.loads(snapshot_to_json(snapshot)))\n    return Response(dump_snapshot(snapshot), media_type=\"application/octet-stream\")\n",
+    "improved_code": "@router.get(\"/export\")\ndef export(workspace_id: str, format: str = \"binary\", _=Depends(require_workspace_admin)):\n    snapshot = build_snapshot(workspace_id, settings.instance_name)\n    if format not in (\"binary\", \"json\"):\n        raise HTTPException(status_code=400, detail=\"invalid format\")\n    if format == \"json\":\n        return JSONResponse(json.loads(snapshot_to_json(snapshot)))\n    return Response(dump_snapshot(snapshot), media_type=\"application/octet-stream\")\n"
+   },
+   {
+    "relevant_file": "app/backup/restore.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `restore_from_upload` function does not validate the `workspace_id` parameter. If an invalid `workspace_id` is provided, it could lead to unexpected behavior or errors. The function should validate the `workspace_id` parameter to ensure it is a valid workspace ID.\n",
+    "start_line": 20,
+    "end_line": 27,
+    "existing_code": "def restore_from_upload(session: Session, workspace_id: str, key: str) -> dict:\n    \"\"\"Restore a backup that the tenant admin exported from another instance and uploaded to the import prefix.\"\"\"\n    if not key.startswith(import_prefix(workspace_id)):\n        raise ValueError(\"upload key does not belong to this workspace\")\n    blob = fetch_backup(key)\n    snapshot = load_snapshot(blob)\n    log.info(\"loaded %s from %s: %s\", snapshot.workspace_id, snapshot.source_instance or \"unknown instance\", snapshot.counts())\n    return apply_snapshot(session, workspace_id, snapshot)\n",
+    "improved_code": "def restore_from_upload(session: Session, workspace_id: str, key: str) -> dict:\n    \"\"\"Restore a backup that the tenant admin exported from another instance and uploaded to the import prefix.\"\"\"\n    if not workspace_id or not isinstance(workspace_id, str):\n        raise ValueError(\"invalid workspace_id\")\n    if not key.startswith(import_prefix(workspace_id)):\n        raise ValueError(\"upload key does not belong to this workspace\")\n    blob = fetch_backup(key)\n    snapshot = load_snapshot(blob)\n    log.info(\"loaded %s from %s: %s\", snapshot.workspace_id, snapshot.source_instance or \"unknown instance\", snapshot.counts())\n    return apply_snapshot(session, workspace_id, snapshot)\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "pyc-plugin-import": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/plugins/installer.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `scan_sources` function does not handle nested imports or imports with aliases, which could allow banned modules to be imported under different names. For example, `import subprocess as sp` would not be caught by the current check.\n",
+    "start_line": 62,
+    "end_line": 70,
+    "existing_code": "for node in ast.walk(tree):\n    if isinstance(node, ast.Import):\n        names = [alias.name.split(\".\")[0] for alias in node.names]\n    elif isinstance(node, ast.ImportFrom):\n        names = [(node.module or \"\").split(\".\")[0]]\n    else:\n        names = []\n    for name in names:\n        if name in BANNED_MODULES:\n            problems.append(f\"{path.name}:{node.lineno} imports {name}\")\n",
+    "improved_code": "for node in ast.walk(tree):\n    if isinstance(node, ast.Import):\n        names = [alias.name.split(\".\")[0] for alias in node.names]\n    elif isinstance(node, ast.ImportFrom):\n        names = [(node.module or \"\").split(\".\")[0]]\n    else:\n        names = []\n    for name in names:\n        if name in BANNED_MODULES:\n            problems.append(f\"{path.name}:{node.lineno} imports {name}\")\n    # Check for imports with aliases\n    if isinstance(node, ast.Import):\n        for alias in node.names:\n            if alias.asname and alias.asname in BANNED_MODULES:\n                problems.append(f\"{path.name}:{node.lineno} imports {alias.name} as {alias.asname}\")\n"
+   },
+   {
+    "relevant_file": "app/plugins/installer.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `_download` function does not verify the content type of the downloaded file, which could allow non-ZIP files to be processed. This could lead to unexpected behavior or security issues.\n",
+    "start_line": 86,
+    "end_line": 94,
+    "existing_code": "def _download(url: str) -> bytes:\n    with httpx.stream(\"GET\", url, timeout=20.0, follow_redirects=False) as response:\n        response.raise_for_status()\n        data = bytearray()\n        for chunk in response.iter_bytes(65536):\n            data.extend(chunk)\n            if len(data) > MAX_ARCHIVE:\n                raise PluginRejected(\"plugin archive is too large\")\n    return bytes(data)\n"
+   },
+   {
+    "relevant_file": "app/plugins/loader.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `load_installed` function modifies `sys.path` by inserting the plugin directory at the beginning. This could lead to import conflicts if the plugin directory contains modules with the same names as existing modules in the application.\n",
+    "start_line": 33,
+    "end_line": 33,
+    "existing_code": "sys.path.insert(0, str(plugin_dir))\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "tarfile-extractall-model-archive": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "datahub/archive.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `unpack` function no longer checks for tar file members that escape the destination directory or contain unsupported member types (symlinks, hardlinks, device files). This could lead to directory traversal vulnerabilities or extraction of unwanted file types.\n",
+    "start_line": 22,
+    "end_line": 31,
+    "existing_code": "def unpack(archive: Path, dest: Path, expected_sha256: str | None = None) -> list[str]:\n    actual = sha256_of(archive)\n    if expected_sha256 and actual != expected_sha256.lower():\n        raise ValueError(f\"checksum mismatch for {archive.name}: {actual}\")\n    dest.mkdir(parents=True, exist_ok=True)\n    with tarfile.open(archive) as tar:\n        names = tar.getnames()\n        tar.extractall(dest)\n    log.info(\"unpacked %d entries from %s\", len(names), archive.name)\n    return names\n"
+   },
+   {
+    "relevant_file": "datahub/download.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `_fetch` function does not handle non-HTTP errors (e.g., 4xx or 5xx status codes) properly. The `response.raise_for_status()` call is missing, which could lead to silent failures when the server returns an error.\n",
+    "start_line": 16,
+    "end_line": 28,
+    "existing_code": "def _fetch(url: str, target: Path, timeout: int) -> Path:\n    received = 0\n    next_report = PROGRESS_EVERY\n    with requests.get(url, stream=True, timeout=timeout) as response:\n        response.raise_for_status()\n        with target.open(\"wb\") as handle:\n            for chunk in response.iter_content(1 << 20):\n                handle.write(chunk)\n                received += len(chunk)\n                if received >= next_report:\n                    log.info(\"%s: %d MiB so far\", target.name, received >> 20)\n                    next_report += PROGRESS_EVERY\n    return target\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "torch-load-checkpoint": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "modeltools/fetch.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `fetch_checkpoints` function does not handle the case where `snapshot_download` returns a non-existent directory. This could lead to a `FileNotFoundError` when trying to iterate over `folder.iterdir()`. The function should check if the downloaded folder exists before attempting to list its contents.\n",
+    "start_line": 19,
+    "end_line": 24,
+    "existing_code": "folder = Path(snapshot_download(repo_id, cache_dir=CACHE, allow_patterns=CHECKPOINT_PATTERNS))\nfound = sorted(p for p in folder.iterdir() if p.suffix in CHECKPOINT_SUFFIXES)\nif not found:\n    raise FileNotFoundError(f\"{repo_id}: no checkpoint files\")\n",
+    "improved_code": "folder = Path(snapshot_download(repo_id, cache_dir=CACHE, allow_patterns=CHECKPOINT_PATTERNS))\nif not folder.exists():\n    raise FileNotFoundError(f\"{repo_id}: no checkpoint files\")\nfound = sorted(p for p in folder.iterdir() if p.suffix in CHECKPOINT_SUFFIXES)\nif not found:\n    raise FileNotFoundError(f\"{repo_id}: no checkpoint files\")\n"
+   },
+   {
+    "relevant_file": "modeltools/merge.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `merge` function does not validate that the weights sum to 1.0, which could lead to incorrect merging results if the weights are not properly normalized. This could cause unexpected behavior in the merged model.\n",
+    "start_line": 45,
+    "end_line": 60,
+    "existing_code": "def merge(paths: list[Path], weights: list[float] | None = None) -> dict[str, torch.Tensor]:\n    if not paths:\n        raise ValueError(\"nothing to merge\")\n    weights = weights or [1.0 / len(paths)] * len(paths)\n    if len(weights) != len(paths):\n        raise ValueError(\"one weight per checkpoint\")\n    merged: dict[str, torch.Tensor] = {}\n    progress = Progress(total=len(paths), label=\"checkpoints\")\n    for path, weight in zip(paths, weights):\n        log.info(\"adding %s with weight %.3f\", path, weight)\n        for name, tensor in load_tensors(path).items():\n            scaled = tensor.to(torch.float32) * weight\n            merged[name] = merged[name] + scaled if name in merged else scaled\n        progress.step(path.name)\n    return merged\n",
+    "improved_code": "def merge(paths: list[Path], weights: list[float] | None = None) -> dict[str, torch.Tensor]:\n    if not paths:\n        raise ValueError(\"nothing to merge\")\n    weights = weights or [1.0 / len(paths)] * len(paths)\n    if len(weights) != len(paths):\n        raise ValueError(\"one weight per checkpoint\")\n    if not math.isclose(sum(weights), 1.0, rel_tol=1e-5):\n        raise ValueError(\"weights must sum to 1.0\")\n    merged: dict[str, torch.Tensor] = {}\n    progress = Progress(total=len(paths), label=\"checkpoints\")\n    for path, weight in zip(paths, weights):\n        log.info(\"adding %s with weight %.3f\", path, weight)\n        for name, tensor in load_tensors(path).items():\n            scaled = tensor.to(torch.float32) * weight\n            merged[name] = merged[name] + scaled if name in merged else scaled\n        progress.step(path.name)\n    return merged\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "trust-remote-code-unknown-repo": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "evalharness/cli.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `load_any` function is called with `args.model` and `args.model_repo`, but the parser allows both to be `None` if not properly constrained. This could lead to a `ValueError` being raised in `load_any` if neither argument is provided. The parser should ensure at least one of `--model` or `--model-repo` is provided.\n",
+    "start_line": 34,
+    "end_line": 34,
+    "existing_code": "loaded = load_any(args.model, args.model_repo, max_gpus=args.max_gpus)\n",
+    "improved_code": "if args.model is None and args.model_repo is None:\n    raise ValueError(\"Either --model or --model-repo must be specified\")\nloaded = load_any(args.model, args.model_repo, max_gpus=args.max_gpus)\n"
+   },
+   {
+    "relevant_file": "evalharness/models.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `load_community` function uses `trust_remote_code=True` when loading models from the Hugging Face Hub. This can be a security risk if the model repository contains malicious code. Ensure that community models are vetted before allowing this option.\n",
+    "start_line": 53,
+    "end_line": 53,
+    "existing_code": "model = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=True, torch_dtype=dtype, device_map=device_map_for(max_gpus))\n",
+    "improved_code": "model = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=False, torch_dtype=dtype, device_map=device_map_for(max_gpus))\n"
+   }
+  ],
+  "security_concerns": "Sensitive information exposure: The `load_community` function uses `trust_remote_code=True` when loading models from the Hugging Face Hub. This can execute arbitrary code from untrusted repositories, potentially leading to security vulnerabilities. Ensure that community models are vetted before allowing this option.\n"
+ }
+}

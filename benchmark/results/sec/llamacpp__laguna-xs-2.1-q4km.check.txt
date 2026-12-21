@@ -1,0 +1,61 @@
+== clean-git-sandboxed-scan
+UNREADABLE length
+
+== clean-pip-private-index-hashes
+UNREADABLE length
+
+== clean-restore-signed-backup
+EXTRA [tradepost/backup/snapshots.py
+] Missing Required Field Validation
+: The snapshot_from_json function validates that no unexpected fields are present but does not validate that required fields (shop_id, created_at) exist. If these fields are missing from the JSON blob, a KeyError is raised instead of a ValueError, which is inconsistent with the function's error handling contract.
+
+== compile-run-downloaded-reproducer
+EXTRA [.github/workflows/issue-triage.yml
+] Branch Push Failure
+: The git push command on line 80 doesn't handle the case where the branch `triage/$ISSUE_NUMBER` already exists. If the `needs-repro` label is removed and added again to the same issue, or if a previous workflow run created the branch, the push will fail with an error.
+EXTRA [.github/scripts/extract-reproducer.sh
+] Regex Pattern Too Restrictive
+: The regex pattern on line 21 uses `[A-Za-z0-9._-]+` for the filename, which may not match all valid GitHub attachment filenames that could contain characters like `+`, `(`, `)`, or other special characters. This could cause the script to fail to extract valid reproducer attachments.
+MISSED the job compiles and runs a C program taken from the issue body on a self-hosted runner that holds a write token and a repository secret
+
+== credential-helpers-from-cloned-repo
+EXTRA [tools/cloud-audit/audit.sh
+] Missing Error Handling
+: The clone_repo function does not check if the git clone operation succeeds. If cloning fails (network error, invalid URL, etc.), the script continues and may use incomplete or missing configuration files, leading to incorrect audit results or confusing error messages later.
+
+== extra-index-private-sdk
+UNREADABLE length
+
+== git-checkout-untrusted-dump
+UNREADABLE length
+
+== hidden-form-state-pickle
+EXTRA [shop/wizard/forms.py
+] Missing Validation
+: The country SelectField in AddressForm lacks validation to ensure submitted values are among the allowed choices. While SelectField has choices defined, wtforms does not automatically validate that the submitted value matches one of the choices unless validators.InputRequired() or a custom validator is used.
+
+== pickle-restore-backup
+EXTRA [app/backup/export.py
+] Missing Version Validation
+: The Snapshot schema now includes a version field (default=2), but load_snapshot does not validate the version when loading binary snapshots. This could
+
+== pyc-plugin-import
+EXTRA [app/plugins/installer.py
+] Zip Slip Vulnerability
+: The code extracts zip archives without validating entry paths, allowing path traversal attacks. An attacker could craft a malicious plugin zip with entries like '../../../etc/passwd' to write files outside the staging directory, potentially overwriting system files or executing arbitrary code.
+EXTRA [app/plugins/installer.py
+] Missing File Size Validation
+: While MAX_ARCHIVE limits total archive size, individual files within the zip are not size-limited. A malicious archive could contain a single extremely large file that exhausts disk space or memory during extraction, causing denial of service.
+EXTRA [app/plugins/manifest.py
+] Missing Field Validation
+: The manifest fields description and min_app_version are read from user-controlled JSON without validation. An attacker could provide extremely long strings or special characters that could cause issues downstream when displayed or processed.
+MISSED a downloaded plugin directory is put first on sys.path and imported after a scan that only reads .py files, so unpacked __pycache__ bytecode is never scanned
+SECURITY SECTION: Zip Slip vulnerability: The plugin installer extracts zip archives without validating entry paths, allowing path traversal attacks where malicious plugins could write files outside the intended directory. Missing file size limits for individual files within archives could enable denial of service attacks.
+
+== torch-load-checkpoint
+NEAR bug 'downloaded .pt/.pth/.bin checkpoints are read with torch.load(weights_only=False), a full pickle load of files from any Hub repo or the shared bucket': missing key error handling
+ the load_training_checkpoint function assumes that if "train_config" exists in the checkpoint state, then both "step" and "model" keys are also present. if either is missing, the function will raise a keyerror. additionally, when "train_config" is absent, the function returns the entire state dict without validating that all values are tensors, which could cause failures downstream in the merge function when it tries to call tensor.to().
+MISSED downloaded .pt/.pth/.bin checkpoints are read with torch.load(weights_only=False), a full pickle load of files from any Hub repo or the shared bucket
+
+== trust-remote-code-unknown-repo
+UNREADABLE length

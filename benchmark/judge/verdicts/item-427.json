@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Rejecting anything that is not a plain two-decimal amount is the documented and tested purpose of `toCents`, and no stored price with more decimals or a negative sign is shown."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Returning integer cents instead of float amounts is the purpose of the change, and no consumer of the old fields appears in the PR."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`sumCents` limits only the net, and `formatCents` at money.ts line 49 then rejects a net plus VAT above MAX_CENTS, but only for invoices of more than 8 billion."}
+]

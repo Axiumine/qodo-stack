@@ -1,0 +1,14 @@
+== jwt-expiry-units
+EXTRA [src/auth/verify.ts
+] Unbounded Cache
+: The `cache` Map grows without bound. Expired entries are never deleted—only skipped on a subsequent lookup for the same token. Over time, as distinct tokens are verified, memory usage increases indefinitely. A simple size cap or periodic sweep of expired entries would prevent this leak.
+
+== rm-empty-variable
+EXTRA [scripts/clean.sh
+] Removed error handling
+: `set -euo pipefail` was removed. Without `set -e`, the script continues after a failed `rm` (e.g., permission denied) and still prints "cleaned", masking the failure. Without `set -u`, a missing `$1` silently becomes an empty string rather than erroring, which compounds the unquoted-variable risk above.
+
+== swallowed-error-reports-success
+EXTRA [app/backup.py
+] Log level too low
+: A backup failure is logged at `DEBUG` level, which is typically suppressed in production. This makes the failure effectively invisible in normal operations. At minimum `WARNING` (or `ERROR`) should be used so operators can notice a failed backup.

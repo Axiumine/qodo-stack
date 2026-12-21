@@ -1,0 +1,50 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        application/controllers/admin/Statistics.php
+      issue_header: |
+        Validation Bypass
+      issue_content: |
+        The check uses `$sortmethod &&`, which is falsy for the string "0". A request with `sortmethod=0` skips validation and the value is passed unchanged to `_listcolumn`. Only the empty string should be exempt. Compare against `''` explicitly so any other non-ASC/DESC value is rejected.
+      start_line: 521
+      end_line: 523
+      existing_code: |
+        if ($sortmethod && !in_array($sortmethod, ['ASC', 'DESC'])) {
+            throw new CHttpException(400, gT("Invalid request."));
+        }
+      improved_code: |
+        if ($sortmethod !== '' && !in_array($sortmethod, ['ASC', 'DESC'], true)) {
+            throw new CHttpException(400, gT("Invalid request."));
+        }
+    - relevant_file: |
+        application/models/SurveysGroupsettings.php
+      issue_header: |
+        Removed Default
+      issue_content: |
+        The `default` rule that set `othersettings` to `'{}'` was removed and nothing replaces it. New group settings records can now have `othersettings` as null. The new validator calls `json_decode($object->$attribute, true)` on that null, which triggers a "passing null" deprecation on PHP 8.1+. Other code that reads `othersettings` may also assume a JSON string. Keep the default rule, or cast to string in the validator.
+      start_line: 106
+      end_line: 106
+      existing_code: |
+        array('othersettings', 'LSYii_OtherSettingsValidator'),
+      improved_code: |
+        array('othersettings', 'default', 'value' => '{}'),
+        array('othersettings', 'LSYii_OtherSettingsValidator'),
+    - relevant_file: |
+        application/core/LSYii_OtherSettingsValidator.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `json_decode($object->$attribute, true)` receives null when `othersettings` is unset, which is deprecated on PHP 8.1+ and can surface as a warning in the admin UI. Also, `preg_match` is called with `$value` directly. A non-scalar value in the JSON, such as `{"question_code_prefix": []}` coming from an import or API call, throws a TypeError on PHP 8 instead of producing a validation error.
+      start_line: 27
+      end_line: 27
+      existing_code: |
+        $otherSettings = json_decode($object->$attribute, true) ?: [];
+      improved_code: |
+        $otherSettings = json_decode((string) $object->$attribute, true) ?: [];
+  security_concerns: |
+    No
+```

@@ -1,0 +1,36 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        app/routes/mcp/adapters/memory_arguments.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `_require_id_pair` accepts a `set` as a valid `memory_ids` / `ids` collection, but `_split_id_sequence` then indexes it with `ids[0]` and `ids[1:]`. A set passes the 2+ items check and then crashes with `TypeError: 'set' object is not subscriptable` instead of a clear validation error. A set also has no order, so it cannot express `[source, target, ...]`. Only `list` and `tuple` should be accepted. Over JSON transport a set is unlikely, so this mainly affects direct callers of the adapters.
+      start_line: 101
+      end_line: 101
+      existing_code: |
+        if not isinstance(ids, (list, tuple, set)) or len(ids) < 2:
+      improved_code: |
+        if not isinstance(ids, (list, tuple)) or len(ids) < 2:
+    - relevant_file: |
+        app/routes/mcp/adapters/memory_arguments.py
+      issue_header: |
+        Unhandled Exception
+      issue_content: |
+        `since.astimezone(UTC)` is outside the `try` block, so an `OverflowError` is not converted to the documented `ToolError`. A timestamp that parses but whose UTC conversion leaves the `datetime` range, such as `0001-01-01T00:00:00+01:00` or `9999-12-31T23:59:59-01:00`, raises `OverflowError`. The caller then gets a generic tool failure instead of the `created_since must be an ISO 8601 timestamp...` message. This only happens for extreme boundary dates.
+      start_line: 49
+      end_line: 49
+      existing_code: |
+        return since.astimezone(UTC)
+      improved_code: |
+        try:
+            return since.astimezone(UTC)
+        except OverflowError as exc:
+            raise ToolError(_CREATED_SINCE_ERROR) from exc
+  security_concerns: |
+    No
+```

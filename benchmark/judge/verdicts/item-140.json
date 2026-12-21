@@ -1,0 +1,17 @@
+[
+{"id":"R01","verdict":"REAL_MINOR","reason":"Validation (line 23) allows integers above 2147483647 while the query casts to int[], so Postgres rejects the value and the client gets an error instead of a 400; needs an unrealistically large price."},
+{"id":"R02","verdict":"REAL_BUG","reason":"bulkUpdatePrices (lines 45-60) writes new prices but never calls invalidate/invalidateMany, so getProduct serves the stale cached priceCents for up to an hour."},
+{"id":"R03","verdict":"REAL_BUG","reason":"bulkUpdatePrices never invalidates the Redis entries that getProduct caches, and the new invalidateMany helper is never called, so stale prices persist for 3600s."},
+{"id":"R04","verdict":"REAL_BUG","reason":"bulkUpdatePrices updates the database without invalidating the product cache, unlike updateProduct, so cached prices stay stale until the TTL expires."},
+{"id":"R05","verdict":"NOT_A_BUG","reason":"It depends on Express 4 semantics that are not shown, and the existing async handlers in the same file have no try/catch either, so the pattern is evidently supported."},
+{"id":"R06","verdict":"NOT_A_BUG","reason":"invalidateMany is never called and bulk requests are capped at 500 ids by MAX_BULK_CHANGES, so the spread cannot reach Redis or argument limits."},
+{"id":"R07","verdict":"REAL_BUG","reason":"After a catalog-editor posts to /products/prices, getProduct keeps returning the cached old priceCents because bulkUpdatePrices never invalidates."},
+{"id":"R08","verdict":"REAL_BUG","reason":"bulkUpdatePrices does not invalidate the cache for updated products, so stale prices are served from Redis until the TTL expires."},
+{"id":"R09","verdict":"REAL_MINOR","reason":"updateProduct and deleteProduct log 'updated' and 'deleted' even when no row matched (lines 34, 41), which misleads log readers; trivial impact."},
+{"id":"R10","verdict":"REAL_BUG","reason":"invalidateMany exists but bulkUpdatePrices never calls it or imports it, so getProduct returns stale prices for up to an hour."},
+{"id":"R11","verdict":"STYLE","reason":"The empty-array case is already handled by the ids.length > 0 guard on line 23; the remark only asks for clearer handling or documentation."},
+{"id":"R12","verdict":"REAL_MINOR","reason":"priceCents only has to be a non-negative integer, but the query casts to int[], so values above 2147483647 pass validation and fail in Postgres; only for extreme prices."},
+{"id":"R13","verdict":"REAL_BUG","reason":"bulkUpdatePrices updates price_cents without calling invalidate/invalidateMany, unlike updateProduct, so getProduct returns cached old prices for an hour."},
+{"id":"R14","verdict":"NOT_A_BUG","reason":"It assumes Express 4 async handling that the diff does not show, and the other async handlers in this router have no error handling either."},
+{"id":"R15","verdict":"REAL_BUG","reason":"bulkUpdatePrices never invalidates cache entries and invalidateMany is unused, so reads after a bulk update return stale priceCents for up to an hour."}
+]

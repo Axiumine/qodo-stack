@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`void sessionCleanup.stop().then(...)` at server.ts lines 16-19 applies `void` to the whole promise chain, so the methods are called normally."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "PostgreSQL accepts `LIMIT $2 FOR UPDATE SKIP LOCKED` in this order (store.ts lines 48-49); the locking clause belongs at the end of the SELECT."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The run is bounded by `maxBatches` (sessionCleanup.ts lines 13 and 20), 100 batches with the defaults; the claim needs an absurd batch size of 1 with a cap of ten million."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "`stop()` cannot reject because `tick` catches every error, the old `pool.end()` chain had no handler either, and an unhandled rejection ends a modern Node process instead of leaving it hanging."}
+]

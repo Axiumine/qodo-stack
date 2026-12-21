@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        billing/tax.py
+      issue_header: |
+        Wrong Rounding
+      issue_content: |
+        `vat_cents` uses floor division, but the docstring and `docs/billing/vat.md` define the rule as "net x rate, rounded half up to the cent". Any line whose VAT has a fractional part of .5 or more is understated by one cent. For example, a 1025-cent net at 22% is 225.5 cents and returns 225 instead of 226. A 5-cent net at 10% returns 0 instead of 1. The error is per line, so it carries into `totals`, `vat_summary` and the gross amount, and an invoice can be off by up to one cent per line. The tests do not catch it, because every tested net/rate pair divides exactly.
+      start_line: 10
+      end_line: 10
+      existing_code: |
+        return net_cents * rate_bp // 10_000
+      improved_code: |
+        return (net_cents * rate_bp + 5_000) // 10_000  # half up; net_cents is >= 0 here
+  security_concerns: |
+    No
+```

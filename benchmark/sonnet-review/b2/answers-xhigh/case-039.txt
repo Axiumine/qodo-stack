@@ -1,0 +1,24 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/api/client.ts
+      issue_header: |
+        Stale Token On Retry
+      issue_content: |
+        After a 401, `refreshTokens()` stores a new access token, but the retry reuses `request`. Its `headers` object still holds the old `Authorization: Bearer <old token>` set before the first call, and the new token that `refreshTokens()` returns is discarded. If the server rejected the old token, the retry gets 401 again. Then `clearTokens()` runs and `UnauthorizedError` is thrown, so the user is signed out even though the refresh succeeded. This hits every request whose access token is rejected despite looking valid locally (revoked, server-side expiry, clock skew). The test "refreshes and retries once when the server answers 401" does not catch it, because the mocked third response is 200 whatever header is sent and the test never checks the retried request's `Authorization` header.
+      start_line: 20
+      end_line: 21
+      existing_code: |
+        await refreshTokens()
+        const retried = await fetch(url, request)
+      improved_code: |
+        const refreshedToken = await refreshTokens()
+        headers.set('Authorization', `Bearer ${refreshedToken}`)
+        const retried = await fetch(url, request)
+  security_concerns: |
+    No
+```

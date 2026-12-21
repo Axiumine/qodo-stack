@@ -1,0 +1,24 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/backup/pg-backup.sh
+      issue_header: |
+        Stale Staging Dirs
+      issue_content: |
+        Low severity, only when a run is killed hard (SIGKILL, OOM killer, reboot or power loss during a long dump). The `EXIT` trap does not run then, so the `.staging.XXXXXX` directory with the partial dump stays in `BACKUP_DIR`. Nothing ever removes it: `rotate` only matches `<database>-<date>.sql.gz`. The previous version wrote the partial file under the final name, where the `-mtime +14` cleanup eventually removed it. Each such crash now leaks up to a full dump of disk space for good. Removing old staging directories at startup closes the gap.
+      start_line: 26
+      end_line: 27
+      existing_code: |
+        mkdir -p -- "$BACKUP_DIR"
+        STAGING="$(mktemp -d -- "$BACKUP_DIR/.staging.XXXXXX")"
+      improved_code: |
+        mkdir -p -- "$BACKUP_DIR"
+        # Remove staging directories left behind by runs that were killed without running the EXIT trap.
+        find -H "$BACKUP_DIR" -maxdepth 1 -type d -name '.staging.*' -mmin +1440 -exec rm -rf -- {} + \
+          || log "could not remove stale staging directories"
+        STAGING="$(mktemp -d -- "$BACKUP_DIR/.staging.XXXXXX")"
+  security_concerns: |
+    No

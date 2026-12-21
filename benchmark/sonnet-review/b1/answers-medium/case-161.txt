@@ -1,0 +1,51 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/gossipsub/src/utils/buildRawMessage.ts
+      issue_header: |
+        Signature Spoofing
+      issue_content: |
+        The check that the message key derives to the `from` peer id was replaced with a comparison against `fromPeerId.publicKey`, and it is skipped when that is `undefined`. Peer ids whose public key is not embedded (for example RSA, which uses a hashed multihash) have no `publicKey`. For those, any `msg.key` is accepted as long as the signature verifies against it. An attacker can set `from` to a victim's RSA peer id, attach their own key and sign with it, and the message is treated as valid and attributed to the victim. The old `fromPeerId.equals(publicKey.toMultihash().bytes)` check covered this case, so this PR removes it.
+      start_line: 142
+      end_line: 143
+      existing_code: |
+        // TODO: Should `fromPeerId.pubKey` be optional?
+        if (fromPeerId.publicKey !== undefined && !publicKey.equals(fromPeerId.publicKey)) {
+      improved_code: |
+        // the message key must derive to the `from` peer id
+        if (!fromPeerId.equals(publicKey.toMultihash().bytes)) {
+    - relevant_file: |
+        packages/protocol-autonat-v2/src/client.ts
+      issue_header: |
+        Stale Tally
+      issue_content: |
+        The `verifying` event is emitted before `results.success++` and `results.failure++`. The `success` and `failure` values in the event therefore leave out the result that triggered it. The first successful dial reports `success: 0`. The docs in `index.ts` say the event carries the running tally for each peer's contribution. Listeners will always see counts one behind. The `E_DIAL_BACK_ERROR` branch emits no event at all, although the docs say one is emitted as each peer contributes.
+      start_line: 558
+      end_line: 559
+      existing_code: |
+        this.emitReachabilityEvent(results, 'verifying')
+        results.success++
+      improved_code: |
+        results.success++
+        this.emitReachabilityEvent(results, 'verifying')
+    - relevant_file: |
+        packages/protocol-autonat-v2/src/client.ts
+      issue_header: |
+        Stale Tally
+      issue_content: |
+        On the dial error path, `verifying` is emitted before `results.failure++`, so the reported `failure` count lags by one. This is the same ordering problem as the success path.
+      start_line: 569
+      end_line: 570
+      existing_code: |
+        this.emitReachabilityEvent(results, 'verifying')
+        results.failure++
+      improved_code: |
+        results.failure++
+        this.emitReachabilityEvent(results, 'verifying')
+  security_concerns: |
+    Authentication bypass: in `validateToRawMessage` the check that `msg.key` derives to the `from` peer id is skipped when `fromPeerId.publicKey` is `undefined`. This applies to peer ids that do not embed their public key, such as RSA. An attacker can publish a message with a victim's RSA peer id in `from`, their own key in `key`, and a valid signature from that key. The message is accepted as signed by the victim.
+```

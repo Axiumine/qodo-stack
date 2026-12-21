@@ -1,0 +1,17 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "Line 12 logs a fixed debug string without the exception or traceback, so the cause of a failure is lost; true, but a diagnostics gap secondary to the swallowed failure."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 10 drops check=True, so a non-zero pg_dump exit raises nothing, the except never runs and line 13 returns True for a failed backup."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "The try/except at lines 8-12 swallows open errors and (without check=True) ignores pg_dump failures, then line 13 returns True, with only a debug log; a regression from the old check=True."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "open(target, 'wb') truncates the file before pg_dump runs, destroying a prior backup on failure; real, but the same open-then-dump order existed before the PR."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "Line 12 logs the failure at debug, which is usually disabled in production; true, but one facet of the larger silent-failure defect."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Without check=True a non-zero pg_dump exit is neither raised nor logged, and open/missing-binary errors are logged only at debug, yet line 13 always returns True."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "The blanket except Exception with a debug log followed by return True on line 13 masks disk-full or permission failures and reports success."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "Lines 8-13 swallow all exceptions, log at debug and return True, leaving a truncated or empty file reported as a successful backup."},
+{"id": "R09", "verdict": "REAL_MINOR", "reason": "Line 12 uses debug level, which makes the failure invisible in normal production logging; correct but a narrow facet of the larger problem."},
+{"id": "R10", "verdict": "REAL_BUG", "reason": "backup() swallows all exceptions, no longer inspects the pg_dump exit status, and always returns True, so callers believe a valid backup exists."},
+{"id": "R11", "verdict": "REAL_BUG", "reason": "The except at lines 11-12 catches failures, logs at debug and falls through to return True on line 13, misleading the caller."},
+{"id": "R12", "verdict": "REAL_BUG", "reason": "Open and missing-binary errors are caught at line 11, logged without detail at debug, and line 13 returns True; the note that restoring check=True alone would still be swallowed is also correct."},
+{"id": "R13", "verdict": "REAL_BUG", "reason": "Line 10 removes check=True, so a non-zero pg_dump exit does not raise, nothing is logged, and True is returned with an empty or truncated dump."},
+{"id": "R14", "verdict": "REAL_BUG", "reason": "The new try/except plus unconditional return True turns every failure, including those that check=True previously surfaced, into reported success."},
+{"id": "R15", "verdict": "REAL_BUG", "reason": "Without check=True a non-zero pg_dump exit does not raise, and with the blanket except and return True the function always reports success."}
+]

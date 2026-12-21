@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`runSearch` in SearchView.vue line 28 writes `result.value` after the await with no ticket or abort, so a slow earlier request can overwrite the results of a later one."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The catch on lines 29-30 only sets `error`, so the hits of the previous filters stay visible beside the message after a failed search."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`params.get('category')` on line 49 returns '' for `?category=`, which is not null, so `category=` is sent again and the 'All' button is not shown as pressed; it needs a hand-made URL."}
+]

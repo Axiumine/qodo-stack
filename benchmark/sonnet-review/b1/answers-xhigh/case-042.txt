@@ -1,0 +1,23 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/query-compiler/default-query-compiler.ts
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        The removal of `sanitizeStringLiteral` for string path-leg values means member names are now appended raw. `visitJSONPath` wraps the path in a single-quoted SQL literal (`'$...'`), so a member name containing `'` ends the literal and the rest is parsed as SQL. For example, `.key(userInput)` with an input such as `a' OR 1=1 --` produces injectable SQL. Any dialect that inherits this method is affected. This change is also unrelated to the `SelectModifier` change in this PR, so it looks accidental. Restore the sanitization.
+      start_line: 1628
+      end_line: 1628
+      existing_code: |
+            this.append(String(node.value))
+      improved_code: |
+            this.append(
+              typeof node.value === 'string'
+                ? this.sanitizeStringLiteral(node.value)
+                : String(node.value),
+            )
+  security_concerns: |
+    SQL injection: `visitJSONPathLeg` no longer calls `sanitizeStringLiteral` on string path-leg values. JSON path member names are written unescaped inside the single-quoted `'$...'` literal. A member name that comes from user input and contains a single quote (for example `x' OR 1=1 --`) can break out of the literal and inject arbitrary SQL.

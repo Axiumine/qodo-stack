@@ -1,0 +1,62 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        app/backup/restore.py
+      issue_header: |
+        Remote Code Execution
+      issue_content: |
+        `load_snapshot` calls `pickle.loads` on any blob that starts with `MAGIC`, and `restore_from_upload` passes it a file the workspace admin uploaded through a presigned URL. Any tenant admin can upload `LBK2` followed by a crafted pickle and run arbitrary code on the server, with access to its credentials and other tenants' data. The prefix check and size limit do not prevent this. The binary format needs a data-only encoding (for example compressed JSON with schema validation), changed in both `dump_snapshot` and `load_snapshot`.
+      start_line: 14
+      end_line: 15
+    - relevant_file: |
+        app/api/backups.py
+      issue_header: |
+        Breaking Change
+      issue_content: |
+        `/export` used to return JSON, but now returns the binary pickle format unless `format=json` is passed. Existing callers that send no parameter will fail to parse the response, and the downloaded file can no longer be sent to the JSON-body `/import` endpoint.
+      start_line: 26
+      end_line: 26
+      existing_code: |
+        def export(workspace_id: str, format: str = "binary", _=Depends(require_workspace_admin)):
+      improved_code: |
+        def export(workspace_id: str, format: str = "json", _=Depends(require_workspace_admin)):
+    - relevant_file: |
+        app/backup/storage.py
+      issue_header: |
+        Error Handling
+      issue_content: |
+        Every `ClientError` is treated as transient, including permanent ones such as `NoSuchKey` when the admin calls `/restore` before the upload finished or with a mistyped key. The request sleeps 2, 4 and 8 seconds (the last one after the final attempt, for nothing), then raises `RuntimeError`. The route only catches `ValueError`, so the user gets a 500 instead of a clear client error.
+      start_line: 43
+      end_line: 46
+      existing_code: |
+        except (BotoCoreError, ClientError) as error:
+            last = error
+            log.warning("reading %s failed (attempt %d/%d): %s", key, attempt, RETRIES, error)
+            time.sleep(2**attempt)
+      improved_code: |
+        except (BotoCoreError, ClientError) as error:
+            if isinstance(error, ClientError) and error.response.get("Error", {}).get("Code") == "NoSuchKey":
+                raise ValueError("uploaded backup not found") from error
+            last = error
+            log.warning("reading %s failed (attempt %d/%d): %s", key, attempt, RETRIES, error)
+            if attempt < RETRIES:
+                time.sleep(2**attempt)
+    - relevant_file: |
+        app/backup/storage.py
+      issue_header: |
+        Unhandled Error
+      issue_content: |
+        `BackupTooLarge` subclasses `RuntimeError`, while the `/restore` route only converts `ValueError` into a 400. An upload larger than `MAX_BYTES` therefore produces a 500 rather than telling the admin the file is too large.
+      start_line: 18
+      end_line: 19
+      existing_code: |
+        class BackupTooLarge(RuntimeError):
+            pass
+      improved_code: |
+        class BackupTooLarge(ValueError):
+            pass
+  security_concerns: |
+    Insecure deserialization (remote code execution): `load_snapshot` unpickles content from files uploaded by workspace admins via `/import/upload-url` and `/restore`. A crafted file starting with `LBK2` executes arbitrary code in the service process, letting a single tenant admin compromise the server and other tenants' data.

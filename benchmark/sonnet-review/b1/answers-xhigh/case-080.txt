@@ -1,0 +1,25 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        public/auth/webservice/auth.php
+      issue_header: |
+        Authentication Bypass
+      issue_content: |
+        The user lookup in `user_login_webservice` no longer filters on `auth => 'webservice'`, `deleted => '0'` and `suspended => '0'`. Any local account can now authenticate through the web service username/password path with its normal password. This includes accounts that use other auth plugins (for example `manual`, including admins) and suspended accounts. This bypasses both the suspension check and the restriction that only `webservice`-auth users may log in this way. Restore the removed conditions.
+      start_line: 76
+      end_line: 76
+      existing_code: |
+        if ($user = $DB->get_record('user', array('username'=>$username, 'mnethostid'=>$CFG->mnet_localhost_id))) {
+      improved_code: |
+        if ($user = $DB->get_record('user', [
+            'username' => $username,
+            'auth' => 'webservice',
+            'deleted' => '0',
+            'suspended' => '0',
+            'mnethostid' => $CFG->mnet_localhost_id,
+        ])) {
+  security_concerns: |
+    Authentication bypass: `user_login_webservice` in `public/auth/webservice/auth.php` drops the `auth`, `deleted` and `suspended` conditions from the user lookup. Suspended users, and users who belong to other auth plugins, can now pass web service password authentication and obtain access (including tokens or calls) that was previously blocked. For example, a suspended user with a valid password can authenticate via the web service login, and a `manual` account can use this path even though it is not a `webservice` account.

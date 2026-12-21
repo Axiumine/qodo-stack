@@ -1,0 +1,68 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        modules/events/events_function.php
+      issue_header: |
+        Missing Authorization
+      issue_content: |
+        The guard that forced `$getUserUuid` to the current user's own UUID when the user is not an event leader was deleted, and nothing in the visible code replaces it. If `$getUserUuid` is still read from the request, any logged-in participant who is not a leader can submit another user's `user_uuid` and create, change or cancel that person's participation (comment, guest count). Restore the check, or enforce the leader/own-user rule elsewhere before the form values are processed.
+      start_line: 416
+      end_line: 416
+      existing_code: |
+        if (isset($eventsParticipationEditForm)) {
+      improved_code: |
+        // if user is no leader of the event then only allow to handle their own participation
+        if (!$participants->isLeader($gCurrentUserId)) {
+            $getUserUuid = $gCurrentUser->getValue('usr_uuid');
+        }
+
+        if (isset($eventsParticipationEditForm)) {
+    - relevant_file: |
+        src/InstallationUpdate/Service/UpdateStepsCode.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The query selects the column as lowercase `table_name`, but the loop reads `$row['TABLE_NAME']`. On MySQL 8, which returns `INFORMATION_SCHEMA` column labels in the case written in the query, that key is undefined. The statement then becomes `ALTER TABLE  CONVERT TO ...`, fails with a SQL syntax error and aborts the update step, so no table is converted. The table name is also not quoted, so a prefix that yields a reserved word or special character would break the statement.
+      start_line: 67
+      end_line: 67
+      existing_code: |
+        $sql = 'ALTER TABLE ' . $row['TABLE_NAME'] . ' CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci';
+      improved_code: |
+        $tableName = $row['TABLE_NAME'] ?? $row['table_name'];
+        $sql = 'ALTER TABLE `' . $tableName . '` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci';
+    - relevant_file: |
+        src/InstallationUpdate/Service/UpdateStepsCode.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The new step has no database-type check. It filters on `table_collation` and runs `CONVERT TO CHARACTER SET`, both MySQL/MariaDB-only, while this same PR adds PostgreSQL handling in `Database.php`, so PostgreSQL is a supported target. On a PostgreSQL installation the SELECT fails because `information_schema.tables` has no `table_collation` column, and the update aborts. This does not apply if the step is registered as MySQL-only in the update XML, which is not part of this diff.
+      start_line: 56
+      end_line: 56
+      existing_code: |
+        global $g_adm_db, $g_tbl_praefix;
+      improved_code: |
+        global $g_adm_db, $g_tbl_praefix;
+
+        // the charset conversion is MySQL/MariaDB specific
+        if (DB_ENGINE !== Database::PDO_ENGINE_MYSQL) {
+            return;
+        }
+    - relevant_file: |
+        src/InstallationUpdate/Service/UpdateStepsCode.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        In a `LIKE` pattern `_` matches any single character, so `$g_tbl_praefix . '_%'` is not an exact prefix match. With prefix `adm`, the pattern `adm_%` also matches tables such as `adm2_users` or `admin_log` in the same schema (for example a second Admidio instance with a different prefix, or another application). Those tables are then converted to utf8mb4 as well. Escape the underscores in the prefix and the separator.
+      start_line: 65
+      end_line: 65
+      existing_code: |
+        $admidioTables = self::$db->queryPrepared($sql, array($g_adm_db, $g_tbl_praefix . '_%'));
+      improved_code: |
+        $admidioTables = self::$db->queryPrepared($sql, array($g_adm_db, str_replace('_', '\\_', $g_tbl_praefix) . '\\_%'));
+  security_concerns: |
+    Broken access control: removing the check that limits non-leaders to their own participation in the event participation handler may let a non-leader act on another user's participation by supplying a different `user_uuid` (insecure direct object reference), if `$getUserUuid` is taken from the request.
+```

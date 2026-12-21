@@ -1,0 +1,76 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        index.js
+      issue_header: |
+        Router Options Dropped
+      issue_content: |
+        `Middie` is no longer given Fastify's `ignoreDuplicateSlashes`, `useSemicolonDelimiter` and `ignoreTrailingSlash` router options, in either the root plugin or `onRegister`. Fastify normalizes URLs with these options before routing, so middleware matching now differs from route matching. Example: with `ignoreDuplicateSlashes: true`, a request to `//admin/x` reaches the route handler, but a middleware registered with `use('/admin', fn)` is skipped. That can bypass auth or other middleware. The same applies to `/admin;v=1` with `useSemicolonDelimiter`.
+      start_line: 31
+      end_line: 31
+      existing_code: |
+        fastify[kMiddie] = Middie(onMiddieEnd)
+      improved_code: |
+        const routerOptions = fastify.initialConfig?.routerOptions || {}
+        fastify[kMiddie] = Middie(onMiddieEnd, {
+          ignoreDuplicateSlashes: routerOptions.ignoreDuplicateSlashes,
+          useSemicolonDelimiter: routerOptions.useSemicolonDelimiter,
+          ignoreTrailingSlash: routerOptions.ignoreTrailingSlash
+        })
+    - relevant_file: |
+        index.js
+      issue_header: |
+        Router Options Dropped
+      issue_content: |
+        Encapsulated instances created in `onRegister` now get a `Middie` without the router normalization options. A child plugin that sets its own `routerOptions` loses duplicate-slash, semicolon and trailing-slash handling for its middleware, so middleware matching diverges from routing there too.
+      start_line: 90
+      end_line: 90
+      existing_code: |
+        instance[kMiddie] = Middie(onMiddieEnd)
+      improved_code: |
+        const instanceRouterOptions = (instance.initialConfig && instance.initialConfig.routerOptions) || {}
+        instance[kMiddie] = Middie(onMiddieEnd, {
+          ignoreDuplicateSlashes: instanceRouterOptions.ignoreDuplicateSlashes,
+          useSemicolonDelimiter: instanceRouterOptions.useSemicolonDelimiter,
+          ignoreTrailingSlash: instanceRouterOptions.ignoreTrailingSlash
+        })
+    - relevant_file: |
+        lib/engine.js
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `req.url.replace(result[0], '')` strips the prefix from the raw URL using a match taken from the decoded and sanitized path. When the URL has percent-encoded characters in the prefix (for example `/%61dmin/foo` matching `/admin`), `result[0]` does not occur in `req.url`. The prefix is then not stripped and the middleware sees the full path. Duplicate slashes or a semicolon in the raw URL cause the same mismatch. The old code replaced on the normalized URL for this reason.
+      start_line: 105
+      end_line: 105
+      existing_code: |
+        req.url = req.url.replace(result[0], '')
+      improved_code: |
+        req.url = decodedUrl.replace(result[0], '')
+    - relevant_file: |
+        lib/engine.js
+      issue_header: |
+        Repeated Work
+      issue_content: |
+        `FindMyWay.sanitizeUrlPath(url)` is called inside the per-middleware step, so it runs once for every middleware that has a regexp on every request. `url` was already passed through `sanitizeUrl` in `run`. The previous code computed the normalized path once per request. This adds avoidable work on the hot path when many prefixed middlewares are registered.
+      start_line: 102
+      end_line: 103
+      existing_code: |
+        const decodedUrl = FindMyWay.sanitizeUrlPath(url)
+        const result = regexp.exec(decodedUrl)
+      improved_code: |
+        const result = regexp.exec(url)
+    - relevant_file: |
+        lib/engine.js
+      issue_header: |
+        Stale Pooled State
+      issue_content: |
+        The new `url` field on the pooled `Holder` is set in `run` but never reset when the holder is released (`req`, `res` and `context` are nulled in each release path, `url` is not). It is overwritten on the next use, so this only retains a reference to the previous request URL string between uses. The impact is low.
+      start_line: 67
+      end_line: 67
+  security_concerns: |
+    Authorization bypass: middleware path matching no longer applies Fastify's `ignoreDuplicateSlashes`, `useSemicolonDelimiter` and `ignoreTrailingSlash` normalization. Fastify routes still match the normalized URL. A request such as `//admin/secret` or `/admin;x=1/secret` can reach a route while a prefix-scoped auth middleware (`use('/admin', authFn)`) is skipped.
+```

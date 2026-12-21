@@ -1,0 +1,39 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/orders/service.ts
+      issue_header: |
+        Stock Race
+      issue_content: |
+        Stock is read with a plain `SELECT` and then written back as `available - line.qty` computed in application code, with no row lock and no guard in the `UPDATE`. Under READ COMMITTED, two concurrent checkouts (different carts or keys) for the same SKU both read the same `qty`. Each passes the availability check and writes its own result, so one decrement is lost and the shop oversells. For example, with stock 5, two checkouts of 3 both succeed and leave stock at 2 instead of failing the second. Make the decrement atomic in SQL, or lock the row with `FOR UPDATE`.
+      start_line: 99
+      end_line: 111
+      existing_code: |
+        const stock = await client.query<{ qty: number }>('SELECT qty FROM stock WHERE tenant_id = $1 AND sku = $2', [
+          tenantId,
+          line.sku,
+        ])
+        const available = stock.rows[0]?.qty ?? 0
+        if (available < line.qty) {
+          throw new HttpError(409, `not enough stock for ${line.sku}`)
+        }
+        await client.query('UPDATE stock SET qty = $1 WHERE tenant_id = $2 AND sku = $3', [
+          available - line.qty,
+          tenantId,
+          line.sku,
+        ])
+      improved_code: |
+        const taken = await client.query(
+          'UPDATE stock SET qty = qty - $1 WHERE tenant_id = $2 AND sku = $3 AND qty >= $1',
+          [line.qty, tenantId, line.sku],
+        )
+        if (taken.rowCount === 0) {
+          throw new HttpError(409, `not enough stock for ${line.sku}`)
+        }
+  security_concerns: |
+    No
+```

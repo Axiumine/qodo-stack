@@ -1,0 +1,23 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        mailing/tasks.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        A 421 reply ("service closing") to RCPT or DATA makes `smtplib` close the connection and raise `SMTPRecipientsRefused` or `SMTPDataError`. The 4xx branch treats it as a normal deferral: it releases the row and goes on to the next subscriber. That subscriber is claimed, and `send_message` then fails with `SMTPServerDisconnected` ("please run connect() first") before anything is sent. The outer handler retries the chunk, but the row is left in 'sending', so the retry skips that subscriber. The subscriber permanently misses the campaign even though no mail was sent for them, which the module docstring says only happens when the outcome is unknown. This costs one subscriber each time a 421 occurs mid-chunk. If the connection was closed by the refusal, re-raise so the chunk is retried before the next subscriber is claimed. The released subscriber is picked up again on the retry.
+      start_line: 93
+      end_line: 93
+      existing_code: |
+                    continue
+      improved_code: |
+                    if smtp.sock is None:
+                        raise
+                    continue
+  security_concerns: |
+    No
+```

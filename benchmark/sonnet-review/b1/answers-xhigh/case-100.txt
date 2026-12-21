@@ -1,0 +1,35 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        ghost/core/core/server/lib/request-external.js
+      issue_header: |
+        SSRF Bypass
+      issue_content: |
+        The post-normalization IPv4-mapped IPv6 re-check was deleted, so the IPv6 branch now ends in `return false` (treated as public) for any address that normalizes to `::ffff:a.b.c.d` or `::ffff:hhhh:hhhh`. The removed comment says these expanded forms (for example `0:0:0:0:0:ffff:127.0.0.1` or `0:0:0:0:0:ffff:a9fe:a9fe`) are only recognized after normalization. They are no longer mapped to their embedded IPv4 address, so loopback, private and cloud-metadata addresses (169.254.169.254) written this way pass `isPrivateIp` and re-open an SSRF hole in outbound requests. This removal is also unrelated to the discount changes in this PR. Restore the removed `v4DottedNorm` and `v4HexNorm` handling.
+      start_line: 142
+      end_line: 142
+    - relevant_file: |
+        ghost/core/core/server/services/members/members-api/utils/get-discount-window.js
+      issue_header: |
+        Off-by-one
+      issue_content: |
+        `getLastDiscountedPayment` treats a billing date equal to `discountEnd` as discounted, but the caller's own check (`discountEnd <= currentPeriodEnd` returns null) treats a discount ending exactly at a billing date as not covering that payment. When `discount_end` falls exactly on a billing instant, which is typical for a coupon applied at subscription creation (start + N months), the returned `end` is one cycle too late. Example: a 3-month coupon started Jan 15 10:00Z gives a `discount_end` of Apr 15 10:00Z. With `current_period_end` at Mar 15 10:00Z, the function returns Apr 15 although Mar 15 is the last discounted payment. The legacy branch returns start + (n-1) months, so the two paths disagree on the same data. If Stripe's timestamps differ by a few seconds the result can be correct, so this depends on exact equality. Use `>=` for the comparison.
+      start_line: 34
+      end_line: 34
+      existing_code: |
+        if (lastDiscountedBillingDate > discountEnd) {
+      improved_code: |
+        if (lastDiscountedBillingDate >= discountEnd) {
+    - relevant_file: |
+        ghost/core/core/server/services/members/members-api/utils/get-discount-window.js
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        Any anchor date that falls on a month-end is treated as a "31st" anchor, so every projected date snaps to the last day of the month. Subscriptions anchored on the 28th to 30th get a wrong date whenever the anchor lands on a short month's last day. For example, a next billing date of Apr 30 (anchor day 30) projects to May 31 instead of May 30, and a next billing date of Feb 28, 2027 (anchor day 28) projects to Mar 31 instead of Mar 28. The "Ends ..." date shown in Portal is then off by 1 to 3 days. Low severity, because it only affects the displayed date for some billing days.
+      start_line: 14
+      end_line: 14
+  security_concerns: |
+    SSRF protection regression: the removed IPv4-mapped IPv6 re-check in `isPrivateIp` means expanded or compressed forms such as `0:0:0:0:0:ffff:127.0.0.1` or `0:0:0:0:0:ffff:a9fe:a9fe` normalize to `::ffff:...` and fall through to `return false` (public). A user-supplied URL or a DNS answer using such an address can then reach loopback, internal network or cloud metadata endpoints through the external request helper.

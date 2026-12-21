@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "intake.py checks `receivers.is_known` on line 18 before the signature, so an unsigned caller can tell 404 from 401; the receiver names have almost no secret value."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The early return in `verify` is a deliberate opt-out switch, and the remark only warns about an operator setting it to true; it misses that the flag is always true through `bool(\"false\")`."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The PR ships config/receivers.yaml, and `load()` raises a clear ValueError on a bad file on purpose, so failing closed on a broken config is intended."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "`delivery_id` is only logged on line 33 and never stored or passed to `queue.enqueue`, so a captured signed request can be queued again within the 300 second window."},
+  {"id": "R05", "verdict": "REAL_BUG", "reason": "settings.py line 8 uses `bool(os.environ.get(..., \"false\"))`, which is True for any non-empty string, so `verify` returns at once and signature checks are off by default."}
+]

@@ -1,0 +1,10 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "isAllowedOrigin (lines 10-12) honors config.devOrigins in every environment, so a stray CORS_DEV_ORIGINS in production would allow credentialed localhost origins, but it needs a misconfiguration and defaults to empty."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "ORIGIN_PATTERN at line 5 has no end anchor so https://example.com.evil.io passes and is reflected with credentials; the remark's claim that the browser would reject it is wrong because the reflected value equals the real Origin."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Lines 10-12 check devOrigins regardless of config.env, so it applies in production only if CORS_DEV_ORIGINS is set there, which is a misconfiguration and not the default."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "The regex on line 5 lacks a $ anchor, so https://example.com.evil.io matches and is reflected with Allow-Credentials true (the userinfo example is not a real Origin value, but the main claim holds)."},
+  {"id": "R05", "verdict": "REAL_BUG", "reason": "Unanchored ORIGIN_PATTERN (line 5) accepts https://example.com.evil.com, which lines 20-22 then reflect with credentials; the '@' example is irrelevant for browser Origins but the main claim is correct."},
+  {"id": "R06", "verdict": "REAL_BUG", "reason": "Pattern anchored only at the start (line 5) lets https://example.com.evil.io and https://app.example.com.attacker.net through, and they are reflected with credentials at lines 21-22."},
+  {"id": "R07", "verdict": "REAL_MINOR", "reason": "Number(process.env.CORS_MAX_AGE ?? 600) yields NaN for a non-numeric value and String(NaN) is sent as Access-Control-Max-Age, but only with a misconfigured env var and the effect is limited to preflight caching."},
+  {"id": "R08", "verdict": "REAL_BUG", "reason": "Line 5 has no end anchor so https://example.com.evil.io and https://example.community both pass isAllowedOrigin and are reflected with credentials, and the tests do not cover this suffix case."}
+]

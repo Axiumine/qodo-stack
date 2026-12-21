@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The docstring of `route_of` and docs/logstats.md state that only numeric and uuid segments become `:id`, and nothing shows that this API uses other id formats."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`summarize` appends every duration to a list on line 34 of aggregate.py, so memory grows with the number of log lines, which matters for very large logs."}
+]

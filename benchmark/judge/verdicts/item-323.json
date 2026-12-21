@@ -1,0 +1,3 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "verify.ts line 31 calls `payload.aud?.includes(...)`, which is a substring test when `aud` is a string, so a token for `billing-api-evil` passes for `billing-api`, while the removed jwt.verify option compared exactly."}
+]

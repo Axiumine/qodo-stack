@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The request at tasks.ts line 44 only changes the status, and nothing shows that the server changes `position`, so keeping the old position matches the sent change."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`const { status, query } = props` at TaskColumn.vue line 16 copies the values once, so the computed at line 18 never sees a new query and the filter field has no effect."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Compiling a short literal pattern for a few hundred tasks takes far less than a frame, so the claimed noticeable delay is not supported."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "Each column is keyed by its fixed status in TaskBoard.vue lines 42-46, so the status used at line 27 never changes, and the undefined variable exists only in an imagined edit."}
+]

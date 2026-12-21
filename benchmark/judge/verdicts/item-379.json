@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The single quotes in the EXCLUDES array (lines 13-17) are shell syntax removed by bash, so rsync receives plain `node_modules`, `.git` and `.env`."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "`bash -s -- $remote_path` with the %q-quoted path and the quoted heredoc at lines 55-62 passes the path correctly as `$1` to the remote script."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`build` and `stage` do use the caller's cwd (`./` at line 44) before an rsync with --delete, but the old script did the same and `npm ci` under `set -e` aborts in any directory without a lockfile."}
+]

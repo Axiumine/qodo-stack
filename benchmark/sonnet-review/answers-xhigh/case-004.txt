@@ -1,0 +1,42 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/deploy.sh
+      issue_header: |
+        Destructive Deletion
+      issue_content: |
+        The new `-p` option accepts an empty value, for example `deploy.sh -p "$TARGET" host` with `TARGET` unset in the caller. The `:-` default does not apply to it, so `upload` runs `rsync --delete` against `host:/`. This deletes whatever the SSH user is allowed to delete outside the excluded names.
+      start_line: 68
+      end_line: 68
+      existing_code: |2
+              p) DEPLOY_PATH="$OPTARG" ;;
+      improved_code: |2
+              p) DEPLOY_PATH="${OPTARG:?-p needs a non-empty path}" ;;
+    - relevant_file: |
+        .github/workflows/pr-triage.yml
+      issue_header: |
+        Stale Label
+      issue_content: |
+        The new `breaking` label is only ever added. If a title is edited from `feat!: ...` to `feat: ...`, the workflow runs again but the PR stays marked as breaking, which misleads reviewers and any automation that reads the label.
+      start_line: 34
+      end_line: 37
+      existing_code: |2
+                    const labels = [`type:${match[1]}`]
+                    if (match[3]) {
+                      labels.push('breaking')
+                    }
+      improved_code: |2
+                    const labels = [`type:${match[1]}`]
+                    if (match[3]) {
+                      labels.push('breaking')
+                    } else if (context.payload.pull_request.labels.some((l) => l.name === 'breaking')) {
+                      const issue = { ...context.repo, issue_number: context.payload.pull_request.number }
+                      await github.rest.issues.removeLabel({ ...issue, name: 'breaking' })
+                    }
+  security_concerns: |
+    No
+```

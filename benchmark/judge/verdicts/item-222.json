@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The documented safeguard is the _test suffix checked at globalSetup.ts line 10, and a database with that name is by convention disposable wherever it runs."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "execFileSync('npm') at line 23 cannot start npm.cmd on Windows without a shell, so the setup fails there, while CI and the documented commands use a POSIX shell."}
+]

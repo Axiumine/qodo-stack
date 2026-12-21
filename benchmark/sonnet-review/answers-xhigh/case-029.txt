@@ -1,0 +1,15 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/invitations/accept.ts
+      issue_header: |
+        Race Condition
+      issue_content: |
+        The new seat limit is enforced by counting members and then inserting in separate statements, with no transaction or lock. If two invitations for the same organization are accepted concurrently while one seat is left, both requests can read the same `seatsUsed`, pass the check and insert, leaving the organization over its limit. Run the count and insert in one transaction that first locks the organization row (e.g. `SELECT plan FROM organizations WHERE id = $1 FOR UPDATE`), with all queries, including `countMembers`, using that same connection.
+      start_line: 30
+      end_line: 40
+  security_concerns: |
+    No

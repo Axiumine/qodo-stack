@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/components/ProfileAbout.vue
+      issue_header: |
+        XSS via unsanitized bio
+      issue_content: |
+        `renderMarkdown` output is rendered with `v-html` without going through `sanitizeHtml`. `marked` passes raw HTML through, so a user whose bio contains `<img src=x onerror=...>` or `<script>`/`<a href="javascript:...">` gets script execution in every visitor's browser when the profile is viewed. `ProfileStatus.vue` sanitizes correctly, but the bio path does not.
+      start_line: 10
+      end_line: 10
+      existing_code: |
+        const bioHtml = computed(() => renderMarkdown(props.bio))
+      improved_code: |
+        const bioHtml = computed(() => sanitizeHtml(renderMarkdown(props.bio)))
+  security_concerns: |
+    Cross-site scripting (XSS): the profile bio is converted from user-controlled Markdown to HTML and injected with `v-html` in `ProfileAbout.vue` without `sanitizeHtml`. Raw HTML in the bio (for example `<img src=x onerror=...>`) executes in any visitor's session. Also import and apply `sanitizeHtml` there.
+```

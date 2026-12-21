@@ -1,0 +1,481 @@
+== fp-clean-address-split-cleanup
+DECOY HIT [db/migrations/0062_backfill_customer_addresses.sql:10] `ON CONFLICT (customer_id) DO NOTHING;` (correct because: a customer that already has a customer_addresses row got it from replaceAddress after the split, so that row is the current address and the legacy copy is older; the check below aborts if any complete legacy address is left without a row.)
+    issue: Migration Can Abort: The verification `DO` block is a separate statement from the `INSERT ... SELECT`, so under the default READ COMMITTED isolation it uses a fresh snapshot. If another writer commits a new complete legacy address into `customers` after the copy statement's snapsh
+ISSUE ON CLEAN PR [src/customers/addresses.ts:28] Read Regression: `getAddress` drops the `customers.legacy_*` fallback in the same release that performs the one-time backfill in `0062_backfill_customer_addresses.sql`. Any complete legacy address that is not already in `customer_addresses` at the moment the migration runs bec
+
+== fp-clean-api-keys
+DECOY HIT [src/apikeys/routes.ts:47] `await Promise.all([listForTenant(tenantId)` (correct because: both calls are independent read-only lookups, so running them together cannot leave partial state behind)
+    issue: Possible Bug: `redis.hgetall` is indexed directly (`usage[key.id]`) without a null guard. For a tenant that has created keys but never made an authenticated request, the `apikeys:usage:<tenantId>` hash does not exist, and several Redis clients (e.g. node-redis) return `null
+ISSUE ON CLEAN PR [src/apikeys/keys.ts:35] Case-Sensitive Scheme: The authorization scheme is matched with a case-sensitive `startsWith('ApiKey ')`. Per RFC 7235 the auth-scheme token is case-insensitive, so clients that send `apikey <token>` or `APIKEY <token>` (common with hand-written curl/SDK code) are rejected with 401 
+
+== fp-clean-asyncio-sitemap-crawler
+DECOY HIT [tools/linkcheck/crawler.py:79] `tasks = [asyncio.create_task(self.visit(url, depth)) for url in urls]` (correct because: the tasks only wait on the semaphore in check(), so at most `concurrency` requests are in flight (and a test asserts the peak))
+    issue: Unbounded Task Fan-out: `visit_all` creates one task per discovered URL and awaits them all at once. The semaphore only limits concurrent HTTP requests, not the number of live tasks, so with `--depth 2` or `--depth 3` on a site with tens of thousands of pages the whole frontier is ma
+ISSUE ON CLEAN PR [pyproject.toml:7] Missing Runtime Dependency: `httpx` is imported at runtime by `tools/linkcheck/crawler.py`, `tools/linkcheck/links.py` and `tools/linkcheck/__main__.py`, but it is only added to the optional `dev` extra. A plain `pip install .` (or any deployment that installs the package without `[dev]`
+ISSUE ON CLEAN PR [tools/linkcheck/crawler.py:25] Unbounded Sitemap Read: `fetch_sitemap` buffers the whole sitemap response in memory via `response.text`, while every page the crawler fetches is capped at `MAX_PAGE_BYTES`. A very large sitemap (or a server that ignores `Content-Length` and streams an unbounded body) can exhaust mem
+
+== fp-clean-attachment-store
+DECOY HIT [app/attachments/limits.py:13] `yaml.load(handle.read(), Loader=yaml.SafeLoader)` (correct because: SafeLoader is passed explicitly, and a test shows python tags are rejected)
+    issue: Narrow Error Handling: Only `FileNotFoundError` is handled. If `settings.limits_path` points at a directory, is not readable by the service user, or contains malformed YAML, the exception escapes the `get_limits` dependency and every upload request fails with an opaque HTTP 500 that
+ISSUE ON CLEAN PR [app/attachments/routes.py:25] Possible Bug: The upload endpoint no longer calls `db.insert_attachment`, so newly stored attachments exist only on disk. The duplicate check at the top of `upload` and the fallback in `download` both query `db.get_attachment`, which will never match files uploaded after th
+ISSUE ON CLEAN PR [app/attachments/storage.py:59] Portability: `save` publishes the upload with `os.link`, which requires hard-link support. On filesystems where hard links are disabled or unsupported (some network/shared mounts, Windows without developer mode), every upload raises an unhandled `OSError` and returns HTTP 
+ISSUE ON CLEAN PR [app/attachments/storage.py:59] File Permissions: The published file is a hard link to a `NamedTemporaryFile`, which is created with mode 0600, so stored attachments end up owner-read-only rather than the usual umask-derived 0644. This only matters when something other than the writing process reads the files
+
+== fp-clean-audit-log-export
+DECOY HIT [src/audit/export.ts:57] `LIMIT ${MAX_ROWS + 1}` (correct because: MAX_ROWS is a module constant, and the one extra row only detects a range with more than MAX_ROWS entries, which is refused.)
+    issue: Memory Buffering: `buildAuditCsv` materialises the whole result set (up to `MAX_ROWS + 1` row objects) and then builds the entire CSV as a single string before anything is written to the response. For a 31-day range on a busy tenant that is roughly 50k rows plus a multi-megabyt
+
+== fp-clean-billing-period
+ISSUE ON CLEAN PR [src/billing/psp.ts:37] Timeout Detection: `AbortSignal.timeout()` rejects with a `DOMException` named `TimeoutError`, and `DOMException` is not guaranteed to inherit from `Error` (it does not in browsers, and the spec does not make it a subclass). If the `instanceof Error` guard fails, the timeout is 
+ISSUE ON CLEAN PR [src/billing/money.ts:10] Unchecked Sum: `addCents` validates its inputs but not the result, so it can return a value above `MAX_CENTS` (e.g. `addCents(MAX_CENTS, 1)`), which contradicts the documented invariant that amounts are limited to `MAX_CENTS`. `sumCents` inherits this, so an over-limit total
+ISSUE ON CLEAN PR [src/billing/charge.ts:27] Validation Gap: `assertCents` accepts zero and negative integers, so `chargeInvoice` will still issue `POST /charges` with `amount: 0` (or a negative amount) for an invoice that is fully discounted or has no billable lines. The PSP will reject it, but the round trip is wasted
+
+== fp-clean-catalog-search
+DECOY HIT [src/catalog/currency.ts:32] `FROM currency_rates WHERE code` (correct because: currency_rates is a reference table keyed by currency code (the migration in this PR gives it no tenant column), so the query and its cache key are global.)
+    issue: Possible Bug: `getRate` returns `Number(cached)` without validating the cached string. If the value stored under `rate:<code>` is not numeric (corrupt entry, a key written by another component sharing the Redis instance, or a value left over from a previous format), `Number
+ISSUE ON CLEAN PR [src/catalog/search.ts:35] Unnecessary Latency: The rate lookup is awaited before the product query even though the query does not depend on the rate (it is only used in the post-query mapping). Every search request therefore pays two serialized round trips (Redis GET, plus a DB query on a cache miss) befor
+
+== fp-clean-celery-email-batch
+DECOY HIT [mailing/tasks.py:85] `deliveries.mark(campaign_id, subscriber.id, "refused")` (correct because: only a permanent 5xx refusal is recorded as refused and counted; a 4xx refusal releases the claim and is retried)
+    issue: Dropped Deferrals: The `deferred` list is only scheduled after the `try` block, so when the chunk aborts (connection lost, timeout, worker crash) the `raise self.retry(...)` in the `except` block makes the `if deferred:` line unreachable and the follow-up task is never queued. T
+ISSUE ON CLEAN PR [mailing/tasks.py:61] Unbounded Fan-out: `send_campaign` previously sent the whole campaign sequentially from a single task; it now enqueues every chunk at once with `group(...).apply_async()`. Each chunk task opens its own SMTP connection and performs STARTTLS plus login before sending. For a large 
+
+== fp-clean-celery-invoice-import
+DECOY HIT [ingest/storage.py:17] `except BaseException:` (correct because: the handler only removes the temporary file and re-raises, so nothing is swallowed)
+    issue: File Permissions: `tempfile.mkstemp` creates the temporary file with mode 0600, and `os.replace` preserves that mode, so every receipt ends up readable only by the user that runs the Celery worker. If any other process or service (for example a reporting/API component running a
+DECOY HIT [ingest/tasks.py:34] `receipt = RECEIPTS / str(batch) / f"{reference}.json"` (correct because: batch is the parsed UUID and reference matched the strict pattern, so the path holds only hex digits, dashes and capital letters)
+    issue: Silent Amount Truncation: `int(payload["amount_cents"])` silently truncates a float amount instead of rejecting it, so a producer that sends `129.99` (or `12990.7`) stores `129` / `12990` cents with no error and no log entry — money is lost quietly. Negative values also pass this line 
+ISSUE ON CLEAN PR [ingest/repository.py:30] Unguarded Row Access: When the `INSERT ... ON CONFLICT DO NOTHING` is skipped, the code assumes the follow-up `SELECT` must find a row and indexes it directly. If that second statement returns no row (for example the conflicting row is removed between the two statements, or the two
+
+== fp-clean-cli-backup-pruner
+DECOY HIT [tools/prune_backups.py:57] `shutil.rmtree(target)` (correct because: only entries matching the strict .basebackup name that are real directories (symlinks skipped in collect) and direct children of the root get here)
+    issue: Unhandled OSError: The scan loop calls `entry.is_symlink()`/`entry.is_dir()` on every entry without guarding against `OSError`. If an entry disappears or becomes unreadable while the scan is running — realistic here, since the backup job and the prune job touch the same director
+ISSUE ON CLEAN PR [deploy/cron/prune-backups:4] Exit Status Masked: The job pipes the tool into `logger`, so the pipeline's exit status is always `logger`'s (0). The module explicitly documents "Exit status 1 when at least one deletion failed", but cron (and any monitoring built on it) will never see that failure — e.g. a perm
+
+== fp-clean-coupon-redeem
+ISSUE ON CLEAN PR [src/coupons/redeem.ts:110] Zero-Value Redemption: A redemption is recorded and `used_count` is incremented even when the computed discount is 0. This is reachable: the tests themselves assert `discountFor({ percent_off: 15 }, 1)` returns 0, and an amount coupon on a zero-subtotal order also yields 0. In that 
+ISSUE ON CLEAN PR [db/migrations/0090_coupons.sql:15] Missing Foreign Key: `coupon_redemptions.order_id` has no foreign key to `orders`, unlike `coupon_id` which references `coupons (id)`. If orders are ever deleted or purged, redemption rows are left orphaned and the coupon usage history becomes unreconcilable; the schema also does 
+
+== fp-clean-csv-import-fastapi
+DECOY HIT [app/imports/csv_contacts.py:43] `aliases: dict[str, str] = {}) -> ParseReport:` (correct because: the default mapping is only read with aliases.get and never modified, so sharing it between calls is harmless)
+    issue: Silent Column Collapse: `normalise_header` can produce duplicate names (for example a file exporting both `Email` and `E-Mail`, or `Name` and `Full Name`, since both map to the same canonical column). `csv.DictReader` builds each row with `dict(zip(fieldnames, row))`, so the last dup
+ISSUE ON CLEAN PR [app/contacts/routes.py:32] Late Size Check: The 5 MB cap is only enforced while copying the upload into the spool file, which happens after Starlette has already received and buffered the entire multipart body (spilling to disk past ~1 MB). A client posting a multi-gigabyte file still forces the server 
+ISSUE ON CLEAN PR [db/migrations/0042_contacts_tenant_email_unique.sql:3] Locking Migration: `ALTER TABLE ... ALTER COLUMN ... TYPE varchar(n)` rewrites the whole `contacts` table and holds an ACCESS EXCLUSIVE lock, and the following non-concurrent `CREATE UNIQUE INDEX` holds a SHARE lock that blocks writes. On a populated contacts table this is a win
+
+== fp-clean-feature-flags
+ISSUE ON CLEAN PR [src/flags/store.ts:57] Cache Bypass: A flag that is declared in `FLAG_NAMES` but has no row in `feature_flags` is never cached, because only rows returned by the query are stored. That name therefore lands in `stale` on every call, so `stale.length > 0` is always true and `getFlags()` issues a da
+ISSUE ON CLEAN PR [src/flags/store.ts:77] Stale Across Instances: `updateFlag` only bumps the in-process `generation` and deletes the local cache entry. In a multi-replica deployment the other instances keep serving the previous state for up to the full 30s TTL, and the admin PUT response reports the new value immediately. C
+
+== fp-clean-file-upload-presign
+DECOY HIT [src/uploads/presign.ts:49] `return `uploads/${tenantId}/${randomUUID()}/${sanitizeFilename(filename)}`` (correct because: the file name goes through sanitizeFilename, which keeps only the last component of plain characters without leading dots, and sits under a server-side tenant id and a random uuid.)
+    issue: Truncation Keeps Tail: `sanitizeFilename` truncates with `slice(-MAX_NAME_LENGTH)`, so for any name longer than 120 characters the stored object name is the *last* 120 characters of the cleaned name. A user uploading a long report name gets a file stored under an arbitrary suffix of
+DECOY HIT [src/uploads/presign.ts:49] `return `uploads/${tenantId}/${randomUUID()}/${sanitizeFilename(filename)}`` (correct because: the file name goes through sanitizeFilename, which keeps only the last component of plain characters without leading dots, and sits under a server-side tenant id and a random uuid.)
+    issue: Unvalidated Key Segment: `objectKey` interpolates `tenantId` straight into the S3 key. Tenant isolation for uploads then rests entirely on that string being path-safe. If a tenant identifier is ever not a plain id (e.g. a slug or a value containing `/` or `..`), the generated key can 
+
+== fp-clean-gha-docker-publish
+ISSUE ON CLEAN PR [.dockerignore:1] Incomplete Secret Exclusions: The build context is copied wholesale into the build stage (`COPY . .`) and that layer is exported with `cache-to: type=gha,mode=max`, so anything present in the working tree ends up persisted in the repository's Actions cache. The ignore list only covers `.en
+ISSUE ON CLEAN PR [.github/workflows/docker-publish.yml:63] Duplicate Build: The image is built twice per release: once with `load: true` for the smoke test and again with `push: true`. The second build only benefits from the GHA cache, which for a workflow that runs a handful of times a month is frequently evicted (GitHub drops caches
+
+== fp-clean-gha-matrix-tests
+DECOY HIT [test/globalSetup.ts:23] `execFileSync('npm', ['run', '--silent', 'migrate']` (correct because: this is a one-off vitest global setup that must finish before any test starts; blocking there is intended and no server shares the process)
+    issue: Windows Failure: `execFileSync('npm', ...)` cannot launch npm on Windows, where npm is installed as `npm.cmd`. Node refuses to spawn `.cmd`/`.bat` targets without `shell: true` (it throws `EINVAL` on the versions required by the new `engines` field, and `ENOENT` on older ones)
+
+== fp-clean-gha-pr-preview
+DECOY HIT [.github/workflows/preview-comment.yml:4] `pull_request_target:` (correct because: the job never checks out or runs pull request code; it reads the event payload and posts a comment with a token limited to pull-requests: write)
+    issue: Unpinned Actions: This workflow runs in a `pull_request_target` context with `pull-requests: write`, but references `actions/github-script@v7` by a mutable tag. A tag move or a compromised release would execute arbitrary code with write access to every pull request. The same ap
+ISSUE ON CLEAN PR [.github/workflows/preview.yml:10] Orphaned Preview: With `cancel-in-progress: true` on the `preview-<number>` group, closing a pull request while a deploy is still uploading cancels the deploy run, but cancellation is not instantaneous: the runner can keep executing the `aws s3 sync` step for a while after the 
+ISSUE ON CLEAN PR [vite.config.ts:14] Source Map Exposure: The new pipeline uploads the whole `dist/` folder to a bucket served by CloudFront, while the build still emits source maps. Every generated `.js.map` file is published next to the preview and contains the complete original TypeScript/Vue sources. For a privat
+
+== fp-clean-gha-terraform-plan
+UNREADABLE length
+
+== fp-clean-invoice-search
+DECOY HIT [src/invoices/search.ts:69] `ORDER BY ${orderBy}` (correct because: orderBy is built from the SORT_COLUMNS map and a fixed ASC/DESC choice, never from raw input.)
+    issue: Sequential Queries: The rows query and the `count(*)` query are awaited one after the other even though they are independent, so every `GET /invoices` pays for two sequential round trips. On a tenant with a large invoice table the count scan dominates the cost, and endpoint laten
+DECOY HIT [src/invoices/search.ts:70] `LIMIT ${limit} OFFSET ${offset}` (correct because: pageWindow throws unless both values are positive integers and clamps the limit, so only numbers are interpolated.)
+    issue: Deep Pagination: `page` is accepted up to 10,000 and `pageSize` up to 100, so the computed offset can reach about 1,000,000. Postgres still has to walk and discard all preceding rows for those requests, so deep pages become progressively slower for tenants with many invoices. 
+DECOY HIT [src/invoices/search.ts:70] `LIMIT ${limit} OFFSET ${offset}` (correct because: pageWindow throws unless both values are positive integers and clamps the limit, so only numbers are interpolated.)
+    issue: Count Consistency: The count and the page rows are read in two separate statements with no transaction, so invoices inserted or deleted in between make `total` inconsistent with `rows`. A client paging through results can see the total drop below the number of rows already retur
+
+== fp-clean-notification-retry
+ISSUE ON CLEAN PR [tasks/celery_app.py:17] Over-long Visibility Timeout: `visibility_timeout` is raised from the 1 hour default to 46800 seconds (13 hours) for the whole broker transport, so it applies to every task published through this app, not just the deferred ones. Any task that stays unacked for that long — a worker killed m
+ISSUE ON CLEAN PR [tasks/notify.py:52] Duplicate Sends While Deferred: The deferral path re-queues a brand new task and returns without recording any state; the `sent:{notification_id}` marker is only written after a successful delivery. Before this change the gap between "task starts" and "sent marker set" was seconds; now it ca
+ISSUE ON CLEAN PR [tasks/notify.py:46] Naive Timestamp Assumption: A naive `created_at` is silently reinterpreted as UTC before the expiry check. If the database column is a timestamp without time zone that is written in server-local time (a common setup when the app server is not UTC), every notification's age is shifted by 
+
+== fp-clean-npm-release-workflow
+DECOY HIT [.github/workflows/release.yml:61] `--retry 5` (correct because: the retried request is a GET of the registry metadata, which is idempotent, and the version only appears there a little after publishing)
+    issue: Hardcoded Package Name: The post-publish visibility check polls `https://registry.npmjs.org/acme-widgets/...` while the package name lives in `package.json`. If the package is renamed, the poll hits a URL that either 404s (failing the publish job and skipping the GitHub release even 
+ISSUE ON CLEAN PR [.github/workflows/release.yml:5] Tag Filter Never Matches: GitHub `push.tags` filters are glob patterns, not regular expressions, so `+` is a literal character here. The pattern `v[0-9]+.[0-9]+.[0-9]+` only matches strings shaped like `v1+.+.+`, and never a real tag such as `v1.4.2`, so this workflow will not start at
+ISSUE ON CLEAN PR [.github/workflows/release.yml:29] Test Not Run In CI: `scripts/check-tag-version.test.sh` is only invoked manually per `docs/releasing.md`; the `verify` job runs `npm test` (vitest), which does not pick up shell tests. The tag/version check that gates every release can therefore regress without anything failing. 
+
+== fp-clean-pdf-invoice-render
+DECOY HIT [billing/render.py:74] `shutil.rmtree(workdir, ignore_errors=True)` (correct because: workdir is the private temporary folder from mkdtemp; the PDF was already moved out or the original error is propagating, so a failed cleanup must not mask it)
+    issue: Filename Loss: `UNSAFE = re.compile(r"[^A-Za-z0-9]+")` strips every non-ASCII byte, so customer names outside Latin-ASCII (Cyrillic, Greek, CJK, accented characters) collapse entirely: "Мüller GmbH" becomes "M-ller-GmbH" and a purely non-Latin name becomes empty, leaving onl
+DECOY HIT [billing/render.py:74] `shutil.rmtree(workdir, ignore_errors=True)` (correct because: workdir is the private temporary folder from mkdtemp; the PDF was already moved out or the original error is propagating, so a failed cleanup must not mask it)
+    issue: Stale Temp Dirs: The scratch directory is created inside the archive year folder and is only removed by the `finally` block. If the worker process is killed hard (OOM kill, container restart, SIGKILL during a deploy) while `html_to_pdf` is running, the `.render-*` directory an
+ISSUE ON CLEAN PR [billing/tasks.py:42] Retry Gap: `render_invoice_pdf` only retries on `render.RenderError`, but `render.write_invoice_pdf` can fail with plain `OSError` subclasses that are never converted into a `RenderError`: `FileNotFoundError` when the `wkhtmltopdf` binary is missing or not on `PATH` (e.g
+
+== fp-clean-pg-backup-rotation
+DECOY HIT [scripts/backup/pg-backup.sh:28] `rm -rf -- "${STAGING:?}"` (correct because: STAGING is set by mktemp -d before the trap is installed and the :? expansion aborts if it were ever empty)
+    issue: Orphaned Staging Dirs: The staging directory is only removed by the EXIT trap. If the script is killed rather than exiting normally (SIGKILL from the OOM killer during a large dump, container/host restart), the trap never runs and `.staging.XXXXXX` keeps a partial dump that can be m
+ISSUE ON CLEAN PR [scripts/backup/pg-backup.sh:48] Silent Rotation Failure: `rotate()` reads the dump list through a process substitution, so the exit status of `find` is never observed: `mapfile` always returns 0. If `find` fails (for example `-regextype` is unsupported by a non-GNU find, or the directory becomes unreadable), `dumps`
+
+== fp-clean-pr-labels-workflow
+DECOY HIT [.github/workflows/pr-labels.yml:51] `continue-on-error: true` (correct because: the size label is cosmetic and nothing depends on the size job (the welcome job needs only paths and title))
+    issue: Possible Bug: `issues.addLabels` returns HTTP 404 when the label does not already exist in the repository, and nothing in this PR creates the `wip` or `size/*` labels. On a repository where `wip` has not been created, the `title` job fails on every PR whose title matches th
+
+== fp-clean-py-backfill-migration
+ISSUE ON CLEAN PR [scripts/backfill_email_normalized.py:81] Locking Risk: The last step, `ALTER TABLE ... ALTER COLUMN email_normalized SET NOT NULL`, still requires an ACCESS EXCLUSIVE lock and a full table scan in PostgreSQL, so the `NOT VALID` / `VALIDATE CONSTRAINT` pair does not actually avoid the blocking scan. On a large or b
+ISSUE ON CLEAN PR [docs/runbooks/email-normalized.md:17] Inaccurate Docs: The runbook says the NOT NULL switch happens "through a `NOT VALID` check constraint that is validated first, so the table is not locked for a full scan". The script then runs `ALTER COLUMN ... SET NOT NULL`, which takes ACCESS EXCLUSIVE and scans the whole ta
+
+== fp-clean-py-fastapi-permissions
+DECOY HIT [app/admin/routes.py:51] `query = query.where(Member.suspended_at == None)` (correct because: on a SQLAlchemy column == None builds an IS NULL clause, it is not a Python identity test)
+    issue: Unbounded Listing: `GET /admin/members` selects every member of the organisation with no limit or pagination and serialises the whole result set in one response. For an organisation with a large membership this pulls the full member table into memory on a single request, and the
+ISSUE ON CLEAN PR [tests/test_admin.py:20] Test Isolation: The `db` fixture teardown calls `app.dependency_overrides.clear()`, which removes every override registered on the app, not just the `get_db` one set here. If another test module registers an override and these tests run in between, that override is silently d
+
+== fp-clean-py-geo-nearby
+DECOY HIT [app/stores/nearby.py:19] `f"WHERE active AND lat BETWEEN :min_lat AND :max_lat AND ({' OR '.join(lon_claus` (correct because: the box only preselects candidates; every row is filtered again with haversine_km against radius_km)
+    issue: Unbounded Query: The candidate query has no `LIMIT` and no ordering, so every active store inside the bounding box is fetched and then distance-filtered in Python. `radius_km` is allowed up to 100 (a box of roughly 30,000 km²), so on a large `stores` table a single request can
+ISSUE ON CLEAN PR [tests/test_geo.py:56] Test Gap: `FakeSession.execute` records the statement but never runs it, so the SQL produced by `nearby_stores` is never validated. In particular, the antimeridian branch that emits two `lon BETWEEN` clauses joined with `OR` is not exercised by any test (both nearby tes
+
+== fp-clean-py-http-retry-client
+DECOY HIT [labels_service/api.py:56] `response.status_code = 200` (correct because: 200 for a replay and 201 for a new label is the documented contract of the endpoint)
+    issue: Possible Bug: When the insert is skipped by `ON CONFLICT DO NOTHING`, the replay lookup is assumed to always find a row and `first[2]` is indexed without a check. If the lookup returns no row (for example the original label row is removed between the conflict and the lookup
+ISSUE ON CLEAN PR [labels_service/migrations/0007_label_idempotency.sql:5] Locking Migration: `ALTER TABLE ... ADD CONSTRAINT ... UNIQUE` builds the unique index while holding an ACCESS EXCLUSIVE lock, so every read and write on `labels` is blocked for the whole build. On a table that grows with every shipment this can stall label creation (and the `PO
+ISSUE ON CLEAN PR [shipping/labels_client.py:51] Unhandled Decode Error: `response.json()` is called on any 200/201 without protection. If an intermediate proxy or gateway answers with a 200 and a non-JSON body (HTML error page, empty body), a `JSONDecodeError`/`ValueError` escapes instead of `LabelServiceError`, so callers that on
+ISSUE ON CLEAN PR [shipping/labels_client.py:59] Inconsistent Errors: `get_label` lets raw `requests.ConnectionError`/`requests.Timeout` propagate, while `create_label` translates the same failures into `LabelServiceError`. A worker that wraps `get_label` in `except LabelServiceError` (the module's documented error type) will st
+
+== fp-clean-py-log-parser
+ISSUE ON CLEAN PR [tools/logstats/aggregate.py:30] Unbounded Memory: `summarize` appends every request duration to a per-route list, so peak memory grows linearly with the number of log lines processed. Running the tool as documented over a full `/var/log/nginx/api.access.log` (tens of millions of lines) retains hundreds of MB 
+ISSUE ON CLEAN PR [tools/logstats/parser.py:26] Route Cardinality: `route_of` only collapses purely numeric and UUID segments, so every other variable path segment becomes its own route key. On a real API log, targets such as `/orders/ORD-8f7a2c`, `/users/alice@example.com` or `/files/5f3a9c2b1c...` each produce a distinct ro
+
+== fp-clean-rate-limiter-middleware
+ISSUE ON CLEAN PR [src/redis.ts:3] Global Client Change: `maxRetriesPerRequest: 2` is set on the single shared Redis client, so it applies to every Redis consumer in the process, not just the new rate limiter. ioredis' default `retryStrategy` waits roughly 50 ms per attempt, so a command is rejected after only about
+ISSUE ON CLEAN PR [src/http/rateLimit.ts:76] Availability Risk: The limiter fails closed: any Redis error (including the aborted-transaction error and per-command errors from `exec()`) is forwarded with `next(error)`, which turns into a 500. Because this middleware now sits in front of `/login` and `/password-reset`, a bri
+ISSUE ON CLEAN PR [src/app.ts:8] Proxy Trust: `trust proxy` set to `1` unconditionally trusts the immediate socket peer. If the service is ever reachable without going through the load balancer (internal service-to-service calls, health checks, node-port/mesh exposure, or a permissive network policy), a c
+ISSUE ON CLEAN PR [src/http/rateLimit.ts:49] Weak Key Hashing: The rate-limit key (which for `auth-account` is a user's e-mail address) is hashed with plain SHA-256 and no secret. E-mail addresses are low entropy, so anyone who can read the Redis keyspace can recover them by hashing a candidate list, which contradicts the
+
+== fp-clean-rates-sync
+DECOY HIT [jobs/rates_store.py:17] `f"SELECT code, rate_bp FROM {RATES_TABLE} ORDER BY code"` (correct because: the only interpolated value is the module constant RATES_TABLE)
+    issue: Non-reentrant Cache: `load()` raises `RuntimeError("rates are already loaded")` whenever the module-level `_RATES` is already populated, and nothing ever clears it. Any second invocation of the job inside one process (a scheduler loop, a wrapper that calls `main()` repeatedly, or 
+ISSUE ON CLEAN PR [jobs/rates_sync.py:42] Unvalidated Workers: `--workers` is taken straight from the command line and passed to `ThreadPoolExecutor`. `--workers 0` or a negative value raises `ValueError: max_workers must be greater than 0` only after the database connection has already been opened, aborting the run with 
+ISSUE ON CLEAN PR [jobs/rates_sync.py:29] Thread Pool Overhead: `price_offer`/`convert` is pure-Python integer arithmetic with no I/O, so the `ThreadPoolExecutor` here is GIL-bound: it adds thread creation and context-switch overhead instead of speedup, and scales worse the larger the offers table grows. For a CPU-bound lo
+
+== fp-clean-release-symlink-deploy
+ISSUE ON CLEAN PR [scripts/deploy/release.sh:42] Unsafe Archive Extraction: `tar -xzf "$archive" -C "$UNPACK_DIR"` extracts whatever member paths the archive contains. GNU tar strips a leading `/` but happily honours `../` components, so an archive built (or tampered with) in `/srv/app/incoming` can write outside the unpack directory 
+ISSUE ON CLEAN PR [scripts/deploy/push-release.sh:14] Unreachable Check: `realpath` (GNU) fails on a path that does not exist, and because the assignment is a simple command under `set -e` the script aborts right here with realpath's own error message. The intended friendly `no such artifact` check further down never runs for the m
+ISSUE ON CLEAN PR [scripts/deploy/release.sh:60] Missing URL Validation: `push-release.sh` validates `HEALTH_URL` against an http(s)-only pattern, but `release.sh` takes `HEALTH_URL` straight from the environment and hands it to `curl --url`. `curl` supports other schemes, so a deploy started directly (manually, or from a job that 
+
+== fp-clean-report-export-worker
+DECOY HIT [src/exports/worker.ts:59] `Promise.allSettled(jobs.map(` (correct because: every rejection is copied into summary.failed with its reason, logged, and returned to the caller)
+    issue: Unbounded Concurrency: `runBatch` starts every job at once via `Promise.allSettled(jobs.map(...))`. Each job opens a temp directory, streams the full report and then copies it into the export folder, so a batch of hundreds of jobs consumes hundreds of concurrent streams, file descri
+ISSUE ON CLEAN PR [src/exports/worker.ts:45] File Mode Lost: The temp CSV is created with `mode: 0o600`, but `fs.copyFileSync` creates the destination with default permissions (umask-dependent, typically 0644) rather than carrying over the source mode. The exported file that is renamed into the export folder is therefor
+
+== fp-clean-report-export
+DECOY HIT [reports/export.py:51] `subprocess.run(command, shell=True` (correct because: every interpolated path goes through shlex.quote, the rest of the command is constant)
+    issue: Shell Invocation: `compress` builds a command string and runs it with `shell=True`. The paths are quoted with `shlex.quote`, so this is not injectable as written, but it makes every report build depend on an external `gzip` binary being present on the service PATH (cron jobs an
+ISSUE ON CLEAN PR [reports/cache.py:25] Narrow Error Handling: `lookup` only catches `FileNotFoundError`. Any other `OSError` from `stat()` propagates out of `build_report` and fails the whole request — for example `PermissionError` when `/var/cache/ledger-reports` ends up owned by another user (bad deploy, manual `sudo` 
+ISSUE ON CLEAN PR [reports/export.py:42] Mixed Currencies: `write_report_csv` accumulates `total_cents` over every row without regard to the row's `currency`, while the report itself carries a per-row currency column (implying rows can differ). For a customer with invoices in more than one currency the returned total 
+
+== fp-clean-rn-app-lock
+DECOY HIT [src/security/appLock.ts:23] `await AsyncStorage.setItem(LOCK_ENABLED_KEY, enabled ? '1' : '0')` (correct because: the stored value is only an on/off preference ('1' or '0'), not a secret or a credential)
+    issue: Listener Error Handling: The notification loop calls each listener unguarded. If any listener throws, the remaining listeners are never notified and the exception propagates out of `setLockEnabled` even though the value was already persisted. In `SettingsScreen.toggleLock` that means 
+ISSUE ON CLEAN PR [App.tsx:79] Lockout Risk: `unlock` relies solely on `LocalAuthentication.authenticateAsync` with no in-app fallback and no way to reach settings from the lock screen. If biometrics become unavailable after the lock was enabled (user deletes all fingerprints/Face ID data, removes the de
+ISSUE ON CLEAN PR [src/screens/SettingsScreen.tsx:62] Cannot Disable Lock: The "turn off" branch calls `authenticateAsync` without first checking `biometricsReady()`. On a device where biometrics were removed after the lock was enabled, this call fails, `toggleLock` returns early, and the user is left with the lock permanently on and
+
+== fp-clean-rn-deep-links
+ISSUE ON CLEAN PR [App.tsx:27] Stale Pending Link: `pending` is only cleared when a link is actually dispatched. A link that arrives while the user is signed out is kept in the ref and replayed the next time `signedIn` becomes true. That includes the case where the user signs out and a different account signs 
+
+== fp-clean-rn-offline-queue
+ISSUE ON CLEAN PR [src/api/client.ts:14] Dropped Headers: `apiRequest` spreads `...init` and then sets `headers` afterwards, so any headers the caller passes in `init.headers` are silently discarded. This is a new exported helper meant to be reused, so a caller doing `apiRequest(path, { method: 'POST', body, headers:
+ISSUE ON CLEAN PR [server/src/notes/routes.ts:38] Idempotency Replay: When an `Idempotency-Key` collides, the handler returns the previously stored note without checking that the request body matches. A client bug (or a queue entry whose id is reused) that sends the same key with different `text` gets a 200 and the old note back
+ISSUE ON CLEAN PR [server/db/migrations/0031_notes_client_key.sql:3] Table Lock: `CREATE UNIQUE INDEX` without `CONCURRENTLY` takes a write-blocking lock on `notes` for the whole build. On a table that already holds rows this stalls every note insert/update for the duration of the migration. If the migration runner allows non-transactional
+
+== fp-clean-rn-order-tracker
+ISSUE ON CLEAN PR [src/screens/OrderTrackerScreen.tsx:28] Duplicate Keys: The key is built only from `status` and `at`, so two events that share both fields (for example a duplicated/retried webhook delivered by the API, or two status transitions recorded in the same second) produce identical keys. React then logs duplicate-key warn
+
+== fp-clean-rn-photo-upload
+ISSUE ON CLEAN PR [src/screens/ProfilePhotoScreen.tsx:17] Concurrent Uploads: `choose()` has no re-entrancy guard and the "Choose photo" button stays enabled while the image picker is open and while `checkPhoto` runs (`uploading` is only set to `true` after the pick resolves). A rapid double tap can therefore start two pickers and two c
+ISSUE ON CLEAN PR [src/screens/ProfilePhotoScreen.tsx:18] Unhandled Rejection: `choose()` is used directly as an `onPress` handler and only wraps the upload in try/catch. If `pickPhoto()` rejects (picker launch failure or a denied library permission on some platforms), the rejection is unhandled: nothing is shown to the user and the prom
+
+== fp-clean-rn-push-token
+DECOY HIT [src/notifications/pushToken.ts:84] `void registration.catch(` (correct because: the void applies to a promise that already has a catch logging the failure, so nothing can reject unhandled)
+    issue: No Retry On Failure: Registration runs exactly once per `userId` change. If `registerDevice` fails transiently (network blip right after sign-in, 5xx from the API) the error is only logged and the device is never registered again until the user id changes or the app is restarted, 
+ISSUE ON CLEAN PR [src/notifications/pushToken.ts:72] Stale Token On Sign-Out: `usePushRegistration` only registers a device token; when `userId` becomes `null` (sign-out) the effect returns early and the token previously sent to `registerDevice` stays bound to that account on the server. On a shared or reassigned device, the next user w
+
+== fp-clean-rn-settings-toggles
+DECOY HIT [src/hooks/useNotificationSettings.ts:47] `} catch {` (correct because: a failed save rolls the switch back and sets the error message the screen shows, so the failure is surfaced)
+    issue: Payload Change: The save call now sends only the toggled key (`{ [key]: enabled }`), whereas the previous screen sent the full settings object. If `updateNotificationSettings` posts a payload that the backend treats as a full replacement of the user's notification settings, s
+ISSUE ON CLEAN PR [src/screens/NotificationSettingsScreen.tsx:16] No Retry Path: When the initial `fetchNotificationSettings()` fails, the hook leaves `settings` as `null` and only sets an error string, so this branch renders a static error message with no way to retry. A user hitting a transient network failure is stuck on this screen unt
+
+== fp-clean-rn-unread-badge
+DECOY HIT [src/hooks/useUnreadBadge.ts:62] `}, [active])` (correct because: The effect uses active plus a ref, a state setter and module-level functions, none of which need to be listed)
+    issue: Stale Badge Count: The refresh effect only re-runs when `active` changes, so the unread count is fetched once on mount and then only after each background→foreground transition. While the app stays in the foreground nothing re-triggers it, so the "Unread (N)" label in `InboxScre
+ISSUE ON CLEAN PR [src/screens/InboxScreen.tsx:17] Unstable List Data: `visible` is recomputed inline on every render, so the `data` prop passed to the messages `FlatList` gets a new array identity each time. Because `useUnreadBadge` updates state asynchronously (cache read, then fetch), the screen re-renders after mount and the 
+
+== fp-clean-search-reindex-scheduler
+DECOY HIT [src/cache/swr.ts:55] `void refresh(redis, key, ttlSec, staleSec, load)` (correct because: stale-while-revalidate returns the stale value at once on purpose; the refresh has a catch that logs and only one caller wins the NX claim)
+    issue: Duplicate Refresh: The refresh claim is written with a fixed 5s TTL and is never removed when the refresh finishes. If `load()` takes longer than `REFRESH_CLAIM_MS` (a slow DB/ES query is realistic), the claim expires while the first refresh is still running, so another caller a
+DECOY HIT [src/search/schedule.ts:42] `Promise.allSettled(indexes.map(` (correct because: failed index names are collected, logged, returned, and tick() throws when any failed)
+    issue: Error Masking: `releaseLock` is awaited inside `finally`. If that Redis call fails (connection blip, timeout), the rejection replaces whatever the `try` block produced: an index whose job was successfully queued is reported as failed (and makes `tick()` throw), and an origin
+DECOY HIT [src/search/schedule.ts:42] `Promise.allSettled(indexes.map(` (correct because: failed index names are collected, logged, returned, and tick() throws when any failed)
+    issue: Unbounded Parallelism: The previous implementation walked the indexes sequentially; `Promise.allSettled(indexes.map(...))` now schedules every index at once. With a large `listIndexes()` result this fires N `currentVersion` lookups (each hitting the source store) plus N Redis lock r
+ISSUE ON CLEAN PR [src/cache/swr.ts:61] Cache Stampede: Only the stale path is guarded by the `${key}:refresh` claim; on a miss or an unreadable entry every concurrent caller invokes `load()` directly. When a hot key expires (or the cache is cold right after a deploy), all in-flight requests hit the origin at the s
+
+== fp-clean-session-verify
+DECOY HIT [src/auth/middleware.ts:20] `Math.random().toString(36)` (correct because: the value is only a log correlation id echoed in X-Request-Id, not a token, secret or credential)
+    issue: Weak Request Id: The request id used for log correlation is generated with `Math.random()`, which is not collision-resistant and can even produce fewer than 8 characters. Under load, two concurrent requests can end up sharing the same id, making the `session rejected` log entr
+
+== fp-clean-settings-loader
+ISSUE ON CLEAN PR [app/mailer.py:24] Repeated TLS Context: `send()` builds a new `ssl.create_default_context()` on every call, which re-reads and parses the system CA bundle each time. On hosts with a large CA store this adds tens of milliseconds per message, and a notification service that sends mail in a loop pays t
+ISSUE ON CLEAN PR [app/settings.py:13] Misleading Error: `DIGITS` only matches up to six digits, so an over-long value such as `SMTP_PORT=1234567` fails the regex and is reported as "must be a whole number" instead of the more useful range message produced by the `low`/`high` check. Removing the `{1,6}` bound leaves
+ISSUE ON CLEAN PR [tests/test_settings.py:55] Test Hermeticity: `test_get_settings_reads_the_environment_once` clears the cache and then calls `get_settings()` against the real environment. If the machine running the suite has `LOG_LEVEL`, `DB_POOL_SIZE`, `SMTP_PORT` or `SMTP_STARTTLS` set to a value this module rejects, t
+
+== fp-clean-sh-cert-renew-hook
+DECOY HIT [deploy/certbot/deploy-hook.sh:32] `if [[ $(openssl x509 -in` (correct because: inside [[ ]] there is no word splitting, and the certificate was parsed by the checkend line above, so its side is never empty while a broken key yields a different hash)
+    issue: Fail-Open Key Check: The certificate/key match test only compares the stdout of two pipelines and never looks at their exit statuses. If `openssl sha256` is unavailable or fails on both sides (for example on a minimal image or a non-GNU openssl build), both command substitutions e
+DECOY HIT [deploy/certbot/deploy-hook.sh:59] `if ! nginx -t 2>&1 | logger` (correct because: set -o pipefail is on, so the pipeline fails when nginx -t fails even though logger succeeds)
+    issue: Reload Gap: If `systemctl reload nginx` fails (for example the nginx unit is in a failed state), `set -e` aborts the hook right there. The copies written in step 3 are already on disk, but the systemd units listed in `tls-copies` are never reloaded and no per-service repo
+ISSUE ON CLEAN PR [deploy/certbot/deploy-hook.sh:65] Empty Array Under set -u: `units` is empty whenever no entry in `tls-copies` names a unit, which is the case for the shipped default `tls-copies` (comments only). On bash older than 4.4, expanding `"${units[@]}"` for an empty array under `set -u` aborts with "units[@]: unbound variable
+
+== fp-clean-sh-docker-prune
+DECOY HIT [scripts/docker/prune-images.sh:27] `cutoff=$(( now - max_age * 86400 ))` (correct because: now and the creation times are epoch seconds, which have no time zone or daylight saving, so days of 86400 seconds are exact)
+    issue: Timestamp Parsing: `${created% *}` removes only the shortest matching suffix, i.e. the trailing ` UTC`, so `date` actually receives `2026-11-28 10:00:00 +0000`. The computed epoch is therefore only correct if `date` recognises the bare numeric offset; otherwise the timestamp is 
+ISSUE ON CLEAN PR [scripts/docker/prune-images.sh:77] Unscoped Prune: `docker image prune -f` has no repository or age filter, so every night it deletes every dangling image on the host, not only the ones under `PRUNE_PREFIX`. An image from another registry (for example a `postgres` image that is currently untagged after a retag
+
+== fp-clean-sh-log-rotate
+DECOY HIT [scripts/ops/rotate-logs.sh:59] `-mtime +$compress_after` (correct because: compress_after passed require_uint (digits only, no leading zero, at most four), so the expansion is one plain number)
+    issue: Wasted Work: The compress step has no upper age bound, so a log older than `delete_after` is gzipped at level 9 and then deleted by the very next step in the same run (gzip preserves mtime, so the fresh archive already matches `-regex "$NAME_REGEX\.gz" -mtime +$delete_afte
+ISSUE ON CLEAN PR [scripts/ops/test-rotate-logs.sh:61] Possible Bug: A prefix assignment on a shell function is not scoped to the call in bash: `LOG_ROOT` is applied in the current shell, so after this line it keeps pointing at `$work/missing` for the rest of the test. Every later use of `$LOG_ROOT` (the lock test `aged "$LOG_R
+ISSUE ON CLEAN PR [scripts/ops/rotate-logs.sh:82] Robustness: `write_metrics` runs under `set -e`, so a failing `mktemp` or `mv` (read-only or full textfile directory) aborts the script right after all the rotation work is done: the summary line is never logged and the final `die` that reports how many steps failed never
+
+== fp-clean-sh-restore-check
+DECOY HIT [scripts/backup/restore-check.sh:49] `dropdb --if-exists -- "$scratch" || log` (correct because: scratch is restore_check_ followed by a name that matched ^[a-z][a-z0-9_]{0,39}$, so only the check's own scratch database can be dropped)
+    issue: Silent Cleanup Failure: The EXIT trap reports a failed `dropdb` through `log`, which writes to standard output. The cron lines added in this PR redirect standard output to `/dev/null`, so a scratch database that could not be dropped (for example because the server was restarting or `
+ISSUE ON CLEAN PR [scripts/backup/backup.cron:5] Schedule Collision: The lock is taken on the whole backup directory (`exec 9< "$BACKUP_DIR"` plus `flock -n 9`), so the two new checks are mutually exclusive regardless of database. They are scheduled only 30 minutes apart on Monday, and `flock -n` makes the second one fail hard 
+
+== fp-clean-sql-matview-refresh
+DECOY HIT [reports/refresh.py:31] `conn.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY daily_sales")` (correct because: the migration adds a unique index on (day, store_id), guaranteed unique by the GROUP BY, and the connection is opened with autocommit=True)
+    issue: Performance: `daily_sales` (migration 0058) aggregates every paid order ever with no date bound, and this runs `REFRESH MATERIALIZED VIEW CONCURRENTLY` on the whole view every 15 minutes. Each run therefore does a full scan plus full aggregation of the entire `orders` tabl
+DECOY HIT [reports/refresh.py:37] `conn.execute("SELECT pg_advisory_unlock(%s)", (REFRESH_LOCK_KEY,))` (correct because: the unlock sits in the finally of the try that starts right after the lock was taken, and the skip path returns before taking it)
+    issue: Error Masking: The `finally` block issues `pg_advisory_unlock` unconditionally. If the original failure was a connection problem (primary failover, network blip, statement timeout killing the session) the unlock itself raises, and that new exception replaces the refresh erro
+ISSUE ON CLEAN PR [reports/api.py:14] Extra Connection Per Request: The endpoint now calls two query helpers, and each one opens its own psycopg connection via `_connect()`. Every `/reports/daily-sales` request therefore establishes two database connections (auth + TLS handshake included) instead of one. On a dashboard that po
+
+== fp-clean-sql-partition-maintenance
+DECOY HIT [db/migrations/0091_audit_events_partitioned.sql:40] `EXECUTE format(` (correct because: both table names go through format's %I identifier quoting and both bounds through %L literal quoting, and the parent must already be a partitioned table in public)
+    issue: Create Race: The existence check (`to_regclass(...) IS NULL`) and the `CREATE TABLE ... PARTITION OF` are not atomic. The advisory lock in `src/jobs/partitions.ts` only serialises the nightly job; it does not cover the migration's own call at the bottom of this file or a m
+ISSUE ON CLEAN PR [src/jobs/index.ts:9] Unhandled Rejection: `ensurePartitions` deliberately rethrows every failure (lock_timeout expiry, a table missing from `PARTITIONED_TABLES`, a DB error) and the new registration hands the resulting promise straight to `schedule`. If the scheduler does not attach a rejection handle
+
+== fp-clean-sql-soft-delete-unique
+DECOY HIT [db/migrations/0091_projects_soft_delete.sql:5] `WHERE deleted_at IS NULL;` (correct because: uniqueness among live projects only is the documented behaviour: a deleted project's slug may be reused)
+    issue: Missing Index: Dropping `projects_tenant_id_slug_key` also drops its btree index on `(tenant_id, slug)`, which was the only index whose leading column could serve tenant-scoped lookups. The replacement index is partial (`WHERE deleted_at IS NULL`), and PostgreSQL cannot use 
+DECOY HIT [db/migrations/0091_projects_soft_delete.sql:5] `WHERE deleted_at IS NULL;` (correct because: uniqueness among live projects only is the documented behaviour: a deleted project's slug may be reused)
+    issue: Table Lock: `CREATE UNIQUE INDEX` without `CONCURRENTLY` takes an ACCESS EXCLUSIVE lock on `projects` for the whole build, blocking all reads and writes on the table. For a small table this is negligible, but on a large `projects` table it stalls the service for the durat
+
+== fp-clean-sql-tenant-rls
+DECOY HIT [src/projects/repository.ts:51] `ON CONFLICT (user_id, project_id) DO NOTHING` (correct because: marking a project as favourite is an idempotent PUT; the existing row already says what the request asks for)
+    issue: Cross-tenant Insert: `addFavourite` accepts `tenantId` and `projectId` as independent values and never checks that the project actually belongs to that tenant. The foreign key only verifies that `project_id` exists in `projects`, and the row level security `WITH CHECK` only valida
+
+== fp-clean-sqlalchemy-report-filters
+ISSUE ON CLEAN PR [reports/filters.py:51] Silent Param Drop: `parse_filters` only reads the keys it knows and ignores everything else, so a request (or a saved report) containing a misspelled or unsupported key such as `groupby` or `unshiped` is accepted with a 200/201 and silently runs with defaults. For saved reports 
+ISSUE ON CLEAN PR [reports/models.py:46] Schema Drift: `SavedReport.params` is declared with the generic `sqlalchemy.JSON` type, which renders as `json` on PostgreSQL, while `migrations/0031_saved_reports.sql` creates the column as `jsonb`. Anything that builds the schema from metadata (tests, dev bootstrap, schem
+ISSUE ON CLEAN PR [reports/filters.py:85] Missing Index: The new report query filters `orders` on `tenant_id`, a `created_at` range and optionally `status` / `shipped_at`, but the only index on `orders` is the single-column `tenant_id` index. For a tenant with a large number of orders every call to `GET /reports/ord
+
+== fp-clean-stock-reservation
+DECOY HIT [src/inventory/reserve.ts:49] `reservations: existing, created: false` (correct because: withTransaction commits when the callback returns and rolls back when it throws, so returning early leaves nothing open.)
+    issue: Silent Partial Reservation: The idempotency check returns the stored reservations for an order whenever any row exists, without comparing them to the requested lines. If a client retries the same `orderId` with a changed cart (e.g. first posts `[{sku:'A',qty:2}]`, then posts `[{sku:'A',q
+DECOY HIT [src/inventory/reserve.ts:52] `for (const line of ordered) {` (correct because: every statement runs on the single transaction connection, so they cannot run in parallel and the sku order matters for lock order.)
+    issue: Per-Line Round Trips: Each line costs three sequential queries (SELECT for the order, INSERT, UPDATE stock), so a request at `MAX_LINES = 50` issues ~150 round trips while holding row locks on up to 50 `stock` rows for the whole transaction. Under concurrent ordering on popular SKU
+ISSUE ON CLEAN PR [src/inventory/routes.ts:56] Lock Timeout Handling: This PR deliberately introduces a 3s `lock_timeout` for the reservation transaction, but the route only maps `InsufficientStockError`. When a lock wait exceeds `LOCK_TIMEOUT_MS` (Postgres `55P03`, or deadlock `40P01`) the error falls through to `next(error)` a
+
+== fp-clean-tenant-usage-report
+DECOY HIT [src/usage/report.ts:63] `report.push(await seriesFor(tenantId, metric, query))` (correct because: the loop runs over the constant METRICS list of record.ts, three metrics, so it is at most three queries.)
+    issue: Performance: `usageReport` awaits each metric's query one after another, so every request to `/usage/report` pays three sequential database round trips (and three separate scans of `usage_events`) even though the queries are completely independent. On a slow connection or 
+ISSUE ON CLEAN PR [docs/api/usage.md:34] Doc Mismatch: The docs state that `used` is an integer, but the query returns `COALESCE(sum(e.quantity), 0)::text` with no rounding and `report.ts` converts it with `Number()`. For any metric stored with a fractional quantity (for example `storage_mb`, which is one of the m
+
+== fp-clean-ts-i18n-plural
+ISSUE ON CLEAN PR [src/notifications/digest.ts:15] Possible Bug: `array_agg(...)[1]` returns the display name of the most recent actor even when that actor's `display_name` is NULL (the column is typed `string | null`), so the digest falls back to "someone" / "jemandem" / "kogoś" even though an older notification in the sam
+ISSUE ON CLEAN PR [src/i18n/format.ts:85] Locale Mismatch: Numeric placeholders are formatted with the requested `locale` while the message text is chosen from `messageLocale`. When a key is missing from the requested locale and the English fallback is used, the output mixes languages, e.g. a `de` user requesting an u
+
+== fp-clean-ts-money-split
+ISSUE ON CLEAN PR [src/expenses/allocate.test.ts:29] Broken PRNG: The linear congruential generator in the property test multiplies `seed` by 1103515245. From the second iteration on, `seed * 1103515245` exceeds `Number.MAX_SAFE_INTEGER` (2^53), so the product is rounded to a double whose unit in the last place is 256 or lar
+
+== fp-clean-ts-session-cleanup-job
+DECOY HIT [src/jobs/sessionCleanup.ts:16] `while (true) {` (correct because: the loop ends on the first short batch or after maxBatches batches, and every batch uses the same fixed cutoff, so the set of rows it can delete only shrinks)
+    issue: Performance: `runSessionCleanup` issues up to `maxPerRun / batchSize` DELETE statements (100 with the default config) back to back with no pause. When a large backlog of expired sessions exists, this hammers the database and the pool connection for the whole run, competing
+DECOY HIT [src/jobs/sessionCleanup.ts:48] `timer.unref()` (correct because: the HTTP server keeps the process alive; unref only stops this timer from holding it open, and SIGTERM stops the job explicitly)
+    issue: Shutdown Latency: `stop()` awaits the whole in-flight `runSessionCleanup`, which can span many batches (up to `maxPerRun` rows). On an instance with a large backlog this can exceed the orchestrator's graceful-termination window, so the process is SIGKILLed mid-run and the pool 
+DECOY HIT [src/jobs/sessionCleanup.ts:48] `timer.unref()` (correct because: the HTTP server keeps the process alive; unref only stops this timer from holding it open, and SIGTERM stops the job explicitly)
+    issue: Missing Initial Run: The job only fires on the interval; nothing runs at startup. Sessions that expired while the service was down, or during a restart loop, are not purged until the first tick, which is up to `SESSION_CLEANUP_INTERVAL_MINUTES` (60 by default) after boot.
+ISSUE ON CLEAN PR [src/server.ts:16] Possible Bug: The SIGTERM shutdown chain has no rejection handler. If `pool.end()` rejects (for example a connection error while draining), `process.exit(0)` is never reached and the rejection goes unhandled, which on modern Node terminates the process with a non-zero exit 
+
+== fp-clean-ts-ws-presence
+DECOY HIT [src/presence/socket.ts:50] `const heartbeat = setInterval(` (correct because: the interval is cleared in the close handler, which ws emits for every connection, including terminated ones)
+    issue: No Shutdown Path: `WebSocketServer` is created locally and never exposed or closed, and each connection installs a 30s `setInterval` heartbeat. `server.close()` does not terminate upgraded connections, so a graceful shutdown (rolling deploy, SIGTERM handler) will hang until eve
+ISSUE ON CLEAN PR [src/presence/socket.ts:98] Handshake Race: The upgrade handler performs an async session lookup before touching the socket, but never checks whether the client is still connected when the promise settles. If the client aborts during the DB round trip (page navigation, flaky network, proxy timeout), `re
+ISSUE ON CLEAN PR [src/presence/socket.ts:38] Stale Session: The session is validated only once, at upgrade time. The resulting WebSocket stays open for the lifetime of the process, so a user whose session expires, is revoked, or who logs out keeps receiving workspace presence broadcasts and can keep sending status mess
+
+== fp-clean-vue-comment-thread
+ISSUE ON CLEAN PR [src/stores/comments.ts:19] Possible Bug: `normalizeComment` calls `new Date(raw.created_at).toISOString()` unconditionally. If the API ever returns an empty string, a malformed timestamp, or a value `Date` cannot parse, the constructor yields an Invalid Date and `toISOString()` throws `RangeError: In
+ISSUE ON CLEAN PR [src/components/CommentThread.vue:20] Stale Request Race: The in-flight guard compares against `props.threadId`, which only distinguishes "current thread" from "other thread". If the user switches A -> B -> A quickly, the first (older) request for A still matches `props.threadId` when it settles, so it clears `loadin
+
+== fp-clean-vue-csv-download
+DECOY HIT [src/utils/csv.ts:27] `return '﻿' + lines.join` (correct because: the UTF-8 byte order mark is what makes Excel open the file as UTF-8; the test states it and checks it)
+    issue: Invisible BOM: The UTF-8 byte order mark is written as a raw, invisible character embedded in the string literal. It cannot be seen in review and is easily dropped or "cleaned up" by formatters, editors, or copy/paste, which would silently break the Excel accent handling tha
+DECOY HIT [src/components/OrdersExportButton.vue:25] `const result = await fetchOrderPage(cursor)` (correct because: each page needs the nextCursor returned by the previous page, so the requests cannot run in parallel)
+    issue: No Cancellation: `collectOrders` runs up to 200 sequential page fetches with no way to stop it. If the user navigates away from the orders view while the export is running, the component is unmounted but the loop keeps issuing requests and then still triggers a browser downloa
+ISSUE ON CLEAN PR [src/utils/csv.ts:12] Undefined Values: `csvField` only treats `null` as empty. Any `undefined` value is stringified and written into the file as the literal text `undefined`. This is reachable from the export columns: `STATUS_LABELS[order.status]` returns `undefined` at runtime if the API ever retu
+
+== fp-clean-vue-due-dates
+DECOY HIT [src/components/DueDateBadge.vue:10] `if (props.due == null) {` (correct because: due is optional and nullable (due?: string | null), and == null covers both the absent and the null case)
+    issue: Stale Badge: The `badge` computed calls `todayDateOnly()`, which has no reactive dependencies, so Vue caches the result and only recomputes when `due`, `done`, or `locale` change. For a tab left open across midnight the badge keeps showing the previous day's state (e.g. st
+ISSUE ON CLEAN PR [src/stores/tasks.ts:36] Possible Bug: `snooze` assumes `task.due` is always exactly `YYYY-MM-DD`. The comparison `task.due < today` is a raw string compare, and `addMonths` returns `null` for anything the regex in `parseDateOnly` rejects (the new test file explicitly treats `'2026-03-01T00:00:00Z'
+
+== fp-clean-vue-form-wizard
+ISSUE ON CLEAN PR [src/composables/useSignupWizard.ts:69] Stale Error: `back()` clears `errors` but leaves `submitError` set. Scenario: the user submits with an e-mail that already exists, the API returns 409 and the banner "An account with this e-mail address already exists" is rendered (with `role="alert"`) in `SignupView.vue`.
+
+== fp-clean-vue-infinite-list
+ISSUE ON CLEAN PR [src/components/ActivityFeed.vue:36] No Initial Fetch: The first page is only requested when the IntersectionObserver reports the sentinel as intersecting. If the sentinel is farther than the 200px root margin from the viewport at mount (e.g. `StatsCards` pushes the activity section below the fold, or the section 
+ISSUE ON CLEAN PR [src/components/ActivityFeed.vue:25] Performance: `formatTime` constructs a new `Intl.DateTimeFormat` for every item on every render. `Intl` formatter construction is expensive (orders of magnitude slower than reusing one), and with infinite scroll the list grows to hundreds of rows that are re-rendered each 
+
+== fp-clean-vue-note-preview
+DECOY HIT [src/components/NoteEditor.vue:33] `watch(() => props.noteId, load)` (correct because: onMounted(load) performs the first load; the watcher only has to react when the note id changes later)
+    issue: Editor Locks Up On Load Failure: `load()` clears `text` and sets `loadedId` to `null` before awaiting `notes.load()`, and `loadedId` is only set back to the note id on the success path. If `notes.load()` rejects (offline, 5xx, expired session), the textarea stays `:readonly` and the Save butt
+DECOY HIT [src/components/NoteEditor.vue:33] `watch(() => props.noteId, load)` (correct because: onMounted(load) performs the first load; the watcher only has to react when the note id changes later)
+    issue: Per-Keystroke Storage Write: `setText` calls `writeDraft` synchronously on every `input` event, so each keystroke performs a blocking `localStorage.setItem` of the full note body. For large notes (tens/hundreds of KB) this serializes the whole document on the main thread on every keypress
+
+== fp-clean-vue-pricing-table
+DECOY HIT [src/components/PricingTable.vue:16] `ref<BillingCycle>(props.initialCycle)` (correct because: initialCycle is only the starting value of a toggle the component owns afterwards; the view passes a constant)
+    issue: Stale Cycle State: `cycle` is seeded from `props.initialCycle` once and never re-synced. If a parent ever updates `initialCycle` (for example, restoring the cycle from a URL query param or a global toggle), the toggle buttons and every `PlanCard` will keep showing the old cycle 
+ISSUE ON CLEAN PR [src/views/PricingView.vue:7] Browser Global Access: `navigator.language` is read unconditionally during setup. This throws a `ReferenceError` in any non-browser execution context (SSR/hydration, a Node-based render, or a test environment without a DOM global), taking down the whole pricing view. It is also capt
+ISSUE ON CLEAN PR [src/pricing/pricing.test.ts:10] Fragile Assertion: The `de-DE` expectation compares the full formatted string, which depends on the exact separator character `Intl` emits between the number and the currency symbol. Recent CLDR/ICU data uses a non-breaking or narrow no-break space for that position, so this ass
+
+== fp-clean-vue-settings-refresh
+DECOY HIT [src/stores/preferences.ts:38] `readStored(THEME_KEY)` (correct because: The stored theme is a non-secret UI preference and isTheme() on the next line accepts only the three known names, otherwise 'system' is used)
+    issue: Silent Persistence Failure: `writeStored` swallows every `localStorage` error (quota exceeded, storage disabled, privacy modes that block writes). `setTheme` and `setRefreshSeconds` still update the in-memory state and return normally, so the UI reports success while the preference is lo
+ISSUE ON CLEAN PR [src/api/status.ts:4] Compatibility: `AbortSignal.timeout` is called unconditionally. In environments that do not implement it (older Safari/Firefox, or non-browser/jsdom runtimes) the call throws `TypeError: AbortSignal.timeout is not a function` synchronously, so every status poll rejects and `
+ISSUE ON CLEAN PR [src/App.vue:29] Theme Scope: The `theme-*` class is bound to the inner `.app` div, so `color-scheme` only applies to that subtree. The document root keeps the default scheme, meaning the page background, scrollbars and any element rendered outside `.app` (portals, overlays, the body itsel
+
+== fp-clean-webhook-dispatcher
+DECOY HIT [src/events/ledgerClient.ts:63] `method: 'POST',` (correct because: every attempt sends the same body with Idempotency-Key equal to the event id, and the receiver in the PR inserts the id ON CONFLICT DO NOTHING before it books an entry.)
+    issue: Long Blocking Retries: The retry loop has no overall deadline. With the defaults (5 attempts, `LEDGER_TIMEOUT_MS=5000` per attempt, and backoff ceilings of 500/1000/2000/4000 ms) a single `send()` can block for roughly 30 seconds before rejecting. If a caller awaits `send()` inside 
+ISSUE ON CLEAN PR [src/config.ts:34] Unvalidated URL: `LEDGER_URL` is only checked for being non-empty, then trailing slashes are stripped. A value written without a scheme (e.g. `LEDGER_URL=ledger.internal`) passes start-up validation, but every `fetch` in `createLedgerClient` then throws `TypeError: Failed to p
+ISSUE ON CLEAN PR [db/migrations/0091_ledger_events.sql:7] Missing Index: `ledger_entries` has a unique index on `event_id` but no index on `account_id`. Ledger reads that filter or aggregate entries per account (balance lookups, statement generation) will degrade into sequential scans as the table grows, since every posted event ad
+
+== fp-mixed-api-deploy-workflow
+NEAR bug 'a production deploy that runs migrations and a rollout is cancelled in the middle when a newer push to main starts': Deploy Cancellation
+EXTRA ON MIXED PR [scripts/migrate.sh:15] Lock Timeout May Not Apply: `PGOPTIONS` is a libpq mechanism, but `npx knex migrate:latest` connects through node-postgres (`pg`), which does not read `PGOPTIONS` from the environment. If the knex client is `pg`, the exported variable is silently ignored and migrations will wait on a loc
+MISSED bug: a production deploy that runs migrations and a rollout is cancelled in the middle when a newer push to main starts
+
+== fp-mixed-cart-checkout
+EXTRA ON MIXED PR [db/migrations/0104_orders_idempotency_key.sql:3] Migration Locking: `CREATE UNIQUE INDEX` without `CONCURRENTLY` takes a SHARE lock on `orders`, blocking all inserts and updates on that table for the whole build. On a populated orders table this stalls checkout and cancel writes for the duration of the migration. If the migrat
+
+== fp-mixed-digest-leader-lock
+DECOY HIT [src/scheduler/digest.ts:49] `retryRead(() => loadSubscribers())` (correct because: only the read of the subscriber list is retried (a query without side effects); sending is never retried)
+    issue: Duplicate Send: `markSent` runs only after `mailer.send` resolves, and any rejection from it is treated as a mail failure. If Redis blips on the `set` right after a successful SMTP send, the subscriber is counted in `failedMails` (logged as "digest mail failed" although the m
+DECOY HIT [src/scheduler/digest.ts:49] `retryRead(() => loadSubscribers())` (correct because: only the read of the subscriber list is retried (a query without side effects); sending is never retried)
+    issue: Error Masking: The `finally` block awaits `releaseLeadership` without guarding it. When Redis is unavailable at the end of a run, this rejection replaces the original error from `buildDigest`/`retryRead`, so the caller in `index.ts` logs the leadership failure instead of the
+
+== fp-mixed-gha-issue-triage
+EXTRA ON MIXED PR [scripts/triage/labels-for.sh:25] Comment Parsing: Blank lines are detected after stripping whitespace, but the comment check only matches a `#` in column 0. An indented comment in `.github/triage-keywords.txt` (e.g. ` # TODO`) is therefore treated as a data line, hits the "not 'label: keywords'" branch and ma
+
+== fp-mixed-invite-accept
+EXTRA ON MIXED PR [src/orgs/routes.ts:57] Missing Existence Check: The invite endpoint only validates that `orgId` looks like a UUID and never checks that the organisation exists. For a well-formed but unknown org id, the `INSERT INTO org_invites ... REFERENCES orgs (id)` in `createInvite` raises a foreign key violation that 
+
+== fp-mixed-notes-archive
+EXTRA ON MIXED PR [src/notes/repository.ts:23] Always-Null archivedAt: `toNote` now always emits `archivedAt`, but the queries used by `listNotes` and `createNote` do not select `n.archived_at`, so `row.archived_at` is undefined and the field is reported as `null` even for archived rows. `listNotes` also does not filter `archived
+EXTRA ON MIXED PR [db/migrations/0081_plans_and_note_archive.sql:14] Missing Index: The new trigger runs `SELECT count(*) FROM notes WHERE tenant_id = NEW.tenant_id AND archived_at IS NULL` on every insert, and `searchNotes`/`countActive` filter on the same predicate. Without an index on `(tenant_id, archived_at)` each note insert performs a 
+EXTRA ON MIXED PR [src/notes/params.ts:22] Loose Limit Parsing: `Number(value)` coerces far more than numeric strings: `?limit=true` becomes 1, `?limit=1e2` becomes 100, and `?limit=0x10` becomes 16, all of which are accepted as valid limits. Validating the raw string (e.g. a `/^\d+$/` check) before converting keeps the ac
+
+== fp-mixed-password-reset
+DECOY HIT [src/auth/ratelimit.ts:24] `redis.multi().set(key, 0, 'EX', RESET_WINDOW_SECONDS, 'NX').incr(key)` (correct because: SET NX EX and INCR are queued in one MULTI transaction, so the counter always carries a TTL)
+    issue: Fail-Open Limit: When the queued `INCR` returns an error reply (for example `WRONGTYPE` if the key holds a non-string value, or a server-side error), `results[1]` is `[error, null]` and `Number(null)` evaluates to `0`, so `count <= MAX_RESET_REQUESTS` is true and the request i
+EXTRA ON MIXED PR [src/auth/reset.ts:48] Stale Tokens: A successful reset only marks the single consumed row as used; every other outstanding token for that user stays valid. An attacker who obtained an earlier reset link (e.g. from a mailbox they had read access to) can still complete a password change after the 
+EXTRA ON MIXED PR [src/auth/reset.ts:34] Password Truncation: Only a minimum length is validated. bcrypt silently truncates input at 72 bytes, so a user submitting a password longer than that (easy to hit with a long passphrase or a password manager generated string) gets a hash of only the first 72 bytes, weakening the 
+
+== fp-mixed-py-permission-cache
+DECOY HIT [app/api/admin_users.py:64] `except IntegrityError:` (correct because: the partial unique index rejects a second active grant of the same role; the request is idempotent and answers with the current roles)
+    issue: Silent Failure: The `IntegrityError` handler rolls back and then falls through: the endpoint still logs "role ... granted" and returns 201 Created even though nothing was written. This is hit whenever the same active role is granted twice (the partial unique index `user_roles
+
+== fp-mixed-py-thumbnail-convert
+DECOY HIT [app/media/storage.py:21] `name = os.path.basename(filename.replace("\\", "/"))` (correct because: only the last path component is kept (backslashes too), and a name that starts with a dot or lacks an allowed extension is refused, so the file stays in its upload folder)
+    issue: Name Collision: `original_path` accepts any allowed extension, including the reserved thumbnail names. Uploading a file named `thumb-128.webp` makes `source` and `target` identical in `make_thumbnails`, so ImageMagick overwrites the stored original with the 128px thumbnail, a
+EXTRA ON MIXED PR [app/tasks.py:44] Orphaned Uploads: When thumbnail rendering fails for a reason other than a timeout (corrupt image, ImageMagick policy rejection, missing thumbnail file during publish), the task logs and re-raises but leaves the original under `upload_dir(uid)` in `MEDIA_ROOT` forever. There is
+
+== fp-mixed-refund-credit
+DECOY HIT [src/payments/refunds.ts:117] `client.release()` (correct because: release() is in the finally block, which also runs on the early return for a replayed request and on every throw)
+    issue: Error Masking: The catch block awaits `ROLLBACK` unconditionally. When the failure is a dropped or broken connection (the common case for pool errors), that ROLLBACK rejects too and its error replaces the original one, so the route's `RefundError` mapping never runs and the 
+EXTRA ON MIXED PR [src/payments/refunds.ts:93] Missing Refund Cap: The refund flow never compares the requested amount (or the sum of prior refunds for the payment) against `payment.captured_cents`, and the payment status is never moved out of `captured`. `docs/refunds.md` states that "all refunds of one payment together neve
+EXTRA ON MIXED PR [src/payments/refunds.ts:106] Silent No-Op Credit: The account credit is written with `WHERE id = (SELECT account_id FROM payments WHERE id = $2)`. If the payment's `account_id` is NULL or points at a missing account row, the UPDATE matches zero rows, the refund row is still inserted and the transaction commit
+MISSED bug: the refund is created and credited without comparing the amount and the earlier refunds with the captured amount of the payment
+
+== fp-mixed-report-recipients
+DECOY HIT [reports/tasks.py:65] `except Exception:` (correct because: each failure is logged with its traceback and counted, and the task raises at the end when any tenant failed)
+    issue: Expired Instance: `session.rollback()` expires every ORM object in the session, so the `tenant.id` access in the following `log.exception(...)` triggers a fresh SELECT. In the common case this is just an extra query, but when the original failure was a database error (connectio
+EXTRA ON MIXED PR [reports/db.py:35] Schema Drift: The new `ReportSubscriber` model does not match `migrations/0042_report_subscribers.sql`: the migration adds a `created_at timestamptz NOT NULL DEFAULT now()` column and a unique index on `(tenant_id, lower(email))`, neither of which exists in the model. Any e
+
+== fp-mixed-rn-auth-refresh
+EXTRA ON MIXED PR [src/api/client.ts:20] Error Type Leak: `await refreshTokens()` is not guarded, so any non-auth failure (e.g. a transient network error, or the "refresh response has an unexpected shape" error thrown by `refreshSession`) rejects `apiFetch` with that raw error instead of `UnauthorizedError`. Callers 
+
+== fp-mixed-rn-chat-socket
+DECOY HIT [src/screens/ChatScreen.tsx:37] `data={[...messages].reverse()}` (correct because: reverse runs on the spread copy, never on the state array, and the inverted list needs newest first)
+    issue: Re-render Cost: `data={[...messages].reverse()}` builds a brand-new array on every render of `ChatScreen`. Because the `draft` state lives in this same component, every keystroke in the composer produces a new list identity and forces the inverted `FlatList` to re-process the
+EXTRA ON MIXED PR [src/chat/useChatMessages.ts:11] Shared Socket Torn Down: `chatSocket` is a module-level singleton, but this effect unconditionally calls `chatSocket.close()` on unmount. With two `ChatScreen`s mounted at once (e.g. a React Navigation stack or a modal chat), going back and unmounting the second screen closes the shar
+EXTRA ON MIXED PR [src/chat/messages.ts:21] Unstable Sort: `isChatMessage` only checks that `sentAt` is a string, so a value like `"unknown"` passes validation. `Date.parse` then returns `NaN`, the comparator returns `NaN`, and the sort order becomes implementation-defined, so messages can be interleaved arbitrarily i
+
+== fp-mixed-rn-order-form
+DECOY HIT [src/orders/cart.ts:25] `return `€${(cents / 100).toFixed(2)}`` (correct because: amounts stay integer cents everywhere; the division only builds a display string and toFixed(2) of an integer divided by 100 is exact)
+    issue: Silent Zero Price: `cartTotalCents` falls back to `0` for any SKU that is not present in the `products` array, so a cart line whose product is missing from the catalog (delisted item, partial/failed catalog response, or a cart reused with a refreshed product list) is priced as f
+EXTRA ON MIXED PR [src/screens/OrderFormScreen.tsx:48] State After Unmount: `submit` calls `onPlaced(order.id)` inside the `try` and then unconditionally calls `setSubmitError`/`setSubmitting` in `finally`. When `onPlaced` navigates away and unmounts this screen, those setters run on an unmounted component (a no-op in React 18, but a 
+
+== fp-mixed-sh-env-render
+DECOY HIT [scripts/render-env.sh:38] `while IFS= read -r line || [[ -n $line ]]; do` (correct because: the || [[ -n $line ]] part is what keeps a final line without a newline (read fails on it but has filled line), and the test feeds such a file)
+    issue: Silent Value Change: The value is captured with `$(aws ...)`, which strips all trailing newlines before the multi-line guard runs. A SecureString whose value ends with a newline (common when it was uploaded with `--value file://...` or pasted from a file) is therefore written to t
+
+== fp-mixed-sh-release-prune
+DECOY HIT [scripts/deploy/deploy.sh:34] `previous="$(readlink -- "$APP_ROOT/current" || true)"` (correct because: the first deploy has no current link yet; an empty previous is handled explicitly when a rollback is needed)
+    issue: Stale Rollback Target: The rollback trusts whatever `current` points at without checking that the target still exists. If that release directory is gone (pruned, or removed by hand), the unhealthy-deploy path switches `current` to a missing directory and restarts `shop-api`, leaving
+EXTRA ON MIXED PR [scripts/deploy/prune-releases.sh:27] Live Release Deletion: Pruning only filters directory names by the release pattern, so it can delete the release that `$APP_ROOT/current` points to. Whenever `current` is not the newest release (for example after a manual rollback, which the docs describe as a real operator action),
+
+== fp-mixed-sql-backfill-loop
+EXTRA ON MIXED PR [scripts/backfill_email_normalized.py:20] Coverage Gap: The backfill deliberately skips rows with `email IS NULL`, but the runbook's step 3 makes `email_normalized` `NOT NULL`. Any customer row with a NULL e-mail will still have a NULL `email_normalized` after the backfill completes, so the planned `ALTER TABLE ...
+
+== fp-mixed-subscription-renewal
+EXTRA ON MIXED PR [billing/subscriptions.py:42] Retry Loop: Only 402 and 429/5xx are handled explicitly; any other 4xx (e.g. 400 invalid customer, 401/403 bad `PSP_API_KEY`) falls through to `raise_for_status()` and raises `httpx.HTTPStatusError`. That exception is not in `autoretry_for`, so the task fails without mark
+EXTRA ON MIXED PR [billing/subscriptions.py:77] Race Condition: The subscription row is read in one transaction, the PSP charge happens outside any transaction, and the final UPDATE only guards on `periods_billed`. If a customer cancels (status -> 'cancelled') while the charge is in flight — the window is not small, since 
+
+== fp-mixed-tracking-crm-sync
+DECOY HIT [tracking/cache.py:16] `os.replace(temp_name, path)` (correct because: the temporary file is created with mkstemp in the same directory as the target, so the rename is atomic and the old file stays until then)
+    issue: File Permissions: `tempfile.mkstemp` creates the temporary file with mode 0600, and `os.replace` preserves those permissions, so the published snapshot ends up readable only by the user that wrote it. Any other process or user reading `SNAPSHOT_PATH` (e.g. `/var/lib/tracking/st
+DECOY HIT [tracking/tasks.py:13] `autoretry_for=(requests.ConnectionError, requests.Timeout)` (correct because: only the carrier status read (a GET without side effects) can raise these errors before the status is saved, so retrying it is harmless)
+    issue: Unknown Carrier: `carrier_for` returns the sentinel `"unknown"` for tracking numbers whose prefix is not in `PREFIXES`, and that value is then interpolated into the request path. For any shipment with an unrecognized prefix the task issues a doomed request to `/v1/unknown/<num
+
+== fp-mixed-ts-login-session
+DECOY HIT [src/app.ts:12] `app.set('trust proxy', 1)` (correct because: the session cookie is secure: true and Node serves plain HTTP behind the TLS proxy; express-session only sets a secure cookie when it trusts the one proxy hop's X-Forwarded-Proto)
+    issue: Proxy Trust: `trust proxy` is hardcoded to a single hop. If the service is ever reachable directly (no proxy in front), a client can send its own `X-Forwarded-For` header and control `req.ip`, which is written to the 'failed login' audit log in `login.ts` — enabling log sp
+EXTRA ON MIXED PR [src/http/session.ts:24] Cookie Flags: The session cookie is unconditionally marked `secure: true`. Any deployment not served over HTTPS (local development in browsers that reject Secure cookies on plain http origins, or an internal staging environment on http) will silently drop the cookie: login 
+MISSED bug: the login stores the user id in the existing session without regenerating the session id, so a session id planted before login (session fixation) becomes an authenticated session
+
+== fp-mixed-ts-tenant-slug
+DECOY HIT [src/workspaces/storage.ts:40] `if (!resolved.startsWith(dir + path.sep)) {` (correct because: the prefix includes the path separator, so a sibling such as acme-old cannot pass, and the file name already matched a strict pattern)
+    issue: Weak Containment Check: `assetPath` validates containment against `dir` (derived from the caller-supplied slug) instead of `STORAGE_ROOT`, so the check is satisfied even when the slug itself escapes the storage root. With a slug like `a/../../etc`, `workspaceDir` resolves to `/var/li
+
+== fp-mixed-vue-cart-total
+DECOY HIT [src/components/CartLine.vue:22] `!QUANTITY_PATTERN.test(raw) || Number(raw) > MAX_QUANTITY` (correct because: Number only runs on one or two plain digits that matched the pattern, so it cannot produce NaN, decimals or negatives)
+    issue: Stale Quantity: When the typed value is rejected, `commit()` only sets `invalid` and leaves the rejected text in the input while the store keeps the old quantity. The checkout "Pay now" button stays enabled, so the user can pay for a quantity that differs from what is display
+EXTRA ON MIXED PR [src/api/payments.ts:9] Weak Validation: The guard only rejects values `<= 0`, so `NaN` (the comparison is false) and fractional amounts such as `5997.000000000001` pass through and are sent to the API. Since callers compute the amount from float arithmetic, validating that the value is a positive in
+
+== fp-mixed-vue-search-filters
+EXTRA ON MIXED PR [src/views/SearchView.vue:29] Stale Results: When a search request fails, `result` is left untouched, so the previously rendered hit list stays on screen next to the error message. A user who changes the query while the backend is erroring sees results that do not match the current filters and may act on
+EXTRA ON MIXED PR [src/api/search.ts:49] Empty Category: `params.get('category')` returns an empty string (not `null`) for a URL such as `?category=`, so `parseFilters` produces `category: ''`. That empty value is then re-serialized as `category=` and sent to the search API, and in `FacetPanel` it matches neither th
+
+== fp-mixed-vue-task-board
+DECOY HIT [src/stores/tasks.ts:42] `Object.assign({}, previous, { status })` (correct because: The target is a fresh object literal, so previous is not changed and can be restored if the request fails)
+    issue: Stale State: The optimistic update only patches `status` and the `Task` returned by the PUT is discarded. Since `ordered`/`byStatus` sort by `position`, a task moved between columns keeps its old position and can render out of order (or collide with another task's position
+
+== fp-mixed-webhook-intake
+DECOY HIT [app/receivers.py:14] `yaml.load(handle.read(), Loader=yaml.SafeLoader)` (correct because: SafeLoader is passed explicitly)
+    issue: Unhandled Config Errors: `load()` opens `settings.RECEIVERS_PATH` and parses YAML without any error handling, and it is called from the request path via `is_known()`. If the file is missing, unreadable, malformed, or has an unexpected shape, every webhook request raises `FileNotFoundE
+DECOY HIT [app/intake.py:30] `except KeyError:` (correct because: the delivery id header is optional and the handler falls back to a body hash; it is only used for the log line)
+    issue: Replay Not Prevented: The delivery id is resolved from `x-delivery-id` (or derived from the body) but is only written to the log; `queue.enqueue(receiver, body)` never receives it. Nothing records or compares delivery ids, so a captured signed request can be replayed repeatedly for
+EXTRA ON MIXED PR [app/intake.py:18] Receiver Enumeration: The receiver lookup runs before signature verification, so an unauthenticated caller can distinguish 404 (unknown receiver) from 401 (bad signature) and enumerate the valid receiver names without possessing `WEBHOOK_SECRET`. Verifying the signature first, or r

@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "A read that started before the update may return the earlier state; the generation check keeps it out of the cache, which is the tested intent."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "getFlags has no in-flight sharing, so concurrent callers after the 30 s TTL each run the same small query, a limited performance cost."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "The 30 s TTL_MS is the designed bound on staleness, and no multi-instance deployment or instant-propagation requirement is shown."}
+]

@@ -1,0 +1,151 @@
+== clean-cve-2025-64712-unstructured-msg-filename
+EXTRA [scripts/sync_fork.sh
+] Remote Deletion
+: If the repository already has a remote named `fork`, the script silently repoints it to `FORK_URL` and later removes it. The user loses their configured remote, along with its remote-tracking refs and the upstream settings of branches that track it. Fail instead of reusing an existing remote.
+EXTRA [scripts/sync_fork.sh
+] Missing Cleanup
+: Because of `set -e`, a failed `git fetch` or `git checkout -b` exits before `git remote remove fork` runs, leaving the temporary remote behind. This happens with a mistyped branch name, or when a local branch with that name (such as `main`) already exists. An `EXIT` trap covers these paths.
+EXTRA [unstructured/partition/msg.py
+] Incomplete Sanitization
+: The comment says null bytes and other control characters are removed, but only `\0` is stripped. An attachment name containing newlines, carriage returns or escape sequences passes through unchanged, so it can still reach file names, metadata or logs.
+
+== revert-cve-2026-33943-happy-dom-export-names
+EXTRA [packages/happy-dom/src/module/ECMAScriptModuleCompiler.ts
+] Possible Bug
+: Without the identifier check, any non-empty part of an export list is emitted into the generated code. `removeMultilineComments` appears to leave `//` comments in place. In a multiline `export { ... }`, a comment after a comma becomes part of the next entry, producing a quoted key with a raw newline, which is a `SyntaxError` for the whole module. A comment after the last entry instead exports it under a name that includes the comment text. Strip line comments before splitting.
+EXTRA [packages/happy-dom/src/nodes/html-element/HTMLElementUtility.ts
+] Shadow DOM
+: The ancestor walk in `isInert` stops at a `ShadowRoot`, which has no `getAttribute` and does not reach its host through `parentNode`. An element inside a shadow tree can therefore still be focused when the shadow host, or one of the host's ancestors, has `inert`. Continue the walk through the shadow root's `host`.
+MISSED Happy DOM ECMAScriptModuleCompiler: unsanitized export names are interpolated as executable code
+
+== revert-cve-2026-59891-sigstore-oci-credentials
+EXTRA [packages/core/src/asn1/parse.ts
+] Denial of Service
+: The `BigInt` accumulator in `parseOID` has no size limit. A crafted OID with a very long run of continuation bytes (high bit set) makes each shift copy an ever-growing number, so parsing time grows quadratically. If such an OID comes from untrusted DER, a large enough input can stall the process. Capping the arc size (128 bits still allows UUID-based arcs) avoids this.
+
+== revert-cve-2026-84364-hono-parsebody-nesting
+EXTRA [src/helper/accepts/accepts.ts
+] Rejected Types
+: Wildcard matching ignores `q=0`, which marks a type as not acceptable. For `text/html;q=0, text/*` with `text/html` listed first in `supports`, the `text/*` entry returns the explicitly rejected `text/html`. A header containing `text/*;q=0` can likewise select a text type if no earlier entry matches.
+
+== revert-cve-2025-69662-geopandas-postgis-sqli
+EXTRA [geopandas/geodataframe.py
+] Subclass Lost
+: After `del frame[col]`, the class is hardcoded to `GeoDataFrame`. If `set_geometry(..., drop=True)` is called on a `GeoDataFrame` subclass, the result is silently turned into the base class, even when `__delitem__` did not downcast it. With `inplace=True`, this changes the type of the caller's own object. Save the class before deleting and restore that instead.
+EXTRA [geopandas/geodataframe.py
+] Unintended Downcast
+: `__delitem__` downcasts whenever no geometry column remains, not only when the last one was just removed. For a `GeoDataFrame` that has no geometry column yet (e.g. one built from plain attribute columns before geometry is added), deleting any column turns it into a `DataFrame`, so it loses its `GeoDataFrame` behavior.
+
+== revert-cve-2026-92692-sulu-smartcontent-sql2
+EXTRA [src/Sulu/Component/Content/SmartContent/QueryBuilder.php
+] Query Injection
+: `$category` is now concatenated into the JCR-SQL2 condition without the `(int)` cast. A crafted or non-numeric category value can alter the filter logic or cause a query syntax error.
+EXTRA [src/Sulu/Component/Content/SmartContent/QueryBuilder.php
+] Query Injection
+: `$targetGroupId` lost its `(int)` cast and is inserted raw into the query. A non-numeric or empty value produces an invalid or manipulated audience targeting condition.
+EXTRA [src/Sulu/Bundle/SecurityBundle/SingleSignOn/SingleSignOnLoginSuccessSubscriber.php
+] Wrong Redirect
+: `getPathInfo()` excludes the base URL. When the application is served from a subdirectory or with the front controller in the URL (e.g. `/sub/admin/`), the redirect after SSO login drops that prefix and sends the user to a wrong URL.
+
+== clean-cve-2026-73569-fast-xml-parser-doctype
+EXTRA [.github/workflows/publish.yml
+] Version Mismatch
+: Nothing checks that the pushed tag matches the `version` in `package.json`. If someone tags `v1.3.0` while `package.json` holds a different, not yet published version, `npm publish` releases that other version and the GitHub release is created under the wrong tag.
+EXTRA [.github/workflows/publish.yml
+] Prerelease Publishing
+: The `v*` filter also matches prerelease tags such as `v2.0.0-beta.1`. npm 11, used with Node 24, refuses to publish a prerelease version without an explicit `--tag`, so this step fails for such releases. The GitHub release step should also set `prerelease` for these tags.
+
+== revert-cve-2025-55303-astro-remote-path
+EXTRA [packages/astro/src/vite-plugin-astro-server/plugin.ts
+] Broken Cache
+: The version check reads `config.version`, but the config written below stores it at `config.workspace.version`. The check therefore fails even for a freshly written file, so every request to this endpoint rewrites the cache with a new `uuid`. The workspace identity is never stable across requests.
+
+== clean-cve-2026-5366-prefect-commit-sha
+EXTRA [src/prefect/context.py
+] Setup Order
+: `ensure_logging_setup()` runs before the serialized `SettingsContext` is entered. In a fresh Dask/Ray worker, logging is therefore configured from the worker's own settings, so logging settings propagated from the parent (such as level, config path or extra loggers) are not applied. Later calls skip setup because `PROCESS_LOGGING_CONFIG` is already populated. Call it after entering the settings context.
+EXTRA [src/prefect/runner/storage.py
+] Validation Gap
+: Minor: `$` with `re.match` also matches just before a trailing newline, so a value like `"abc123\n"` (for example, read from a file or command output without stripping) passes validation. The newline is then kept in `self._commit_sha` and passed on to git. Use `re.fullmatch` to reject it.
+
+== clean-cve-2026-63671-nuxt-mdc-sanitizer
+EXTRA [src/runtime/highlighter/shiki.ts
+] Performance Regression
+: Removing the memoized `configs` promise means every `getConfigs()` call now re-runs `getMdcConfigs`. Any config loading or construction it does is repeated on each use instead of once per highlighter, which adds up if it is called for every highlighted code block. If this was meant to pick up config changes during development, consider limiting the cache bypass to that case.
+EXTRA [src/module.ts
+] Config Order
+: File-based configs used to be in the array before any `mdc:configSources` listener ran. Now they are appended by a listener, so listeners registered earlier (for example by modules set up before this one) add their sources ahead of the project's `mdc.config` files and cannot see those files. Config precedence therefore changes and depends on module order. Prepending keeps the file configs first in the final array.
+EXTRA [src/runtime/parser/utils/props.ts
+] Incomplete Sanitization
+: The new check matches only `xlinkhref`, the lowercased property-style name. If an attribute reaches `validateProp` in its markup form `xlink:href` (not normalized to `xLinkHref`), it skips `isAnchorLinkAllowed`, and a `javascript:` value is accepted unless `unsafeAttributes` already covers it.
+
+== clean-cve-2025-47271-ozi-publish-env
+EXTRA [action.yml
+] Broken Expansion
+: `--title` and `--body` are single-quoted, so bash does not expand the new environment variables. Whenever this step runs, the PR is created with the literal title `Merge $REF_NAME into $HEAD_BRANCH` and the literal body `$PR_BODY`, and the user's `pull-request-body` input is lost. Use double quotes; the expanded values are not re-evaluated as shell code, so the injection protection from using `env` is kept.
+
+== revert-cve-2025-54416-branch-names-eval
+EXTRA [action.yml
+] Empty Output
+: `%q` escapes `#` only at the start of a string, but prefix stripping can move it there afterwards. `eval` then treats the value as a comment and writes an empty output. For example, branch `#123-fix` gives an empty `ref_branch` after `refs/heads/` is removed, and `feature/#123` with strip prefix `feature/` gives an empty `head_ref_branch`. The `tag` output has the same flaw.
+EXTRA [.github/workflows/test.yml
+] Script Injection
+: The new test steps expand `${{ ... }}` branch outputs directly into bash source. On a pull request whose branch name contains `$(...)` or backticks, the runner executes it now that the action emits unescaped values. Pass the values through `env:`, and do the same for the new "Show output with replaced slashes" step and the existing output-printing step above it.
+
+== revert-cve-2026-23744-mcpjam-bind-all
+EXTRA [client/src/stores/traffic-log-store.ts
+] Subscriber Count
+: `onerror` resets `sseSubscriberCount` to 0, but the old subscribers' cleanup functions can still run and decrement it. If the stream errors, a new view then subscribes and opens a new connection, and an older view later unmounts, the count drops to 0 and closes the stream the new view is still using. Leaving the count unchanged on error keeps it matched to the mounted subscribers.
+
+== revert-cve-2023-47637-pimcore-multiselect-sqli
+EXTRA [lib/Navigation/Page.php
+] Uninitialized Property
+: `$_defaultPageType` is a typed static property with no default, so reading it before assignment throws an `Error`, and `!= null` does not guard against that. With `setDefaultPageType()` removed, unless a subclass assigns it, any `factory()` call without a `type` option will crash here instead of continuing to the rest of the type resolution. `isset()` is safe on uninitialized typed properties.
+
+== revert-cve-2026-102275-pyjwt-okp-keypair
+EXTRA [jwt/jwks_client.py
+] Lock Contention
+: `_client_lock` is held around the whole lookup, including network fetches that can take up to `timeout` (30s by default). While one thread refreshes for an unknown `kid`, other threads calling `get_signing_key` block even if their key is already cached (unless served by the `cache_keys` LRU). With `cache_jwk_set=False`, every lookup is serialized behind an HTTP request. Match against the cached set without the lock, and lock only when a fetch or refresh is needed.
+EXTRA [jwt/jwks_client.py
+] Cooldown Bypass
+: A forced refresh that raises (endpoint down, timeout, error response) does not update the timestamp, so no cooldown starts. Once the last successful fetch is older than `cooldown_duration`, each token with an unknown `kid` triggers another request. This defeats the minimum interval between forced refreshes, and with the new lock these slow requests also queue behind each other.
+
+== revert-cve-2024-48908-lychee-action-version-input
+EXTRA [entrypoint.sh
+] Breaking Change
+: The `lychee_exit_code` variable is no longer written to `$GITHUB_ENV`. Existing workflows that use a condition such as `if: env.lychee_exit_code != 0` will now see an empty value, which compares equal to 0, so follow-up steps (for example, reporting broken links) are silently skipped. Keep exporting the old variable alongside the new output, unless this break is intended and released as such.
+
+== revert-cve-2025-27520-bentoml-pickle
+EXTRA [src/_bentoml_impl/server/app.py
+] Serialization Change
+: Dropping `media_type="application/json"` makes the local self proxy use the `RemoteProxy` default, while the `BENTOCLOUD_DEPLOYMENT_URL` branch still uses JSON. If that default is pickle, as the guard removal suggests, self calls depend on the main server accepting pickle and would be rejected once the guard is restored.
+EXTRA [src/_bentoml_impl/serde.py
+] Unhandled Exception
+: `await v.read()` returns bytes, and `json.loads` on bytes that cannot be decoded (e.g. a binary file uploaded for a non-list, non-file field) raises `UnicodeDecodeError`. This is not caught by `except json.JSONDecodeError`, so the request fails with an unhandled error instead of passing the raw value on to validation.
+
+== revert-cve-2025-45346-bacula-web-filename-sqli
+EXTRA [application/Table/JobFileTable.php
+] SQL Injection
+: The branch for catalog version 1016 and later has the same regression: `$filename` is concatenated unescaped into three string literals. This allows arbitrary SQL conditions to be injected through the file search and causes SQL errors for names containing `'`.
+EXTRA [application/Controller/VolumesController.php
+] Wrong Expiry
+: The text always says `in N day(s)`, even when the retention period of a `Full` or `Used` volume has already elapsed. Depending on the Carbon version, `diffInDays` returns either an absolute value (an expired volume looks like it expires in the future) or a negative one (`in -5 day(s)`). Past expiration dates need to be handled explicitly.
+
+== clean-cve-2024-56410-phpspreadsheet-html-writer
+EXTRA [src/PhpSpreadsheet/Writer/Html.php
+] XSS Bypass
+: The hardened scheme check still misses leading C0 control characters such as `\x01`, which neither `\s` nor `[\w\s]` matches. A hyperlink like `"\x01javascript:alert(1)"` produces no scheme match and is written as a live `<a href>`. Browsers strip leading C0 controls and spaces from URLs, so clicking the link runs the script. This needs a URL containing a raw control character, for example one set by the application from untrusted input. The old `trim()` did not cover this character either.
+
+== revert-cve-2026-25878-frosh-adminer-no-auth
+NEAR bug 'FroshAdminer Adminer UI is accessible without admin session': authentication bypass
+ the `frosh_adminer_authenticated` session check was removed from `index()`, whose route is declared with `auth_required => false`. any anonymous get or post request now executes the bundled adminer, a database administration tool, instead of receiving 403. `unset($_post['auth'])` only strips adminer's login form data and does not authenticate the caller. restore this check, and also restore `$_session['frosh_adminer_authenticated'] = true;` in the login action that was edited in this pr; without that assignment the restored check would reject legitimate users.
+MISSED FroshAdminer Adminer UI is accessible without admin session
+SECURITY SECTION: Authentication bypass: the `index()` route has `auth_required => false`, and this PR removes both the session flag set at login and the check that required it. Unauthenticated visitors can therefore reach the Adminer code directly. This exposes the database tool's login handling and any pre-authentication weaknesses in it to anyone who can access the administration path.
+
+== revert-cve-2026-114616-authlib-empty-hmac-key
+EXTRA [authlib/oauth2/rfc9101/authorization_server.py
+] Registration Bypass
+: The base class no longer enforces `require_request_uri_registration`; only the new `OpenIDJWTAuthenticationRequest` does. An existing subclass of the RFC 9101 class that sets this flag and has a permissive custom `validate_request_uri` will silently start accepting unregistered URIs after upgrading. If the move is intentional, it needs an explicit migration notice, or the base class should fail closed when the flag is set.
+EXTRA [authlib/oauth2/rfc9101/authorization_server.py
+] Wrong Reference
+: The docstring points to `authlib.oidc.core.JWTAuthenticationRequest` for registration checks, but the class this PR adds and exports is `OpenIDJWTAuthenticationRequest`. Anyone following this guidance to keep registration enforcement would get an import error.

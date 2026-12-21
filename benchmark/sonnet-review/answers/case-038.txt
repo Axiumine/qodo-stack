@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/components/Comment.vue
+      issue_header: |
+        XSS Vulnerability
+      issue_content: |
+        `body` is rendered through `v-html` after only replacing newlines with `<br>`, so any HTML in it is no longer escaped. A comment body such as `<img src=x onerror=alert(1)>` would execute script in the browser of anyone viewing it, if the body is user-supplied. Line breaks can be preserved with text interpolation and `white-space: pre-line`, which also makes the `formatted` computed unnecessary.
+      start_line: 141
+      end_line: 141
+      existing_code: |
+        <p v-html="formatted" />
+      improved_code: |
+        <p style="white-space: pre-line">{{ body }}</p>
+  security_concerns: |
+    Cross-site scripting (XSS): `props.body` is passed unescaped into `v-html`; only newlines are replaced. If the body comes from users, as a comment component suggests, markup like `<img src=x onerror=...>` runs arbitrary script in viewers' sessions (stored XSS if the comment is persisted).
+```

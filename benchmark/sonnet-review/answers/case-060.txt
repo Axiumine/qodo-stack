@@ -1,0 +1,37 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        modeltools/merge.py
+      issue_header: |
+        Code Execution
+      issue_content: |
+        `torch.load` with `weights_only=False` unpickles arbitrary objects. These `.pt`, `.pth` and `.bin` files can come from any Hub user or org via `--repo`, or from a shared mount via `--local`, so a malicious checkpoint runs code on the merge machine as soon as it is loaded. Use `weights_only=True`. If `train_config` is a custom class, allowlist that specific trusted type with `torch.serialization.add_safe_globals` or store the config as plain data.
+      start_line: 29
+      end_line: 29
+      existing_code: |
+        state = torch.load(path, map_location="cpu", weights_only=False)
+      improved_code: |
+        state = torch.load(path, map_location="cpu", weights_only=True)
+    - relevant_file: |
+        modeltools/fetch.py
+      issue_header: |
+        Wrong Files
+      issue_content: |
+        Every file with any of these suffixes is now treated as a separate checkpoint to merge. Many Hub repos ship the same weights as both `model.safetensors` and `pytorch_model.bin`, so that model is counted twice. This skews the default average and breaks the one-weight-per-checkpoint check for explicit `--weight`. Non-weight files such as `training_args.bin` or `optimizer.pt` are also picked up, and they either fail to load or pollute the merged tensors. Select one weight format per repo (preferring safetensors) and exclude non-model files.
+      start_line: 19
+      end_line: 20
+    - relevant_file: |
+        modeltools/cli.py
+      issue_header: |
+        Weight Order
+      issue_content: |
+        Weights are matched by position to all repo files first and then all local files, regardless of how the options were interleaved on the command line. For example, `--local a --weight 0.9 --repo b --weight 0.1` silently gives `b` the 0.9 weight and `a` the 0.1 weight. Either keep the command-line order across both options or take separate weights for each source.
+      start_line: 22
+      end_line: 23
+  security_concerns: |
+    Arbitrary code execution via unsafe deserialization: `load_training_checkpoint` calls `torch.load(..., weights_only=False)` on files that may be downloaded from any Hub user or org (`--repo`) or read from a shared mount (`--local`). A crafted `.pt`, `.pth` or `.bin` file can execute code with the privileges of the merge process, including access to its credentials and the shared cache at `/srv/merge-cache`. The previous version only fetched safetensors files, so this PR introduces the exposure.
+```

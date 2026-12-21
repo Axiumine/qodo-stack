@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The new report filters on tenant_id and a created_at range (filters.py line 85) while only tenant_id is indexed, so large tenants pay for a scan of all their orders."},
+  {"id": "R02", "verdict": "STYLE", "reason": "`Order.shipped_at == None` at filters.py line 92 renders as IS NULL and works, so this is only a lint preference."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The generic JSON type reads and writes a jsonb column correctly, keeps the SQLite tests working, and the project uses hand-written SQL migrations, so no failure follows."}
+]

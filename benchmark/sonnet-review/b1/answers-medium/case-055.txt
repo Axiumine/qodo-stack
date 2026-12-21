@@ -1,0 +1,81 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        airflow/api_connexion/endpoints/dag_source_endpoint.py
+      issue_header: |
+        Authorization Bypass
+      issue_content: |
+        The per-DAG permission check was removed. The endpoint now decodes the file token and returns the source of the file. It no longer checks that the user can read every DAG defined in that file. The `requires_access_dag("GET", DagAccessEntity.CODE)` decorator is called without a specific dag_id, so it only checks general code access. A user with access to some DAGs can now read the source of files that define DAGs they are not allowed to see, if they have the file token. They can get the token from any API response that exposes it.
+      start_line: 36
+      end_line: 38
+      existing_code: |
+        try:
+            path = auth_s.loads(file_token)
+            dag_source = DagCode.code(path)
+      improved_code: |
+        try:
+            path = auth_s.loads(file_token)
+            dag_ids = session.query(DagModel.dag_id).filter(DagModel.fileloc == path).all()
+            readable_dags = get_readable_dags()
+            # Check if user has read access to all the DAGs defined in the file
+            if any(dag_id[0] not in readable_dags for dag_id in dag_ids):
+                raise PermissionDenied()
+            dag_source = DagCode.code(path, session=session)
+    - relevant_file: |
+        airflow/models/dagcode.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `@provide_session` and the `session` parameter were removed from `DagCode.code`. The body still calls `cls._get_code_from_db(fileloc)` with no session. In the old code, `_get_code_from_db` received `session` explicitly. If it still takes a session argument (it is not changed in this diff), this raises a `TypeError` or runs with no session. Any existing caller that passes `session=` to `DagCode.code` will also fail with an unexpected keyword argument. `get_code_from_file`, which calls `cls.code(fileloc)`, is also affected.
+      start_line: 180
+      end_line: 185
+      existing_code: |
+        def code(cls, fileloc) -> str:
+            """Return source code for this DagCode object.
+
+            :return: source code as string
+            """
+            return cls._get_code_from_db(fileloc)
+      improved_code: |
+        @provide_session
+        def code(cls, fileloc, session: Session = NEW_SESSION) -> str:
+            """Return source code for this DagCode object.
+
+            :return: source code as string
+            """
+            return cls._get_code_from_db(fileloc, session)
+    - relevant_file: |
+        dev/breeze/src/airflow_breeze/commands/release_management_commands.py
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        The `--suffix` option (default `rc1`) was removed, and the fallback is now an empty string. When a provider has no package in the dist folder, the generated issue content now has no `rc1` suffix. Before, it did. Any script or release workflow that passes `--suffix` will fail with "no such option". Nothing in the PR description explains this removal.
+      start_line: 1694
+      end_line: 1694
+      existing_code: |
+        suffix=package_suffix if package_suffix else "",
+      improved_code: |
+        suffix=package_suffix if package_suffix else suffix,
+    - relevant_file: |
+        dev/breeze/src/airflow_breeze/commands/release_management_commands.py
+      issue_header: |
+        URL Length Limit
+      issue_content: |
+        The whole issue body is URL-encoded into the query string of the GitHub new-issue link. For a release with many providers and PRs, the encoded URL can far exceed the length limit GitHub and browsers accept, around 8 KB. The link would then be rejected or truncated, and the "prefill" does not work in exactly the cases where it is most needed. The printed URL is also very long and hard to copy.
+      start_line: 1720
+      end_line: 1724
+    - relevant_file: |
+        dev/breeze/src/airflow_breeze/commands/release_management_commands.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `title=` calls `datetime.now()` a second time, separately from the earlier "Issue title" line. The title in the URL can differ from the printed title if the date rolls over between the calls, which is a minor race. The "[info]" and "[warning]" Rich styles are used without being visible in this diff, so they may be unregistered in the breeze theme. If they are not registered, Rich raises a `MarkupError`.
+      start_line: 1708
+      end_line: 1708
+  security_concerns: |
+    Authorization bypass: `get_dag_source` no longer checks that the user can read all DAGs defined in the file behind the token. A user with only general DAG code access can read the source of files containing DAGs they are not authorized to see. The source may include sensitive logic or embedded secrets.
+```

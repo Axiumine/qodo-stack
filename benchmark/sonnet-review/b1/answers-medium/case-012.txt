@@ -1,0 +1,39 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        ghost/core/core/server/models/relations/authors.js
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The `Boolean(postModel)` guard was removed from the contributor destroy branch. If a destroy is checked with no `postModel` (for example a missing post), `isPrimaryAuthor()` reads `postModel.related('authors')` on an undefined value and throws a TypeError. Before, the permission check returned false cleanly.
+      start_line: 432
+      end_line: 433
+      existing_code: |
+        } else if (isContributor && isDestroy) {
+          hasUserPermission = isPrimaryAuthor();
+      improved_code: |
+        } else if (isContributor && isDestroy) {
+          hasUserPermission = Boolean(postModel) && isPrimaryAuthor();
+    - relevant_file: |
+        ghost/core/core/server/models/relations/authors.js
+      issue_header: |
+        Permission Regression
+      issue_content: |
+        The author destroy case was dropped from the dedicated branch. Authors deleting a post now fall into the generic `else if (postModel)` branch, which computes `hasUserPermission || isPrimaryAuthor()`. An author whose role permission already allowed the delete is no longer limited to posts they are the primary author of. They could delete other authors' posts. Before, `(isContributor || isAuthor) && isDestroy` forced the primary-author check.
+      start_line: 436
+      end_line: 437
+      existing_code: |
+        } else if (isAuthor && isAdd) {
+          hasUserPermission = isOwner();
+      improved_code: |
+        } else if (isAuthor && isAdd) {
+          hasUserPermission = isOwner();
+        } else if (isAuthor && isDestroy) {
+          hasUserPermission = Boolean(postModel) && isPrimaryAuthor();
+  security_concerns: |
+    Authorization bypass: authors may be able to delete posts they are not the primary author of, because the author destroy check was removed from the dedicated branch (see the permission regression issue above).
+```

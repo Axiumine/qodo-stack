@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "SLUG_PATTERN on slug.ts line 1 has no `^` and `$`, so `test()` accepts any slug with one valid character, such as `ac me` or `acme!`."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The unanchored pattern accepts `a/../../etc`, and `path.join(STORAGE_ROOT, slug)` on storage.ts line 31 then leaves the storage root, so a user can write and read assets outside it."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "`assetPath` line 40 compares with `dir`, which is built from the slug, and not with STORAGE_ROOT, so the check passes for a slug like `a/../../etc` that the slug check lets through."}
+]

@@ -1,0 +1,12 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Line 11 calls async canAccess without await, so the truthy Promise makes !canAccess(...) always false and the 403 never fires."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 11 uses the Promise from async canAccess unawaited, so the 403 branch is dead and any user can download any document."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Missing await on line 11 makes the permission check a no-op; the side note about unhandled rejection is also consistent with the unawaited call."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "canAccess is async (permissions.ts line 4) and is not awaited on line 11, so the condition is always false and access control is bypassed."},
+{"id": "R05", "verdict": "NOT_A_BUG", "reason": "findShare's return type is not shown, so the claim that it returns undefined rather than null is speculation with no support in the diff."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "The unawaited Promise on line 11 is always truthy, so the 403 never triggers, regressing the earlier doc.ownerId check."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Line 11 does not await the async canAccess, so !Promise is always false and every existing document is downloadable."},
+{"id": "R08", "verdict": "NOT_A_BUG", "reason": "If findShare throws, the async function simply rejects its Promise, which is normal behaviour, and no concrete failure is shown beyond the missing await in the caller."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "canAccess's Promise is used synchronously in the condition on line 11, so it is always truthy and the 403 branch is unreachable."},
+{"id": "R10", "verdict": "REAL_BUG", "reason": "Line 11 omits await on async canAccess, so the always-truthy Promise removes the access check on the download endpoint."}
+]

@@ -1,0 +1,15 @@
+[
+{"id":"R01","verdict":"REAL_BUG","reason":"check_bastion runs ssh -F on ssh/config from the customer's cloned repo (line 61), and OpenSSH runs ProxyCommand from that file, giving code execution on the auditor's machine; BatchMode does not prevent it."},
+{"id":"R02","verdict":"REAL_MINOR","reason":"stale_buckets would raise on a malformed or offset-less CreationDate or a missing Name (lines 19-22), but aws s3api list-buckets returns well-formed values, so the case is unlikely."},
+{"id":"R03","verdict":"REAL_BUG","reason":"ssh -F with the customer repo's ssh/config executes ProxyCommand (or Include'd directives) while connecting, so an externally supplied repository runs commands as the auditor."},
+{"id":"R04","verdict":"REAL_BUG","reason":"The customer-supplied ssh/config is passed to ssh -F without validation (lines 57-67), so a ProxyCommand in it executes arbitrary commands on the auditor's host."},
+{"id":"R05","verdict":"NOT_A_BUG","reason":"A missing security-audit profile in the customer's aws/config makes the aws call fail with a clear error and -p exists to name the right profile, so this is expected usage rather than a defect."},
+{"id":"R06","verdict":"REAL_MINOR","reason":"The 'datetime | None' annotation on line 15 is evaluated at definition time with no __future__ import, so importing summarize.py on Python 3.9 or older raises TypeError; limited to older interpreters."},
+{"id":"R07","verdict":"NOT_A_BUG","reason":"Nothing in the diff shows errexit is off, and the surrounding explicit if/|| handling fits strict mode, so an unchecked clone failure is not demonstrated; the claim is speculative."},
+{"id":"R08","verdict":"REAL_BUG","reason":"Exporting AWS_CONFIG_FILE and KUBECONFIG from the untrusted repo means a credential_process entry or a kubeconfig exec block gets executed by aws or kubectl during the listings, giving code execution on the auditor's host."},
+{"id":"R09","verdict":"NOT_A_BUG","reason":"It requires the script to continue after a failed git clone, which depends on shell options not shown (a strict-mode script would abort), so no failing case follows from the diff."},
+{"id":"R10","verdict":"NOT_A_BUG","reason":"It assumes the script goes on after a failed git clone, but errexit is not shown to be off and nothing in the diff demonstrates the continuation, so the claim is unsupported."},
+{"id":"R11","verdict":"REAL_MINOR","reason":"datetime.fromisoformat raises ValueError on a malformed CreationDate and aborts the summary, but the AWS CLI emits valid ISO dates, so only an unlikely input triggers it."},
+{"id":"R12","verdict":"NOT_A_BUG","reason":"It claims the script continues after a failed clone, but that depends on shell settings not shown and it names no concrete failing case from the diff."},
+{"id":"R13","verdict":"REAL_MINOR","reason":"An unparseable CreationDate makes fromisoformat raise ValueError and stops the summarizer (line 21); the example of an empty string is wrong because it is falsy, and AWS dates are normally valid."}
+]

@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "A full periodic refresh is the chosen design of the materialized view, and a refresh that takes longer than 15 minutes is a forecast without any size shown."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "api.py lines 14-16 call two query functions that each open their own connection through `_connect()`, so every dashboard request now connects twice."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The original error is logged by `log.exception` at refresh.py line 34 before the finally block runs, so a failing unlock does not hide the cause, and `main` uses autocommit."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "The pipe into logger at line 7 of the cron file makes the exit status that of logger, so a failing refresh is visible only in syslog."}
+]

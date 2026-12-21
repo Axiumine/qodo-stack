@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`Math.floor(parseFloat(...) * 100)` at totals.ts line 10 turns 1.15 into 114 because of float error, and `chargeInvoice` now charges that amount instead of the former Math.round result."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Line totals are floored one by one while the net is floored after summing (lines 22-25), so they can differ by a cent, but only with sub-cent unit prices."}
+]

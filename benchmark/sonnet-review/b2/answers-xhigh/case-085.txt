@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/uploads/presign.ts
+      issue_header: |
+        Valid Uploads Rejected
+      issue_content: |
+        The content type is looked up on the sanitized name, but `sanitizeFilename` strips leading `.` and `_` after replacing non-ASCII characters with `_`. A file whose stem has no ASCII letters or digits, such as `日本語.pdf`, `отчёт.pdf` or `写真.jpg`, becomes `_.pdf` and then just `pdf`. `contentTypeFor('pdf')` finds no dot and returns `undefined`, so the request fails with a 415 "this type of file cannot be uploaded". This affects supported file types with non-Latin names, and the error message is misleading. Look up the type on the original filename instead. The stored object name then comes out as `pdf` without an extension, which is harmless because `Content-Type` is enforced in the policy. If the extension should stay in the key, `sanitizeFilename` needs to preserve it as well.
+      start_line: 57
+      end_line: 57
+      existing_code: |
+        const contentType = contentTypeFor(name)
+      improved_code: |
+        const contentType = contentTypeFor(filename)
+  security_concerns: |
+    No
+```

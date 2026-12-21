@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "The diff removes the `email_verified === true` condition (old lines), so line 64 now always puts `userinfo.email` in the profile, letting an unverified or attacker-set IdP email feed an email-matching sign-in resolver and enabling account takeover."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Same defect: line 64 now emits `userinfo.email` unconditionally after the `email_verified` guard was deleted, so a resolver matching on profile email can be tricked by an unverified email."}
+]

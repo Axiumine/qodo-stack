@@ -1,0 +1,27 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        modelhub/policy.py
+      issue_header: |
+        Placeholder Pins
+      issue_content: |
+        Both entries in `PINNED_REVISIONS` are sequential hex patterns that look like placeholders, not real reviewed commit hashes. They pass `REVISION_RE`, so if they are not real commits, calling `load_causal_lm`, `fetch_model` or `fetch_file` for these repos without an explicit `revision` will only fail at download time. The tests do not catch this. Replace them with the actual reviewed commit hashes.
+      start_line: 11
+      end_line: 14
+    - relevant_file: |
+        modelhub/fetch.py
+      issue_header: |
+        Missing Files
+      issue_content: |
+        `ALLOW_PATTERNS` skips tokenizer assets such as `merges.txt`, `vocab.txt`, `spiece.model`, `sentencepiece.bpe.model` and `chat_template.jinja`. For repos that rely on any of these, `fetch_model` returns an incomplete snapshot: the tokenizer may fail to load from that folder, or a chat model may lack its chat template. The expected list in the tests needs the same update.
+      start_line: 10
+      end_line: 10
+      existing_code: |
+        ALLOW_PATTERNS = ["*.safetensors", "*.json", "tokenizer*"]
+      improved_code: |
+        ALLOW_PATTERNS = ["*.safetensors", "*.json", "tokenizer*", "*.model", "merges.txt", "vocab.txt", "*.jinja"]
+  security_concerns: |
+    No

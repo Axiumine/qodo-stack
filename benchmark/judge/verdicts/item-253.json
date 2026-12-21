@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Lines 110-116 of redeem.ts insert the redemption and raise `used_count` without checking for a zero discount, but that only happens for zero or few-cent subtotals."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Migration 0090 gives `coupon_id` a foreign key but leaves `order_id` without one, so the database does not protect that link, although `redeemCoupon` locks an existing order before it inserts."}
+]

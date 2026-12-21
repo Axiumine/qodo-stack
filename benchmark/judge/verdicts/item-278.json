@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "CheckoutView.vue line 19 sends `cart.total * 100` without rounding, and `cart.total` is a float sum in euros, so common prices such as 19.99 give a non-integer `amount_cents`."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The guard on payments.ts line 9 only refuses `amountCents <= 0`, so the fractional value that the checkout computes passes to the API; the root defect is in the caller."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`commit()` keeps the rejected text in the field while the store keeps the old quantity and 'Pay now' stays enabled; the hint and the shown total limit the harm."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "Float euros multiplied by 100 on line 19 can give values such as 5689.999999999999, which are posted as `amount_cents` with no `Math.round`."}
+]

@@ -1,0 +1,11 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The payment row is locked with SELECT ... FOR UPDATE (lines 68-74) before the replay lookup, so the second request waits and then finds the first refund."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "captured_cents is selected at line 69 and never compared with earlier refunds, so a payment can be refunded beyond the captured amount against docs/refunds.md."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "The await of ROLLBACK at line 114 is unguarded, so on a lost connection its rejection replaces the original error, which only affects diagnosis."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "No check sums the refunds of a payment against captured_cents, although the docs promise that cap."},
+{"id": "R05", "verdict": "NOT_A_BUG", "reason": "A null or dangling payments.account_id is not shown anywhere in the diff, so the zero-row UPDATE is speculation."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "The refund flow checks only single, approval and daily limits and never the amount already refunded for the payment."},
+{"id": "R07", "verdict": "NOT_A_BUG", "reason": "Concurrent requests for the same payment are serialised by the FOR UPDATE lock at line 72 taken before the idempotency lookup, so both cannot see zero refunds."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "captured_cents is fetched but unused, so nothing limits the refund total to the captured amount."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "The documented rule that refunds never exceed the captured amount is missing between lines 90 and 100, so repeated refunds create unpaid credit."}
+]

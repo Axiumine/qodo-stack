@@ -1,0 +1,10 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "to_integral_value() uses the default ROUND_HALF_EVEN so 0.125 gives 12 cents (line 13), but the docstring says at most two decimals, so it only matters for out-of-spec input."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 32 sum(1 for _ in rows) exhausts the generator that main() passes (line 56), so writerows(rows) on line 37 writes nothing and every CLI run produces a header-only CSV."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "export_rows iterates rows twice (line 32 then line 37) and main() passes a generator expression, so the second pass is empty and the CSV has only the header."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "The count on line 32 consumes the generator from main(), so writerows on line 37 gets nothing while the log still reports the count and exit code is 0."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "rows in main() is a generator (line 56); sum() on line 32 exhausts it before writerows(rows) on line 37, giving a header-only output with a full count logged."},
+{"id": "R06", "verdict": "NOT_A_BUG", "reason": "Failure needs both a Python older than 3.11 and Z-suffixed timestamps in the dump, and nothing in the diff shows either, so it is speculation."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "sum(1 for _ in rows) on line 32 exhausts the generator expression from main() so writer.writerows(rows) writes no rows, leaving only the header."},
+{"id": "R08", "verdict": "REAL_MINOR", "reason": "A bad timestamp makes fromisoformat raise mid-write (lazy generator), aborting without naming the row and leaving the truncated target file, but the Z-suffix trigger depends on Python <3.11 and unshown data."}
+]

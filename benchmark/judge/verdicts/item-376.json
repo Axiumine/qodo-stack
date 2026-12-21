@@ -1,0 +1,3 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`collect_recipients` appends to its shared default list `recipients: list[str] = []` (lines 31-36) and line 59 calls it per tenant without that argument, so each later tenant's report is also mailed to the subscribers of the earlier tenants."}
+]

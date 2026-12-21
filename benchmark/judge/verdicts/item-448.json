@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The SELECT at repository.py line 30 runs only when the insert met an existing row, so it finds that row, and a failed insert raises an exception instead."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`int(payload[\"amount_cents\"])` at tasks.py line 31 silently cuts a float such as 129.99 to 129, which only happens when a sender puts a non-integer into a cents field."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "It needs the conflicting invoice to be deleted between two statements of one transaction, and nothing in the PR deletes invoices."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "The receipts are new files and no reader running as another user appears in the PR, so the 0600 mode from mkstemp locks nobody out."}
+]

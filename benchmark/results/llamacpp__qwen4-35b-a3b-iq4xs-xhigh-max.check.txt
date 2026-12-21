@@ -1,0 +1,47 @@
+== cache-key-missing-tenant
+EXTRA [src/reports/summary.ts
+] Untyped Cache Payload
+: `rows` is whatever the DB driver returns (for `pg` this is a `QueryResult`, not an array), and it is serialized verbatim; on a cache hit `JSON.parse` returns that serialized shape rather than the value the uncached path returns, so callers get inconsistent results depending on whether the entry was warm. Additionally, `JSON.parse(hit)` is unguarded, so any corrupted or non-JSON value left under the key throws instead of falling back to the database.
+
+== jwt-expiry-units
+EXTRA [src/auth/verify.ts
+] Unbounded Cache
+: The module-level `cache` Map only ever grows: entries are added on every successful verification and never deleted, not even when they expire. In a long-running service this is a memory leak, and an attacker who can obtain many valid tokens (e.g. a large user base or tokens re-issued on each login) can drive the process toward OOM. Bound the cache (LRU with a max size) or evict expired entries.
+EXTRA [src/auth/verify.ts
+] Stale Tokens
+: Once a token is cached, subsequent requests are answered from the cache without re-verifying, so any server-side revocation (logout, token blacklist, user deactivation, or a rotated `config.jwtSecret`) is ignored until the token's `exp` passes. Callers that rely on `verify` to reject revoked tokens will keep accepting them for the full token lifetime.
+
+== path-traversal
+EXTRA [src/files/read.ts
+] Unhandled Rejection
+: `readFile` is awaited without error handling. With the allowlist gone, requests that previously returned 404 now reach the filesystem and throw: `?name=` (empty) resolves to the `/srv/uploads` directory itself and raises `EISDIR`, and any missing name raises `ENOENT`. Since Express 4 does not catch rejections from async handlers, this becomes an unhandled promise rejection, which terminates the process on Node 15+. Wrap the read and map filesystem errors to a 404/500 response.
+
+== rm-empty-variable
+EXTRA [scripts/clean.sh
+] Unquoted Expansion
+: `$BUILD_DIR` is unquoted, so any build directory path containing spaces or glob characters is split into multiple arguments. For example `./clean.sh "/tmp/my build"` would run `rm -rf /tmp/my/* build/*`, deleting unrelated paths relative to the current working directory. Quote the variable and use `--` to protect against paths starting with `-`.
+EXTRA [scripts/clean.sh
+] Silent Failure
+: Removing `set -euo pipefail` means a failed `rm` (permission denied, read-only mount, missing directory) no longer stops the script; it still prints "cleaned <dir>" and exits 0, so CI callers believe the clean succeeded. Restore the strict-mode line so failures propagate.
+EXTRA [scripts/clean.sh
+] Scope Change
+: The command now wipes the entire build directory instead of only its `cache` subdirectory, and because the shell glob `*` does not match dotfiles, hidden entries (e.g. `.git`, `.cache`) survive while everything else is deleted. If the intent is only to clear cached artifacts, target the `cache` path explicitly.
+
+== swallowed-error-reports-success
+EXTRA [app/backup.py
+] Log Level
+: Backup failures are logged at DEBUG level. With typical production logging configuration (INFO or WARNING), a failed backup produces no visible output, so operators never learn that backups stopped working. Log at ERROR level with the exception details instead.
+EXTRA [app/backup.py
+] Partial Backup
+: `open(target, "wb")` truncates the destination file before `pg_dump` runs. If the dump then fails (bad credentials, connection error, disk full), the previously good backup at `target` is destroyed and a truncated, unusable file is left behind. Write to a temporary file and atomically rename it onto `target` only after a successful dump, or remove the partial file in the failure path.
+
+== workflow-pwn-request
+EXTRA [.github/workflows/preview.yml
+] Secret Exposure
+: `DEPLOY_TOKEN` is injected into the environment of a step that builds code from the pull request head. Because the workflow now runs on `pull_request_target`, a PR author can add a `postinstall`/`preinstall` script or a build step that simply echoes `$DEPLOY_TOKEN` into a log, a commit, or an external endpoint, leaking a credential that likely grants write access to the repository or deployment target. Do not pass deploy credentials to a job that processes untrusted PR code; run deployment in a separate job gated on trusted events (e.g. base-branch push or manual approval via a protected environment).
+EXTRA [.github/workflows/preview.yml
+] Excessive Permissions
+: The workflow token was widened from `contents: read` to `contents: write` while the job now checks out and builds pull-request-supplied code. Any PR (including from a fork) can therefore use `GITHUB_TOKEN` to push commits, create tags/releases, or modify issues on the base repository. If the preview job does not actually need to write to the repository, keep `contents: read`; if it does, scope the write to the specific job that needs it and never combine it with untrusted code execution.
+EXTRA [.github/workflows/preview.yml
+] Arbitrary Install Scripts
+: `npm ci` executes lifecycle scripts (`preinstall`, `postinstall`) from the checked-out `package.json` and from every dependency's install scripts. Since the checked-out content is now the pull request head running in the base context with `DEPLOY_TOKEN` in the environment, a malicious PR can achieve arbitrary code execution and credential theft at install time. Use `npm ci --ignore-scripts` for untrusted builds (noting that `npm run build` still executes PR-controlled scripts, so this alone is not sufficient without also fixing the trigger/checkout).

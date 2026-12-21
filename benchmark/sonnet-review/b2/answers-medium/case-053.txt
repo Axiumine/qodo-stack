@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/invites/service.ts
+      issue_header: |
+        Unit Mismatch
+      issue_content: |
+        `createInvite` stores `expires_at` in milliseconds (`Date.now() + INVITE_TTL_MS`), but `acceptInvite` compares it with `now`, which is in seconds (`Math.floor(Date.now() / 1000)`). The seconds value is about 1000 times smaller than any stored millisecond timestamp, so `now > Number(invite.expires_at)` is never true. Invitations never expire, and the 7-day TTL is not enforced. A leaked or old invite token stays valid forever. The unit tests use a millisecond `expires_at` and never hit the expired path, so they don't catch this.
+      start_line: 69
+      end_line: 69
+      existing_code: |
+        if (now > Number(invite.expires_at)) {
+      improved_code: |
+        if (Date.now() > Number(invite.expires_at)) {
+  security_concerns: |
+    Invitation expiry not enforced: `acceptInvite` compares a seconds timestamp against a millisecond `expires_at`, so expired invitation tokens are still accepted and users can join an organisation with the stored role after the 7-day TTL.
+```

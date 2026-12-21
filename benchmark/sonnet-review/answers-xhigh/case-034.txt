@@ -1,0 +1,47 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/pr-triage.yml
+      issue_header: |
+        Script Injection
+      issue_content: |
+        The PR title is expanded by `${{ }}` directly into the JavaScript source before it runs. A title containing `"` can break out of the string and execute arbitrary code in the runner with the job's token. Even an ordinary title such as `fix: handle "empty" cart` causes a `SyntaxError` and fails the job. Read the title from the event payload instead.
+      start_line: 41
+      end_line: 41
+      existing_code: |2
+                    const title = "${{ github.event.pull_request.title }}"
+      improved_code: |2
+                    const title = context.payload.pull_request.title
+    - relevant_file: |
+        .github/workflows/pr-triage.yml
+      issue_header: |
+        Stale Labels
+      issue_content: |
+        Title-derived labels are only added, never removed, although the workflow now reruns on `edited`. Retitling `feat!: x` to `fix: x` leaves `type:feat` and `breaking` on the PR alongside `type:fix`. `sync-labels` does not clean these up, since they are not defined in `labeler.yml`.
+      start_line: 52
+      end_line: 59
+      existing_code: |2
+                    if (labels.length > 0) {
+                      await github.rest.issues.addLabels({
+                        owner: context.repo.owner,
+                        repo: context.repo.repo,
+                        issue_number: context.payload.pull_request.number,
+                        labels,
+                      })
+                    }
+      improved_code: |2
+                    const pr = { ...context.repo, issue_number: context.payload.pull_request.number }
+                    const { data: current } = await github.rest.issues.listLabelsOnIssue(pr)
+                    for (const { name } of current) {
+                      if ((name.startsWith('type:') || name === 'breaking') && !labels.includes(name)) {
+                        await github.rest.issues.removeLabel({ ...pr, name })
+                      }
+                    }
+                    if (labels.length > 0) {
+                      await github.rest.issues.addLabels({ ...pr, labels })
+                    }
+  security_concerns: |
+    Script injection: in `.github/workflows/pr-triage.yml`, `github.event.pull_request.title` is interpolated into the `actions/github-script` source. A title such as `"; <arbitrary JavaScript>; //` is executed, with access to the authenticated `github` client. On same-repository PRs that token has `pull-requests: write`; fork PRs normally get a read-only token. Use `context.payload.pull_request.title` or pass the title through `env`.

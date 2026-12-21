@@ -1,0 +1,49 @@
+{
+ "label": "speed/12g__qwen3.8-27b-ud-q4kxl-mtp",
+ "model": "local",
+ "extra": {},
+ "cases": {},
+ "machine_before": {
+  "loadavg": [
+   "7.97",
+   "4.23",
+   "3.44"
+  ],
+  "mem_available_gb": 42.8,
+  "swap_used_gb": 10.6
+ },
+ "first_request_seconds": 2.58,
+ "speed": {
+  "seconds": 81.16,
+  "first_token_seconds": 36.83,
+  "prompt_tokens": 21077,
+  "completion_tokens": 512,
+  "prefill_tok_s": 572.3,
+  "decode_tok_s": 11.5,
+  "finish": "length",
+  "reasoning_chars": 2316
+ },
+ "two_parallel": {
+  "wall_seconds": 0.0,
+  "tok_s_total": 0.0
+ },
+ "gpu_run": {
+  "seconds": 83.7,
+  "peak_vram_mib": 23466.0,
+  "avg_power_w": 81.4,
+  "max_power_w": 119.78,
+  "energy_j": 6766,
+  "avg_gpu_util": 50.5,
+  "max_temp_c": 58.0,
+  "power_capped_s": 6.9
+ },
+ "machine_after": {
+  "loadavg": [
+   "13.20",
+   "6.61",
+   "4.34"
+  ],
+  "mem_available_gb": 41.2,
+  "swap_used_gb": 10.9
+ }
+}

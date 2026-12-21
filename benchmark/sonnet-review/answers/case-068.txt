@@ -1,0 +1,32 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/check_lock.sh
+      issue_header: |
+        Stale Lock
+      issue_content: |
+        Direct dependencies are compared by name only, never by version. If someone changes `acme-ledger-signer==1.4.2` to another version, or raises a range such as `cryptography>=44,<45`, in `requirements.in` without regenerating `requirements.lock`, the `lock` job still passes. The image then ships the old version, which can silently drop an intended security upgrade. Check that each locked version satisfies its specifier in `requirements.in`, or recompile in CI and compare the result.
+      start_line: 50
+      end_line: 53
+    - relevant_file: |
+        .github/workflows/ci.yml
+      issue_header: |
+        Hidden Dependencies
+      issue_content: |
+        Nothing verifies that the lock is complete. `--no-deps` accepts a lock that lacks a transitive dependency, and `check_lock.sh` only looks for direct ones. The following unrestricted `requirements-dev.txt` install can then pull in the missing package, so tests may pass while the production image fails at import. This could happen after a hand-edited lock or one compiled for a different environment. Run `pip check` right after the lock install, before the dev tools are added.
+      start_line: 28
+      end_line: 29
+      existing_code: |2
+              - run: pip install --require-hashes --no-deps -r requirements.lock
+              - run: pip install -r requirements-dev.txt
+      improved_code: |2
+              - run: pip install --require-hashes --no-deps -r requirements.lock
+              - run: pip check
+              - run: pip install -r requirements-dev.txt
+  security_concerns: |
+    No
+```

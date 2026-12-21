@@ -1,0 +1,11 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Line 8 `options.retries || 3` turns an explicit retries: 0 into 3, contradicting the new doc comment and allowing repeated non-idempotent requests."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 8 `||` makes retries: 0 fall back to 3, so the loop at line 10 runs up to 4 attempts, duplicating POST side effects against the documented contract."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "With a negative retries (truthy, so kept), `attempt <= retries` is false at attempt 0 and the loop never runs; it does not loop infinitely."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "Line 8 `||` makes explicit retries: 0 become 3, directly contradicting the doc comment on line 2 and risking duplicated side effects."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "Line 8 `||` makes retries: 0 fall back to 3 so up to four sends occur on non-ok responses, contradicting the doc comment."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Line 8 changed from `??` to `||`, so 0 is falsy and defaults to 3, breaking the documented disable-retries behaviour."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Line 8 `||` replaces retries: 0 with the default 3, negating the ability to disable retries stated in the comment."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "Line 8 `options.retries || 3` treats 0 as falsy, regressing the old `??` behaviour and breaking the documented 0-disables-retries contract."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "Line 8 `|| 3` overrides an explicit retries: 0, so retries are never disabled and non-idempotent calls can be repeated."}
+]

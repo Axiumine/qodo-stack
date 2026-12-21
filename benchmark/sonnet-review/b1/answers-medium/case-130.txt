@@ -1,0 +1,59 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        phpseclib/File/ASN1.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The OID size limit is lowered from 4096 to 128 bytes. The PR description does not mention this. Valid OIDs with more than 128 bytes of content (long arcs, or OIDs in some certificates) now make decoding return `false`. The linked JDK reference describes a 4096 limit. The change looks unintentional and conflicts with the PR's SCP focus.
+      start_line: 1285
+      end_line: 1286
+      existing_code: |
+        if ($len > 128) {
+            //user_error('Object Identifier size is limited to 128 bytes');
+      improved_code: |
+        if ($len > 4096) {
+            //user_error('Object Identifier size is limited to 4096 bytes');
+    - relevant_file: |
+        phpseclib/Net/SCP.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The error branch inside the download loop records `substr($data, 1)` as the message. The error byte is at `$offset`, not at position 0 of the chunk. The recorded message therefore contains file content plus the error text, and drops the first byte of the file data. The message should be taken from `$offset + 1`.
+      start_line: 329
+      end_line: 330
+      existing_code: |
+        $type = $data[$offset] === chr(1) ? 'warning' : 'error';
+        $this->scp_errors[] = "$type: " . substr($data, 1);
+      improved_code: |
+        $type = $data[$offset] === chr(1) ? 'warning' : 'error';
+        $this->scp_errors[] = "$type: " . substr($data, $offset + 1);
+    - relevant_file: |
+        phpseclib/Net/SCP.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `$info = $this->_receive()` can return `false` or an empty string, for example when the server closes the channel. `$info[0]` is then null (PHP 5/7) or raises an "Uninitialized string offset" notice for an empty string. In the `false` case the code falls through and ends at the `preg_match` failure without recording any error in `scp_errors`. Add an explicit check before indexing.
+      start_line: 281
+      end_line: 284
+      existing_code: |
+        $info = $this->_receive();
+
+        // per https://goteleport.com/blog/scp-familiar-simple-insecure-slow/ non-zero responses mean there are errors
+        if ($info[0] === chr(1) || $info[0] == chr(2)) {
+      improved_code: |
+        $info = $this->_receive();
+        if ($info === false || $info === '') {
+            $this->_close();
+            return false;
+        }
+
+        // per https://goteleport.com/blog/scp-familiar-simple-insecure-slow/ non-zero responses mean there are errors
+        if ($info[0] === chr(1) || $info[0] === chr(2)) {
+  security_concerns: |
+    No
+```

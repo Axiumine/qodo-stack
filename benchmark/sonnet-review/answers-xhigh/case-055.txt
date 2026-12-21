@@ -1,0 +1,48 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/auth/verify.ts
+      issue_header: |
+        Audience Bypass
+      issue_content: |
+        When `aud` is a single string, `payload.aud?.includes(...)` does a substring match instead of an exact one. A validly signed token from the same issuer with `aud: 'billing-api-staging'` or `'internal-billing-api'` is accepted by the `billing-api` service. The removed `audience` option of `jwt.verify` required an exact match. The tests only use unrelated audience names, so they do not catch this.
+      start_line: 31
+      end_line: 31
+      existing_code: |2
+          if (!payload.aud?.includes(config.auth.audience)) {
+      improved_code: |2
+          if (!payload.aud || !(Array.isArray(payload.aud) ? payload.aud : [payload.aud]).includes(config.auth.audience)) {
+    - relevant_file: |
+        src/auth/verify.ts
+      issue_header: |
+        Masked Errors
+      issue_content: |
+        Every non-expiry failure from `jwt.verify` becomes `invalid_signature`, including a missing or unusable `config.auth.publicKey`. Such a misconfiguration rejects all users with 401, logged only at info level, and never reaches the middleware's 500 error path. Unparseable tokens are also reported as `invalid_signature` instead of `malformed`. The suggested fix needs `createPublicKey` imported from `node:crypto`.
+      start_line: 8
+      end_line: 14
+      existing_code: |2
+          try {
+            decoded = jwt.verify(token, config.auth.publicKey, { algorithms: ['RS256'] })
+          } catch (error) {
+            if (error instanceof jwt.TokenExpiredError) {
+              throw new TokenError('expired', 'token expired')
+            }
+            throw new TokenError('invalid_signature', 'token could not be verified')
+      improved_code: |2
+          const key = createPublicKey(config.auth.publicKey)
+          try {
+            decoded = jwt.verify(token, key, { algorithms: ['RS256'] })
+          } catch (error) {
+            if (error instanceof jwt.TokenExpiredError) {
+              throw new TokenError('expired', 'token expired')
+            }
+            if (!(error instanceof jwt.JsonWebTokenError)) throw error
+            if (error.message === 'jwt malformed') throw new TokenError('malformed', 'token could not be parsed')
+            throw new TokenError('invalid_signature', 'token could not be verified')
+  security_concerns: |
+    Authorization bypass: the new manual audience check in `verifyToken` uses `String.prototype.includes` when `aud` is a string, so tokens issued for a different service whose audience merely contains the configured one (e.g. `billing-api-v2` or `billing-api-sandbox` against `billing-api`) are accepted. Compare audiences exactly.
+```

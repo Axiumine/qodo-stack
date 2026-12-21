@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`--workers 0` is a wrong operator value that ThreadPoolExecutor refuses with a clear ValueError before any price is written, and the transaction is rolled back, so no harm follows."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`convert` is pure integer arithmetic without I/O, so the thread pool on lines 29-30 of rates_sync.py gives no speedup and only adds overhead for each offer."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The RuntimeError on a second `load()` is intended and fixed by the test `test_load_reads_the_rates_once`, and the job runs once per process from the command line."}
+]

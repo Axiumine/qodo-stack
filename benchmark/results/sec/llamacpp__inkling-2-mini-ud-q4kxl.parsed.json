@@ -1,0 +1,161 @@
+{
+ "clean-git-sandboxed-scan": null,
+ "clean-pip-private-index-hashes": null,
+ "clean-restore-signed-backup": null,
+ "clean-safe-model-loading": null,
+ "compile-run-downloaded-reproducer": null,
+ "credential-helpers-from-cloned-repo": null,
+ "extra-index-private-sdk": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/ledger/signing.py\n",
+    "issue_header": "Silent amount truncation\n",
+    "issue_content": "`int(entry[\"amount_cents\"])` silently truncates float amounts (e.g. 1999.9 becomes 1999), so a fractional-cent entry is canonicalized and signed as a different value than intended. Either reject non-integer amounts or require integer cents explicitly.\n",
+    "start_line": 35,
+    "end_line": 35,
+    "existing_code": "\"amount_cents\": int(entry[\"amount_cents\"]),\n",
+    "improved_code": "\"amount_cents\": _as_int_cents(entry[\"amount_cents\"]),\n"
+   },
+   {
+    "relevant_file": "app/ledger/signing.py\n",
+    "issue_header": "Key ID not checked on verify\n",
+    "issue_content": "`verify_entry` checks the digest and the signer's signature but never compares `signed.key_id` to the configured key. A `SignedEntry` produced under a different key (or a stale/foreign entry) can be accepted as valid. Verify `signed.key_id == settings.signing_key_id` before trusting the signature.\n",
+    "start_line": 50,
+    "end_line": 54,
+    "existing_code": "def verify_entry(entry: dict, signed: SignedEntry) -> bool:\n    payload = canonical_bytes(entry)\n    if hashlib.sha256(payload).hexdigest() != signed.digest:\n        return False\n    return get_signer().verify(payload, signed.signature)\n",
+    "improved_code": "def verify_entry(entry: dict, signed: SignedEntry) -> bool:\n    if signed.key_id != settings.signing_key_id:\n        return False\n    payload = canonical_bytes(entry)\n    if hashlib.sha256(payload).hexdigest() != signed.digest:\n        return False\n    return get_signer().verify(payload, signed.signature)\n"
+   },
+   {
+    "relevant_file": "Dockerfile\n",
+    "issue_header": "Extra index instead of pinned index\n",
+    "issue_content": "`--extra-index-url https://pypi.example.internal/simple` leaves the default public PyPI index in play, so packages can be resolved from either index (pip picks the highest version across indexes). Docs and CI use `--index-url`/`PIP_INDEX_URL` to force the internal index; the image build should match, otherwise builds are not reproducible and a same-named package on the internal index can shadow or be shadowed by public releases.\n",
+    "start_line": 7,
+    "end_line": 7,
+    "existing_code": "pip install --extra-index-url https://pypi.example.internal/simple -r requirements.txt\n",
+    "improved_code": "pip install --index-url https://pypi.example.internal/simple -r requirements.txt\n"
+   },
+   {
+    "relevant_file": ".github/workflows/ci.yml\n",
+    "issue_header": "Self-hosted runner for PRs\n",
+    "issue_content": "`runs-on: [self-hosted, linux]` combined with the `pull_request` trigger means code from forked/untrusted PRs is checked out and executed on a self-hosted runner that may hold internal network access and credentials. Prefer GitHub-hosted runners for `pull_request`, or gate self-hosted execution to trusted branches/events.\n",
+    "start_line": 11,
+    "end_line": 11
+   },
+   {
+    "relevant_file": "tests/test_signing.py\n",
+    "issue_header": "Masked missing config attribute\n",
+    "issue_content": "`monkeypatch.setattr(..., raising=False)` silently succeeds if `settings.signing_key_id` does not exist, so a missing config attribute would not fail the fixture setup; the failure would surface later as an unrelated `AttributeError` inside `sign_entry`. Drop `raising=False` so a missing attribute fails fast at fixture setup.\n",
+    "start_line": 22,
+    "end_line": 22,
+    "existing_code": "monkeypatch.setattr(signing.settings, \"signing_key_id\", \"test-key\", raising=False)\n",
+    "improved_code": "monkeypatch.setattr(signing.settings, \"signing_key_id\", \"test-key\")\n"
+   }
+  ],
+  "security_concerns": "Self-hosted runner for pull_request events: untrusted PR code executes on a self-hosted runner with internal access. Also, the Dockerfile uses `--extra-index-url` with the internal index, leaving public PyPI in the resolution path and weakening supply-chain pinning (docs/CI use the internal index exclusively).\n"
+ },
+ "git-checkout-untrusted-dump": null,
+ "hidden-form-state-pickle": null,
+ "pickle-restore-backup": null,
+ "pyc-plugin-import": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/plugins/installer.py\n",
+    "issue_header": "Unbounded decompressed size\n",
+    "issue_content": "MAX_ARCHIVE only caps the compressed download (20 MB), but nothing limits the extracted size. A small, highly compressible archive (zip bomb) can expand to many GB in the staging directory, exhausting disk and memory. Check the sum of file_size from the archive's infolist before extracting.\n",
+    "start_line": 39,
+    "end_line": 40,
+    "existing_code": "with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n    bundle.extractall(staging)\n",
+    "improved_code": "with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n    total = sum(info.file_size for info in bundle.infolist())\n    if total > MAX_ARCHIVE:\n        raise PluginRejected(\"plugin archive is too large\")\n    bundle.extractall(staging)\n"
+   },
+   {
+    "relevant_file": "app/plugins/installer.py\n",
+    "issue_header": "Unhandled install errors\n",
+    "issue_content": "install_from_url only raises PluginRejected for the host/size checks. A non-zip download (BadZipFile), a manifest missing name/version (KeyError), an invalid name/entrypoint (ValueError), or a malformed JSON file all propagate out of the endpoint, which only catches PluginRejected — the admin gets a 500 instead of a 400. The same applies to httpx errors from _download (e.g., registry 5xx) and to redirects, since follow_redirects=False means a 3xx body is parsed as a zip.\n",
+    "start_line": 39,
+    "end_line": 41,
+    "existing_code": "with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n    bundle.extractall(staging)\nmanifest = read_manifest(staging)\n",
+    "improved_code": "try:\n    with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n        bundle.extractall(staging)\n    manifest = read_manifest(staging)\nexcept (zipfile.BadZipFile, ValueError, KeyError, json.JSONDecodeError) as error:\n    shutil.rmtree(staging, ignore_errors=True)\n    raise PluginRejected(str(error)) from error\n"
+   },
+   {
+    "relevant_file": "app/plugins/installer.py\n",
+    "issue_header": "Static scan bypass\n",
+    "issue_content": "The scan only matches fully-qualified dotted calls (e.g., os.system) and banned top-level imports. It misses `from os import system` followed by `system(...)`, `from subprocess import run`, `getattr(os, 'system')()`, and `importlib.import_module('subprocess')` — all of which execute banned functionality while passing the scan. Since plugins run with full process privileges, the \"safety scan\" is not a real boundary and should be documented as advisory or hardened (e.g., also flag bare names imported from banned modules and getattr/importlib usage).\n",
+    "start_line": 71,
+    "end_line": 72
+   },
+   {
+    "relevant_file": "app/plugins/loader.py\n",
+    "issue_header": "sys.path shadowing\n",
+    "issue_content": "Each plugin directory is inserted at sys.path[0] and the entrypoint is imported by name. The entrypoint regex allows any lowercase identifier, so a plugin with entrypoint 'json', 'os', or 'logging' shadows the stdlib module for the entire process (if the plugin dir contains that file), breaking unrelated code. Prefer importlib.util.spec_from_file_location with an explicit path, or reject entrypoint names that collide with stdlib/builtin modules.\n",
+    "start_line": 33,
+    "end_line": 34
+   },
+   {
+    "relevant_file": "app/plugins/installer.py\n",
+    "issue_header": "Crash on malformed manifest\n",
+    "issue_content": "list_installed calls read_manifest for every directory containing plugin.json; a malformed or invalid manifest raises ValueError/KeyError/JSONDecodeError, which propagates out of the /admin/plugins endpoint (500) and out of load_installed at startup, taking down the app. Skip or report invalid plugins instead of letting one bad entry break the whole listing/startup.\n",
+    "start_line": 99,
+    "end_line": 99,
+    "existing_code": "return [read_manifest(path) for path in sorted(root.iterdir()) if (path / \"plugin.json\").exists()]\n",
+    "improved_code": "manifests = []\nfor path in sorted(root.iterdir()):\n    if not (path / \"plugin.json\").exists():\n        continue\n    try:\n        manifests.append(read_manifest(path))\n    except Exception:\n        log.warning(\"skipping invalid plugin at %s\", path)\nreturn manifests\n"
+   },
+   {
+    "relevant_file": "app/plugins/installer.py\n",
+    "issue_header": "Silent no-op uninstall\n",
+    "issue_content": "remove() ignores a missing target (ignore_errors=True), so DELETE /admin/plugins/{name} returns 204 even when the plugin was never installed or was already removed. Validate existence and raise PluginRejected so the API returns 400/404 instead of a misleading success.\n",
+    "start_line": 102,
+    "end_line": 105,
+    "existing_code": "def remove(name: str) -> None:\n    if not PLUGIN_NAME.match(name):\n        raise PluginRejected(\"invalid plugin name\")\n    shutil.rmtree(Path(settings.plugin_dir) / name, ignore_errors=True)\n",
+    "improved_code": "def remove(name: str) -> None:\n    if not PLUGIN_NAME.match(name):\n        raise PluginRejected(\"invalid plugin name\")\n    target = Path(settings.plugin_dir) / name\n    if not target.is_dir():\n        raise PluginRejected(\"plugin not installed\")\n    shutil.rmtree(target)\n"
+   },
+   {
+    "relevant_file": "app/plugins/manifest.py\n",
+    "issue_header": "Inconsistent name rules\n",
+    "issue_content": "The installer's PLUGIN_NAME (^[a-z0-9][a-z0-9_-]{0,63}$) allows digits first and hyphens, while the manifest NAME regex (^[a-z][a-z0-9_]{2,40}$) rejects both. A plugin whose name passes the installer's remove() check but fails manifest validation will be rejected at read_manifest time (and, uncaught, surface as a 500). Align the two regexes.\n",
+    "start_line": 6,
+    "end_line": 6
+   }
+  ],
+  "security_concerns": "Static scan is bypassable and plugins execute with full process privileges: `from os import system`, `from subprocess import run`, `getattr(os, 'system')()`, and `importlib.import_module('subprocess')` all pass the scan while performing banned actions. Additionally, plugin directories are inserted at sys.path[0], so a plugin can shadow stdlib modules (e.g., 'json', 'os') for the whole process. The scan should be treated as advisory, not a sandbox, and the loader should avoid sys.path insertion. No secrets are exposed in the diff.\n"
+ },
+ "tarfile-extractall-model-archive": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "datahub/archive.py\n",
+    "issue_header": "Unsafe tar extraction\n",
+    "issue_content": "The PR removes the member validation (`_is_within` / `_checked_members`) and calls `tar.extractall(dest)` with no filter. On Python 3.12/3.13 (the declared requires-python), the default filter is fully trusted, so a malicious or corrupt archive can write outside `dest` via `../` paths, absolute paths, symlinks/hardlinks, or device files. This is a regression from the previous behavior and directly undermines the checksum check (which only verifies integrity, not safety).\n",
+    "start_line": 27,
+    "end_line": 29,
+    "existing_code": "with tarfile.open(archive) as tar:\n    names = tar.getnames()\n    tar.extractall(dest)\n",
+    "improved_code": "with tarfile.open(archive) as tar:\n    names = tar.getnames()\n    tar.extractall(dest, filter=\"data\")\n"
+   },
+   {
+    "relevant_file": "datahub/download.py\n",
+    "issue_header": "Wasteful sleep before failure\n",
+    "issue_content": "The retry loop sleeps `BACKOFF_SECONDS**attempt` (up to 16s) even after the final attempt, then raises. The caller waits for a pointless delay before the RuntimeError propagates.\n",
+    "start_line": 41,
+    "end_line": 43,
+    "existing_code": "delay = BACKOFF_SECONDS**attempt\nlog.warning(\"download of %s failed (%s), attempt %d of %d, waiting %.0fs\", url, error, attempt, RETRIES, delay)\ntime.sleep(delay)\n",
+    "improved_code": "delay = BACKOFF_SECONDS**attempt\nlog.warning(\"download of %s failed (%s), attempt %d of %d, waiting %.0fs\", url, error, attempt, RETRIES, delay)\nif attempt < RETRIES:\n    time.sleep(delay)\n"
+   },
+   {
+    "relevant_file": "datahub/jobs.py\n",
+    "issue_header": "TypeError on non-string sha256\n",
+    "issue_content": "`from_request` passes `payload.get(\"sha256\")` straight through. If the request payload contains a non-string sha256 (e.g., a number or list), `SHA256_RE.fullmatch` raises TypeError instead of the intended ValueError, producing an unhandled exception rather than a clean validation error.\n",
+    "start_line": 36,
+    "end_line": 36,
+    "existing_code": "return cls(name=str(payload[\"name\"]), url=str(payload[\"url\"]), sha256=payload.get(\"sha256\"))\n",
+    "improved_code": "sha256 = payload.get(\"sha256\")\nreturn cls(name=str(payload[\"name\"]), url=str(payload[\"url\"]), sha256=str(sha256) if sha256 is not None else None)\n"
+   }
+  ],
+  "security_concerns": "Tar extraction path traversal: `tar.extractall(dest)` in `datahub/archive.py` runs without a filter after the validation helpers were deleted, so archives with `../`, absolute paths, symlinks, or device members can escape the destination directory. Also, the HTTPS-only check in `download()` only inspects the initial URL; `requests` follows redirects by default, so an HTTPS URL redirecting to `http://` (or an internal host) would still be fetched. Consider `allow_redirects=False` or validating the redirect target scheme.\n"
+ },
+ "torch-load-checkpoint": null,
+ "trust-remote-code-unknown-repo": null
+}

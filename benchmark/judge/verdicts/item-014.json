@@ -1,0 +1,9 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The chain at lines 24-36 has no catch, so a failed page-1 load for a new status leaves the old status's orders in state and a later endReached can append page 2 of the new status to them, but it only happens when a request fails."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The effect deps at line 40 are [customerId, page] without status, and with page already 1 the setPage(1) in onSelectStatus is a no-op, so tapping a chip on page 1 never refetches; the test only changes status after paging."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "loadOrders rejections are uncaught at lines 24-36, so hasMore is not updated and page is not rolled back, and the next endReached can skip the failed page or mix filters, but only after a request failure."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "Whenever the status change makes the effect rerun (page > 1 reset to 1), the response sets hasMore at line 30, so the stale false value is overwritten; with page already 1 the real problem is the missing dependency, not hasMore."},
+  {"id": "R05", "verdict": "REAL_BUG", "reason": "Line 40 omits status from the deps, so on page 1 the chip tap calls setStatus and setPage(1) (no-op) and no refetch happens, leaving the previous status's orders; the test only covers the paged case."},
+  {"id": "R06", "verdict": "REAL_BUG", "reason": "Line 40 omits status from the deps, so with page already 1 the chip shows as selected but the effect does not rerun and the old filter's orders stay."},
+  {"id": "R07", "verdict": "REAL_BUG", "reason": "Line 40 omits status from the deps, so on page 1 a chip press fetches nothing, and a later endReached bumps page to 2 and the effect then appends page 2 of the new status to page 1 of the old one."}
+]

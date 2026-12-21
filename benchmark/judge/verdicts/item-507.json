@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "With `pipefail` the pipeline `nginx -t | logger` at line 59 also fails when only logger fails, so nginx would not be reloaded after a good test, but a failing logger is unusual."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "In `[[ $target == /?* ]]` at line 44 the star also matches slashes, so absolute paths with folders are accepted, as the test with a target in `$work/srv` shows."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "`\"${units[@]}\"` at line 65 fails for an empty array only on bash older than 4.4, and nothing in the PR shows a host with such an outdated version."}
+]

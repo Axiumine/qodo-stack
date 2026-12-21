@@ -1,0 +1,27 @@
+[
+ {
+  "id": "R01",
+  "verdict": "NOT_A_BUG",
+  "reason": "attempt <= retries is unchanged and gives one initial attempt plus retries, and retries 0 yields exactly one attempt, so there is no off-by-one."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_BUG",
+  "reason": "options.retries || 3 turns retries: 0 into 3 (line 8), contradicting the doc comment and retrying non-idempotent calls."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "Changing ?? to || makes retries: 0 fall back to 3, so callers cannot disable retries."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "|| treats 0 as falsy so retries: 0 becomes 3, breaking the documented behavior."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_BUG",
+  "reason": "The ?? to || change makes an explicit retries: 0 retry up to 3 times, duplicating side effects of POST/PUT."
+ }
+]

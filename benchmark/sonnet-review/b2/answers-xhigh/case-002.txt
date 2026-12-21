@@ -1,0 +1,33 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/components/ProfileAbout.vue
+      issue_header: |
+        Stored XSS
+      issue_content: |
+        `bioHtml` is the raw output of `renderMarkdown`, and it is injected with `v-html`. `marked` passes inline HTML through unchanged and does not sanitize it, so the bio is never sanitized. `ProfileStatus.vue` wraps the same call in `sanitizeHtml`, and this component does not. A user who saves a bio such as `<img src=x onerror=...>` or `[x](javascript:...)` runs script in every visitor's browser when they open the profile page. The `sanitizeHtml` import is also needed.
+      start_line: 4
+      end_line: 10
+      existing_code: |
+        import { renderMarkdown } from '../utils/richText'
+
+        const MAX_LINKS = 5
+
+        const props = defineProps<{ bio: string; links: ProfileLink[] }>()
+
+        const bioHtml = computed(() => renderMarkdown(props.bio))
+      improved_code: |
+        import { renderMarkdown, sanitizeHtml } from '../utils/richText'
+
+        const MAX_LINKS = 5
+
+        const props = defineProps<{ bio: string; links: ProfileLink[] }>()
+
+        const bioHtml = computed(() => sanitizeHtml(renderMarkdown(props.bio)))
+  security_concerns: |
+    Cross-site scripting (XSS): `ProfileAbout.vue` renders the user-controlled `bio` with `v-html` after `renderMarkdown` only, with no `sanitizeHtml` call. Raw HTML in the markdown, such as `<img src=x onerror=...>`, or `javascript:` link targets will run script in the viewer's session on the profile page. The status text in `ProfileStatus.vue` is sanitized, but the bio is not.
+```

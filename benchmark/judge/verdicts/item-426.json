@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The locale comes from `navigator.language` (CommentThread.vue lines 8-10), which is a valid tag, and no caller is shown that passes a malformed one."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "`RawComment.author` is declared as an object or null, and comments.ts line 25 handles null; an omitted field contradicts the shown type and is speculation."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The store hunk ends right after `load` at line 50 and shows only part of the actions, so the absence of `post` is assumed and not visible in the diff."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "`created_at` is typed as a string timestamp from the API, and nothing in the PR shows a missing or malformed value reaching comments.ts line 23."}
+]

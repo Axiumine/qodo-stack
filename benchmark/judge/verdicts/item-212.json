@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "DirEntry.is_dir returns False for an entry that has vanished, an unreadable root leaves nothing to prune, and the docstring promises to go on only after failed deletions."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "The cron line pipes into logger, so the deliberate exit status 1 is lost and failures appear only in syslog, a small monitoring gap."}
+]

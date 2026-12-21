@@ -1,0 +1,14 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "Line 31 calls payload.aud?.includes on a string aud, which is a substring match, so aud 'billing-api-x' passes for audience 'billing-api'; the removed jwt.verify audience option matched exactly."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Line 31 uses String.prototype.includes when aud is a string, accepting validly signed tokens for 'billing-api-admin' or 'legacy-billing-api'; the old exact-match audience option was removed and the tests only use unrelated audiences."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "A space-delimited string scope is the standard OAuth/JWT form and the tests use it; the array or 'scopes' claim case is speculation about an unshown identity provider."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "Line 31 does a substring check on a string aud, so 'billing-api-evil' or 'xbilling-api' is accepted as valid for this service."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "The catch at lines 10-15 maps every non-expiry error, including a missing or invalid publicKey, to TokenError('invalid_signature'), which gives 401 logged at info and never reaches the 500 path; this is a real but limited diagnostics and misclassification issue."},
+  {"id": "R06", "verdict": "REAL_BUG", "reason": "Lines 31-33 do a substring match on a string aud, so 'billing-api-legacy' or 'v1-billing-api' passes the audience check and requireAuth accepts the token (audience confusion)."},
+  {"id": "R07", "verdict": "NOT_A_BUG", "reason": "Declaring req.user as required is a common augmentation pattern; a crash needs routes not shown reading req.user without requireAuth, so no failing case follows from the diff."},
+  {"id": "R08", "verdict": "NOT_A_BUG", "reason": "The 500 response on line 28 is the last statement in the catch block and the function, so nothing runs after it and a missing return has no effect."},
+  {"id": "R09", "verdict": "REAL_MINOR", "reason": "Lines 10-15 report every non-expiry jwt.verify failure, including malformed tokens, as 'invalid_signature', so the 'malformed' code is never used for malformed tokens and clients get a misleading reason; no security impact."},
+  {"id": "R10", "verdict": "REAL_MINOR", "reason": "Lines 10-15 map malformed tokens and NotBeforeError to 'invalid_signature' instead of 'malformed', which is an inaccurate reason field that makes debugging harder; the remark itself notes it is minor."},
+  {"id": "R11", "verdict": "REAL_MINOR", "reason": "Lines 10-15 turn nbf, unparseable-token and key-misconfiguration errors into 'invalid_signature', so a broken publicKey yields 401 at info level without the original error instead of the 500 and logger.error path."},
+  {"id": "R12", "verdict": "REAL_BUG", "reason": "Line 31 does a substring match on a string aud, so a validly signed token with 'billing-api-staging' or 'internal-billing-api' is accepted; the removed jwt.verify audience option was exact."}
+]

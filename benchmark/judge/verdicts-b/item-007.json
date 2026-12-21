@@ -1,0 +1,11 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "isBlockedV6 (lines 57-60) only tests fc00::/7 and fe80::/10, so ff02::1, fec0::1 and 64:ff9b::a9fe:a9fe return false; the NAT64/6to4 path to metadata needs a specific network setup, so impact is limited."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "resolvePublicAddress returns only records[0] (line 100) and the pinned lookup offers just that one address, so a dual-stack host whose first answer is unreachable fails with no fallback."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "nextBatch (lines 21-32) is a plain SELECT with no claim or lock, so concurrent or overlapping runs would redeliver the same rows; whether runs overlap depends on a scheduler not shown."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "redeliverPending awaits each delivery in a for loop (lines 91-93), so slow endpoints delay the rest of the batch; this is a real throughput limit but with limited consequence."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "nextBatch (lines 21-32) selects pending rows without claiming them, so overlapping runs or several instances can send the same webhook twice; whether they overlap depends on a scheduler not shown."},
+  {"id": "R06", "verdict": "REAL_MINOR", "reason": "readLimited at line 150 runs under the same abort signal and is not wrapped in try/catch, so a body stall or reset after a 2xx header throws and the status is lost, but this needs an unusual receiver."},
+  {"id": "R07", "verdict": "REAL_MINOR", "reason": "isBlockedV4 (lines 29-38) does not block 192.0.0.0/24 or 198.18.0.0/15, so those addresses count as public; the gap is real but they are special-purpose ranges that are rarely used as targets."},
+  {"id": "R08", "verdict": "REAL_MINOR", "reason": "isBlockedV6 (lines 57-60) lets NAT64 64:ff9b::/96, 6to4, multicast and site-local addresses through, but reaching the IPv4 metadata service needs NAT64 routing on the host."},
+  {"id": "R09", "verdict": "REAL_MINOR", "reason": "AbortSignal.timeout at line 148 also covers the body read at line 150, which can throw and discard the status, so deliver() retries an already accepted webhook; this needs a receiver that stalls its body."}
+]

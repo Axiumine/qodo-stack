@@ -1,0 +1,22 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/components/clients/ClientNotes.tsx
+      issue_header: |
+        Stale Edit State
+      issue_content: |
+        The edit form is created once with `defaultValues: { body: note.body }` and, because react-hook-form keeps values of unmounted fields, it keeps whatever body it last held. It is only resynced with the `note` prop in `cancel`. If the body shown above changes outside this form (another admin edited the note and the list was then refetched by `onChanged`, for example), clicking "Edit" opens the textarea with the old text instead of the displayed text. Saving then silently overwrites the newer body with the stale one. Resetting the form to the current `note.body` when entering edit mode avoids this.
+      start_line: 141
+      end_line: 141
+      existing_code: |
+        setEditing(true)
+      improved_code: |
+        reset({ body: note.body })
+        setEditing(true)
+  security_concerns: |
+    No
+```

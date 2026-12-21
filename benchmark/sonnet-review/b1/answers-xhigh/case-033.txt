@@ -1,0 +1,29 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/@dicebear/converter/src/utils/svg.ts
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `getMetadata` uses a default `XMLParser`, which converts purely numeric tag text (for example `<dc:title>2024</dc:title>` or `<dc:creator>1984</dc:creator>`) into a JS `number`. `sanitizeMetadataValue` only accepts strings, so these values now silently become `undefined`. Before this PR the value was passed through. This only affects values that look numeric, but they are lost with no warning. Convert numbers to strings before the type check.
+      start_line: 46
+      end_line: 48
+      existing_code: |
+        if (typeof value !== 'string' || value.length === 0) {
+          return undefined;
+        }
+      improved_code: |
+        if (typeof value === 'number') {
+          value = String(value);
+        }
+
+        if (typeof value !== 'string' || value.length === 0) {
+          return undefined;
+        }
+  security_concerns: |
+    No
+```

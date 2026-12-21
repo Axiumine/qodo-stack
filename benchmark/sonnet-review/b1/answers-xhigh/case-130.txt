@@ -1,0 +1,47 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        phpseclib/File/ASN1.php
+      issue_header: |
+        Possible Regression
+      issue_content: |
+        The Object Identifier size limit is lowered from 4096 to 128 bytes, while the adjacent comment still links to the JDK source that defines the 4096-byte limit. Any OID whose encoded content is between 129 and 4096 bytes was accepted before and now makes `_decodeOID()` return `false`, so those structures silently fail to decode. Typical OIDs are far shorter, so this only affects unusually long identifiers, but nothing in the PR explains deviating from the referenced limit.
+      start_line: 1285
+      end_line: 1286
+      existing_code: |
+        if ($len > 128) {
+            //user_error('Object Identifier size is limited to 128 bytes');
+      improved_code: |
+        if ($len > 4096) {
+            //user_error('Object Identifier size is limited to 4096 bytes');
+    - relevant_file: |
+        phpseclib/Net/SCP.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        When the status byte is found at the end of a data chunk, the recorded error message is built with `substr($data, 1)`. That starts at the second byte of the chunk, not right after the status byte, which sits at `$offset`. The error string therefore contains up to a chunk of file contents (often binary) followed by the real message. This happens whenever the server appends a warning or error after the last data bytes in the same packet. Only the first-packet error path above uses the correct offset.
+      start_line: 330
+      end_line: 330
+      existing_code: |
+        $this->scp_errors[] = "$type: " . substr($data, 1);
+      improved_code: |
+        $this->scp_errors[] = "$type: " . substr($data, $offset + 1);
+    - relevant_file: |
+        phpseclib/Net/SCP.php
+      issue_header: |
+        Unchecked Return
+      issue_content: |
+        `_receive()` can return `false` (the transfer loop below checks for that) or a non-string such as `true` when the channel closes, and it can also return an empty string. Indexing `$info[0]` on those values raises a notice or warning on PHP 7.4+ ("Trying to access array offset on value of type bool", or an uninitialized string offset). The following `preg_match` still fails and `get()` returns `false`, but under an error handler that turns notices into exceptions (common in frameworks) `get()` throws instead. This is triggered, for example, when `scp` is missing on the remote host and the channel closes without data. The check also mixes `===` and `==` for the two status bytes.
+      start_line: 284
+      end_line: 284
+      existing_code: |
+        if ($info[0] === chr(1) || $info[0] == chr(2)) {
+      improved_code: |
+        if (is_string($info) && $info !== '' && ($info[0] === chr(1) || $info[0] === chr(2))) {
+  security_concerns: |
+    No
+```

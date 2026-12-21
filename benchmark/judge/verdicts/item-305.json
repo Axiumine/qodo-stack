@@ -1,0 +1,3 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`back()` on lines 69-72 clears `errors` but not `submitError`, and the view shows `submitError` outside the step fieldsets, so the old alert stays until the next submit; the effect is cosmetic."}
+]

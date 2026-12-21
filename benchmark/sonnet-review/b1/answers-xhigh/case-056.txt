@@ -1,0 +1,75 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/modules/acroform.js
+      issue_header: |
+        PDF Injection
+      issue_content: |
+        The `appearanceState` setter now concatenates the raw value into the PDF name (`"/" + value`) with no `pdfEscapeName` call and no coercion. If an application passes user-controlled text, for example `field.appearanceState = "Off /AA << /S /JavaScript /JS (...) >>"`, the extra keys are written into the field dictionary of the generated PDF. `null`/`undefined` also become `/null`/`/undefined`, and a value that already starts with `/` gets a doubled slash. This removes the escaping that previously protected the output.
+      start_line: 2316
+      end_line: 2316
+      existing_code: |
+        _AS = "/" + value;
+      improved_code: |
+        var name = value === undefined || value === null ? "" : value.toString();
+        if (name.substr(0, 1) === "/") {
+          name = name.substr(1);
+        }
+        _AS = "/" + pdfEscapeName(name);
+    - relevant_file: |
+        src/modules/acroform.js
+      issue_header: |
+        PDF Injection
+      issue_content: |
+        The `AcroFormChildClass` `AS` setter stores the value as-is. The old code stripped a leading `/`, escaped the name with `pdfEscapeName` and added the `/` prefix. Now `AS = "Off"` is serialized as `/AS Off`, which is not a valid PDF name, and a value containing delimiters or whitespace is written unescaped into the field dictionary, so a caller-controlled string can inject arbitrary keys. Setting `AS` to `undefined` or `null` also makes the `appearanceState` getter throw a `TypeError` on `_AS.substr`.
+      start_line: 2299
+      end_line: 2299
+      existing_code: |
+        _AS = value;
+      improved_code: |
+        var name = value === undefined || value === null ? "" : value.toString();
+        if (name.substr(0, 1) === "/") {
+          name = name.substr(1);
+        }
+        _AS = "/" + pdfEscapeName(name);
+    - relevant_file: |
+        src/modules/acroform.js
+      issue_header: |
+        PDF Injection
+      issue_content: |
+        The `AcroFormButton` `AS` setter has the same regression. The value is no longer normalized to a `/Name` or escaped with `pdfEscapeName`. A name without a leading slash produces an invalid `/AS` entry, and untrusted text containing PDF delimiters can add arbitrary entries to the button's dictionary.
+      start_line: 2146
+      end_line: 2146
+      existing_code: |
+        _AS = value;
+      improved_code: |
+        var name = value === undefined || value === null ? "" : value.toString();
+        if (name.substr(0, 1) === "/") {
+          name = name.substr(1);
+        }
+        _AS = "/" + pdfEscapeName(name);
+    - relevant_file: |
+        src/modules/fileloading.js
+      issue_header: |
+        Allowlist Bypass
+      issue_content: |
+        The trailing-separator check only tests `path.sep`. On Windows `path.sep` is `\`, so the common forward-slash pattern `"./fonts/*"` is not recognized as a directory prefix. `resolved` then stays `C:\app\fonts` without a trailing separator, and `url.startsWith(resolved)` also allows sibling paths such as `C:\app\fonts-private\secret.ttf`. This widens the allowlist beyond the intended directory, on Windows only.
+      start_line: 160
+      end_line: 160
+      existing_code: |
+        if (fixedPart.endsWith(path.sep) && !resolved.endsWith(path.sep)) {
+      improved_code: |
+        if ((fixedPart.endsWith(path.sep) || fixedPart.endsWith("/")) && !resolved.endsWith(path.sep)) {
+    - relevant_file: |
+        src/modules/fileloading.js
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `url` is canonicalized with `fs.realpathSync`, but the `allowFsRead` entries are only passed through `path.resolve`. If an allowed entry goes through a symlink (for example `/tmp/...` on macOS, which resolves to `/private/tmp/...`, or a symlinked deploy directory), neither the exact match nor the `startsWith` prefix match can succeed. Reads of files that are explicitly allowed are then rejected with "Permission denied". This fails closed, so it is not a security hole, but it breaks valid configurations. Resolve the allowed entry (or its fixed prefix) with `realpathSync` before comparing.
+      start_line: 165
+      end_line: 165
+  security_concerns: |
+    PDF injection: the `AS` setters (`AcroFormButton`, `AcroFormChildClass`) and the `appearanceState` setter no longer escape the value with `pdfEscapeName`. Unescaped user-controlled text, for example `"Off /AA << /S /JavaScript ... >>"`, is written straight into the generated PDF's field dictionary. It can add arbitrary entries such as JavaScript or action dictionaries.

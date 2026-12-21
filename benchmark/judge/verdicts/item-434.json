@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "ProfileAbout.vue line 10 feeds `renderMarkdown(props.bio)` into v-html without `sanitizeHtml`, and marked keeps raw HTML, so a bio can run script in a viewer's browser."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The user-written bio reaches `v-html` at ProfileAbout.vue line 17 unsanitized, unlike the status in ProfileStatus.vue, which is stored XSS."}
+]

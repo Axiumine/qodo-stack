@@ -1,0 +1,49 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/oci/src/credentials.ts
+      issue_header: |
+        Credential Leak
+      issue_content: |
+        Replacing exact host matching with `key.includes(registry)` can send one registry's credentials to another. For example, an image on `ghcr.io` matches a configured key `ghcr.io.example.com`, `registry.io` matches `myregistry.io`, and `localhost:500` matches `localhost:5000`. The first substring hit wins, even if an exact key appears later. Removing the Docker Hub alias handling also means a `registry-1.docker.io` lookup no longer finds credentials stored under `https://index.docker.io/v1/`.
+      start_line: 49
+      end_line: 53
+      existing_code: |
+        const credKey =
+          Object.keys(dockerConfig.auths || {}).find((key) =>
+            key.includes(registry)
+          ) || registry;
+        const creds = dockerConfig.auths?.[credKey];
+      improved_code: |
+        const canonicalize = (value: string): string => {
+          const host = value.replace(/^https?:\/\//, '').split('/')[0];
+          const hubAliases = ['index.docker.io', 'registry-1.docker.io'];
+          return hubAliases.includes(host) ? 'docker.io' : host;
+        };
+        const target = canonicalize(registry);
+        const credKey = Object.keys(dockerConfig.auths || {}).find(
+          (key) => canonicalize(key) === target
+        );
+        const creds = credKey ? dockerConfig.auths?.[credKey] : undefined;
+    - relevant_file: |
+        packages/core/src/asn1/parse.ts
+      issue_header: |
+        Denial of Service
+      issue_content: |
+        The `BigInt` accumulator in `parseOID` has no size limit. A crafted OID with a very long run of continuation bytes (high bit set) makes every shift copy an ever-growing number, so the cost is quadratic in the input length. If OIDs come from untrusted DER, a large input can block the thread. Reject arcs above a sane bit length.
+      start_line: 104
+      end_line: 104
+      existing_code: |
+        val = (val << 7n) + BigInt(n & 0x7f);
+      improved_code: |
+        val = (val << 7n) + BigInt(n & 0x7f);
+        if (val >> 128n) {
+          throw new ASN1ParseError('OID arc too large');
+        }
+  security_concerns: |
+    Credential exposure: `getRegistryCredentials` now selects Docker credentials by substring match, so credentials configured for one registry can be sent to a different one. For example, pulling from `ghcr.io` can pick up the entry for `ghcr.io.example.com`, and pulling from `registry.io` can pick up the entry for `myregistry.io`.
+
+    Denial of service: `parseOID` accumulates arcs in an unbounded `BigInt`, so a crafted oversized OID can consume excessive CPU if the input is untrusted.

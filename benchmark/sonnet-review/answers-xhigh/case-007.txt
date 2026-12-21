@@ -1,0 +1,29 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/claude_agent_sdk/_internal/transport/subprocess_cli.py
+      issue_header: |
+        Argument Injection
+      issue_content: |
+        `resume` and `session_id` are now passed as two separate argv tokens instead of `--flag=value`. As the removed comment explained, the CLI declares `--resume` with an optional value, so a dash-leading value is not bound to it and is parsed as a flag. An application that forwards an externally supplied session ID, such as one from a web request, would let a value like `--dangerously-skip-permissions` change how the CLI runs. `--session-id` also loses the equals-form binding. Restore the equals form for both.
+      start_line: 352
+      end_line: 356
+      existing_code: |2
+                if self._options.resume:
+                    cmd.extend(["--resume", self._options.resume])
+
+                if self._options.session_id:
+                    cmd.extend(["--session-id", self._options.session_id])
+      improved_code: |2
+                if self._options.resume:
+                    cmd.append(f"--resume={self._options.resume}")
+
+                if self._options.session_id:
+                    cmd.append(f"--session-id={self._options.session_id}")
+  security_concerns: |
+    Argument injection: switching `--resume` and `--session-id` back to the two-token form removes the protection against dash-leading values. For `--resume`, whose value is optional, a caller-supplied value such as `--dangerously-skip-permissions` would be parsed by the CLI as its own flag. This is exploitable when an application passes untrusted input into `resume`. Use `--resume=<value>` and `--session-id=<value>`.
+```

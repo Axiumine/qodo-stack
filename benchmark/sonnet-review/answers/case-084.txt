@@ -1,0 +1,52 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        application/Table/JobFileTable.php
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        For catalog versions below 1016, `$filename` is now interpolated directly into the WHERE clause, replacing the bound `:filename` parameter. A crafted search string can alter the query and read other catalog data. An ordinary filename containing `'` also causes an SQL error.
+      start_line: 64
+      end_line: 64
+      existing_code: |
+        $where[] = "(Filename.Name LIKE '%$filename%' OR Path.Path LIKE '%$filename%' OR concat(Path.Path, '', Filename.Name) = '$filename')";
+      improved_code: |
+        $this->addParameter('filename', '%'.$filename.'%');
+        $where[] = "(Filename.Name LIKE :filename OR Path.Path LIKE :filename OR concat(Path.Path, '', Filename.Name) = :filename)";
+    - relevant_file: |
+        application/Table/JobFileTable.php
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        The branch for newer catalogs has the same problem: `$filename` is concatenated into the SQL instead of being bound. This allows injection through the file search, and names containing `'` break the query.
+      start_line: 87
+      end_line: 87
+      existing_code: |
+        $where[] = "(File.Filename LIKE '%$filename%' OR Path.Path LIKE '%$filename%' OR concat(Path.Path, '', File.Filename) = '$filename')";
+      improved_code: |
+        $this->addParameter('filename', '%'.$filename.'%');
+        $where[] = "(File.Filename LIKE :filename OR Path.Path LIKE :filename OR concat(Path.Path, '', File.Filename) = :filename)";
+    - relevant_file: |
+        application/Controller/VolumesController.php
+      issue_header: |
+        Expiry Display
+      issue_content: |
+        A `Full` or `Used` volume whose retention has already elapsed is not handled. The text always says "in N day(s)": with Carbon 2, `diffInDays` returns an absolute value, so an expired volume looks like it expires in the future; with Carbon 3, it shows a negative count.
+      start_line: 197
+      end_line: 199
+      existing_code: |
+        $volume['expire'] =
+            $volumeExpiration->format($dateTimeFormatShort) .
+            ' (in ' . (int) Carbon::now()->diffInDays($volumeExpiration) . ' day(s) )';
+      improved_code: |
+        $days = (int) Carbon::now()->diffInDays($volumeExpiration, false);
+        $volume['expire'] =
+            $volumeExpiration->format($dateTimeFormatShort) .
+            ($volumeExpiration->isPast() ? ' (expired)' : ' (in ' . $days . ' day(s) )');
+  security_concerns: |
+    SQL injection: in `getJobFiles`, both catalog-version branches now embed `$filename` directly in quoted SQL literals, replacing the previous bound parameter. A value such as `x') OR 1=1 -- ` can break out of the literal and the parentheses, bypassing the `File.JobId` restriction and potentially exposing other data. Restore parameter binding.
+```

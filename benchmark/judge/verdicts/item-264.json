@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`CsvValue` excludes undefined and `STATUS_LABELS` is a complete Record over the declared status union, so the case needs an API value that the PR gives no sign of."},
+  {"id": "R02", "verdict": "STYLE", "reason": "The raw byte order mark on csv.ts line 27 works, and the test on `charCodeAt(0)` would catch its loss, so writing it as an escape is only a readability preference."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`collectOrders` has no unmount or abort check, so after the user leaves the view the loop goes on fetching and `downloadText` still starts a download."}
+]

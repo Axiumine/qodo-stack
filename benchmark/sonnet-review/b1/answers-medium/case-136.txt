@@ -1,0 +1,33 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        migrations/20260829000000-account-lifecycle-fields.js
+      issue_header: |
+        Rollback Fails
+      issue_content: |
+        `down` runs `unsetLifecycle` while the validator from `up` is still installed. That validator has `dependencies: { disabled: ['disabledReason'] }`. The `$unset` removes `disabledReason` but leaves `disabled: true`, so the updated document fails validation. Any suspended account that carries a reason, which is what `up` requires, therefore makes the `updateMany` fail with a document validation error. The rollback aborts on the first such document and leaves the collection partly unset. The comment says "fields first" is the only order that works. That is wrong for this dependency rule. Run the unset with `bypassDocumentValidation: true`, or install the old validator first.
+      start_line: 113
+      end_line: 117
+      existing_code: |
+        const unsetLifecycle = async (db, collection) => {
+          await db
+            .collection(collection)
+            .updateMany({}, { $unset: Object.fromEntries(ADDED_PATHS.map((path) => [path, ''])) });
+        };
+      improved_code: |
+        const unsetLifecycle = async (db, collection) => {
+          await db
+            .collection(collection)
+            .updateMany(
+              {},
+              { $unset: Object.fromEntries(ADDED_PATHS.map((path) => [path, ''])) },
+              { bypassDocumentValidation: true }
+            );
+        };
+  security_concerns: |
+    No
+```

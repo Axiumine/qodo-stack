@@ -1,0 +1,50 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/kit/src/exports/internal/index.js
+      issue_header: |
+        Removed Validation
+      issue_content: |
+        The constructor no longer checks that `location` can be used as an HTTP header value. A `Redirect` built with a location containing invalid header characters (for example non-Latin1 characters or newlines) is now created without any error. The failure only appears later, when the response headers are built, as a generic `TypeError` from `Headers`. The error then no longer points at the `redirect()` call, and the clear "Invalid redirect location ..." message is gone. This change is unrelated to the typing change in the PR title and description, so it looks accidental. Restore the check unless the removal is intentional.
+      start_line: 29
+      end_line: 31
+      existing_code: |
+        	constructor(status, location) {
+        		this.status = status;
+        		this.location = location;
+      improved_code: |
+        	constructor(status, location) {
+        		try {
+        			new Headers({ location });
+        		} catch {
+        			throw new Error(
+        				`Invalid redirect location ${JSON.stringify(location)}: ` +
+        					'this string contains characters that cannot be used in HTTP headers'
+        			);
+        		}
+
+        		this.status = status;
+        		this.location = location;
+    - relevant_file: |
+        packages/kit/src/exports/public.d.ts
+      issue_header: |
+        Type Regression
+      issue_content: |
+        Wrapping the checks in `[T] extends [...]` stops them from distributing. For an optional array field such as `T = string[] | undefined`, the earlier `NonNullable<T> extends ...` branch does not match, and `[T] extends [string[] | File[]]` and `[T] extends [Array<infer U>]` now fail too, because `undefined` is part of `T`. The type falls through to the object branch. Optional array fields then get the keys of `string[]` (`length`, `push`, ...) instead of `RemoteFormField<T> & { [K in number]: ... }`. Previously the union distributed and the array member was handled correctly. Use `NonNullable<T>` inside the tuple checks, or keep distribution for these branches.
+      start_line: 2017
+      end_line: 2019
+      existing_code: |
+        				[T] extends [string[] | File[]]
+        				? RemoteFormField<T> & { [K in number]: RemoteFormField<T[number]> }
+        				: [T] extends [Array<infer U>]
+      improved_code: |
+        				[NonNullable<T>] extends [string[] | File[]]
+        				? RemoteFormField<T> & { [K in number]: RemoteFormField<NonNullable<T>[number]> }
+        				: [NonNullable<T>] extends [Array<infer U>]
+  security_concerns: |
+    No
+```

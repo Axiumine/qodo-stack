@@ -1,0 +1,14 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Line 41 expands ${{ github.event.pull_request.title }} straight into the github-script source, so a title containing a double quote runs arbitrary JS with a token that has pull-requests: write."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "labeler's sync-labels only removes labels that are defined in labeler.yml, so type:*, breaking and manually added labels are not stripped; the claim misreads the option."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "The line 26 regex omits test, ci and perf, which triage.js accepts, so branches like perf/x get a spurious but non-failing warning."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "additions and deletions are always set in the pull_request payload this workflow triggers on, so the empty-value case is speculation with no failing path shown."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "Line 41 templates the attacker-controlled PR title into a JS string literal, allowing code execution with the job token; the env/process.env fix is correct."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "The title is expanded into the script at line 41, so a quote breaks out of the string for code execution, and an ordinary title like fix: handle \"empty\" cart causes a SyntaxError."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "The step only calls addLabels and the workflow now reruns on edited, so retitling feat!: x to fix: x leaves type:feat and breaking, and sync-labels does not manage labels absent from labeler.yml; impact is limited to stale labels."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "The ${{ }} expansion at line 41 injects the title into JS source, so a quote allows code execution and a title with quotes fails the job with a SyntaxError."},
+{"id": "R09", "verdict": "NOT_A_BUG", "reason": "String(null) gives 'null', which does not match the CONVENTIONAL regex, so classify still returns 'unknown'; the claimed wrong result does not occur."},
+{"id": "R10", "verdict": "REAL_MINOR", "reason": "Lines 52-59 only add labels while the workflow now reruns on edited, so a retitle leaves stale type:feat and breaking labels next to the new one; impact is limited to stale labels."},
+{"id": "R11", "verdict": "REAL_MINOR", "reason": "The branch regex at line 26 lacks test, ci and perf that triage.js accepts, so a branch like ci/setup-ci produces a spurious warning; it does not fail the job."},
+{"id": "R12", "verdict": "REAL_BUG", "reason": "Line 41 interpolates the PR title into a JS string literal, so a crafted title executes arbitrary code in the runner; using context.payload.pull_request.title avoids it."}
+]

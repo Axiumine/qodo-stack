@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "pricing.ts line 23 has no upper limit while service.ts line 54 casts the prices to `int[]`, so a value above 2147483647 gives a 500 instead of a 400."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`bulkUpdatePrices` at service.ts lines 45-60 never calls `invalidateMany`, so `getProduct` keeps serving the old prices from Redis for up to an hour."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The UPDATE with a FROM subquery of two unnest calls of equal length at lines 52-55 is valid PostgreSQL, and the remark names no concrete error."}
+]

@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "pushToken.ts lines 84-86 only log a failed registration and the effect runs once per user id, so a transient failure leaves the device without push until the next app start."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The effect returns at line 73 when the user signs out and nothing shown removes the device token, so the old account's notifications can still reach the device, though the sign-out code is not visible."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "`getExpoPushTokenAsync` resolves to an object with a `data` string, so `token.data` at line 59 is correct."}
+]

@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "In a shell case pattern `0?*` means 0 followed by one or more characters, so 012 and 0123 are rejected by lib.sh line 16."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "The EXIT trap (line 28) does not run on SIGKILL or power loss and rotate never matches .staging.* directories, so a hard-killed run leaks its partial dump."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "mapfile reads from process substitution at lines 48-49, so a find failure is not seen by set -e and rotation is skipped with a success exit, under unlikely conditions."}
+]

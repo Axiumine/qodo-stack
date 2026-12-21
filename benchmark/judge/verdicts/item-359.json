@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "TaskColumn.vue line 16 copies `query` out of the `props` object, so the computed on line 18 keeps the initial empty string and typing in the filter box changes nothing."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`const { status, query } = props` takes a plain copy of `query`, so `visible` is not computed again when the user types and the filter does not work."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The request sends only `{ status }`, and nothing in the PR shows that the server changes `position`, so a wrong order after the move depends on backend behaviour that is not shown."}
+]

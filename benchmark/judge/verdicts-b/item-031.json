@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "getopts accepts an empty OPTARG so line 68 sets DEPLOY_PATH to empty, and line 49 then runs rsync --delete against \"$DEPLOY_HOST:/\" with no validation; real but needs an explicit empty -p value."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The script only calls addLabels (lines 34-43) and never removes 'breaking', and the workflow also runs on 'edited', so changing feat!: to feat: leaves a stale label; low impact."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Same mechanism as R01: -p \"\" sets DEPLOY_PATH empty at line 68 (the :- default at line 9 is already past), so upload at line 49 syncs with --delete to host:/; real but needs an unusual empty argument."}
+]

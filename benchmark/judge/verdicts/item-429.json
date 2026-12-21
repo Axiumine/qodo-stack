@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "routes.py line 53 builds `directory / name` from the raw multipart file name, so a name with `../` and a valid image signature writes outside the user's folder."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The upload route joins the client's file name without `safe_child` at routes.py lines 47-53, so absolute or `../` names let a user write image files anywhere the service can."}
+]

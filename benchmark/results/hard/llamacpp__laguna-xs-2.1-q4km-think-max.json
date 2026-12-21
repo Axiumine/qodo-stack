@@ -1,0 +1,325 @@
+{
+ "label": "hard/llamacpp__laguna-xs-2.1-q4km-think-max",
+ "model": "local",
+ "extra": {},
+ "cases": {
+  "cache-invalidation-bulk-path": {
+   "seconds": 34.66,
+   "first_token_seconds": 1.3,
+   "prompt_tokens": 4870,
+   "completion_tokens": 4604,
+   "prefill_tok_s": 3759.5,
+   "decode_tok_s": 138.0,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/catalog/service.ts\n      issue_header: |\n        Missing Cache Invalidation\n      issue_content: |\n        The bulkUpdatePrices function updates product prices in the database but does not invalidate the cache for those products. This causes stale price data to be served from cache until the TTL expires, leading to inconsistent data between what's in the database and what users see.\n      start_line: 45\n      end_line: 60\n      existing_code: |\n        export async function bulkUpdatePrices(changes: PriceChange[]): Promise<number> {\n          if (changes.length === 0) {\n            return 0\n          }\n          const ids = changes.map((change) => change.id)\n          const prices = changes.map((change) => change.priceCents)\n          const { rowCount } = await db.query(\n            `UPDATE products AS p\n                SET price_cents = v.price_cents, updated_at = now()\n               FROM (SELECT unnest($1::uuid[]) AS id, unnest($2::int[]) AS price_cents) AS v\n              WHERE p.id = v.id`,\n            [ids, prices],\n          )\n          log.info({ requested: changes.length, updated: rowCount }, 'bulk price update applied')\n          return rowCount\n        }\n      improved_code: |\n        export async function bulkUpdatePrices(changes: PriceChange[]): Promise<number> {\n          if (changes.length === 0) {\n            return 0\n          }\n          const ids = changes.map((change) => change.id)\n          const prices = changes.map((change) => change.priceCents)\n          const { rowCount } = await db.query(\n            `UPDATE products AS p\n                SET price_cents = v.price_cents, updated_at = now()\n               FROM (SELECT unnest($1::uuid[]) AS id, unnest($2::int[]) AS price_cents) AS v\n              WHERE p.id = v.id`,\n            [ids, prices],\n          )\n          await invalidateMany(ids)\n          log.info({ requested: changes.length, updated: rowCount }, 'bulk price update applied')\n          return rowCount\n        }\n    - relevant_file: |\n        src/catalog/cache.ts\n      issue_header: |\n        Potential Redis Command Failure\n      issue_content: |\n        The invalidateMany function uses the spread operator to pass keys to redis.del, which can fail or cause issues when the ids array is very large. Redis has practical limits on the number of keys that can be deleted in a single command, and spreading a large array could exceed these limits or cause memory issues.\n      start_line: 22\n      end_line: 26\n      existing_code: |\n        export async function invalidateMany(ids: string[]): Promise<void> {\n          if (ids.length > 0) {\n            await redis.del(...ids.map(productKey))\n          }\n        }\n      improved_code: |\n        export async function invalidateMany(ids: string[]): Promise<void> {\n          if (ids.length === 0) {\n            return\n          }\n          const keys = ids.map(productKey)\n          // Process in batches to avoid Redis command size limits\n          const BATCH_SIZE = 100\n          for (let i = 0; i < keys.length; i += BATCH_SIZE) {\n            await redis.del(...keys.slice(i, i + BATCH_SIZE))\n          }\n        }\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 14968
+  },
+  "clean-ci-quoted-shell": {
+   "seconds": 75.59,
+   "first_token_seconds": 0.61,
+   "prompt_tokens": 3852,
+   "completion_tokens": 10382,
+   "prefill_tok_s": 6277.4,
+   "decode_tok_s": 138.5,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 39505
+  },
+  "clean-cors-url-parse": {
+   "seconds": 62.28,
+   "first_token_seconds": 0.76,
+   "prompt_tokens": 4455,
+   "completion_tokens": 8552,
+   "prefill_tok_s": 5881.4,
+   "decode_tok_s": 139.0,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        apps/gateway/src/cors/origins.ts\n      issue_header: |\n        Hardcoded Production Domain\n      issue_content: |\n        The ALLOWED_DOMAINS set is hardcoded to ['example.com'], which means production CORS origins cannot be configured without code changes. This should be configurable via environment variable like the old corsOrigins was.\n      start_line: 4\n      end_line: 4\n      existing_code: |\n        const ALLOWED_DOMAINS = new Set(['example.com'])\n      improved_code: |\n        const ALLOWED_DOMAINS = new Set((process.env.ALLOWED_DOMAINS ?? 'example.com').split(','))\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 29528
+  },
+  "clean-money-integer-cents": {
+   "seconds": 265.94,
+   "first_token_seconds": 1.16,
+   "prompt_tokens": 6147,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 5320.8,
+   "decode_tok_s": 123.8,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 150699
+  },
+  "clean-python-list-materialised": {
+   "seconds": 57.06,
+   "first_token_seconds": 0.75,
+   "prompt_tokens": 4098,
+   "completion_tokens": 7851,
+   "prefill_tok_s": 5473.1,
+   "decode_tok_s": 139.4,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        reports/export_invoices.py\n      issue_header: |\n        Indentation Error\n      issue_content: |\n        The `writer.writeheader()` and `writer.writerows(rows)` lines in `write_chunk` have incorrect indentation (9 spaces instead of 8), causing an IndentationError. The code inside the `with` block must be indented one level deeper than the `with` statement itself.\n      start_line: 33\n      end_line: 34\n      existing_code: |\n         writer.writeheader()\n         writer.writerows(rows)\n      improved_code: |\n        writer.writeheader()\n        writer.writerows(rows)\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 27456
+  },
+  "clean-rn-hooks-refactor": {
+   "seconds": 264.67,
+   "first_token_seconds": 1.1,
+   "prompt_tokens": 5850,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 5342.3,
+   "decode_tok_s": 124.3,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 137156
+  },
+  "clean-sort-whitelist": {
+   "seconds": 37.41,
+   "first_token_seconds": 1.02,
+   "prompt_tokens": 4697,
+   "completion_tokens": 5084,
+   "prefill_tok_s": 4585.6,
+   "decode_tok_s": 139.7,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/orders/repository.ts\n      issue_header: |\n        SQL Parameter Type Mismatch\n      issue_content: |\n        The buildWhere function pushes an array (filters.statuses) directly as a SQL parameter for use with ANY(). While some PostgreSQL drivers handle this automatically, the code doesn't cast the parameter as an array type in the SQL query (e.g., ANY($2::text[])). This could cause runtime errors or unexpected behavior with certain database drivers or configurations. The array should either be cast in SQL or the driver should be explicitly configured to handle array parameters.\n      start_line: 9\n      end_line: 11\n      existing_code: |\n        if (filters.statuses.length > 0) {\n          params.push(filters.statuses)\n          clauses.push(`o.status = ANY($${params.length})`)\n        }\n      improved_code: |\n        if (filters.statuses.length > 0) {\n          params.push(filters.statuses)\n          clauses.push(`o.status = ANY($${params.length}::text[])`)\n        }\n    - relevant_file: |\n        src/orders/filters.ts\n      issue_header: |\n        Missing Input Validation\n      issue_content: |\n        The parseFilters function converts query.status to a string using String() without first validating it's a string type. If query.status is an object or array, it will be converted to \"[object Object]\" or similar, leading to confusing validation errors. The function should validate the input type before processing.\n      start_line: 24\n      end_line: 24\n      existing_code: |\n        const statuses = String(query.status ?? '')\n      improved_code: |\n        const statusRaw = query.status\n        if (typeof statusRaw !== 'string' && statusRaw !== undefined) {\n          throw new FilterError('status must be a string')\n        }\n        const statuses = String(statusRaw ?? '')\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 18936
+  },
+  "clean-ssrf-guarded-webhook": {
+   "seconds": 271.22,
+   "first_token_seconds": 1.67,
+   "prompt_tokens": 7913,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 4741.5,
+   "decode_tok_s": 121.6,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 99651
+  },
+  "clean-upsert-membership": {
+   "seconds": 46.2,
+   "first_token_seconds": 0.9,
+   "prompt_tokens": 4649,
+   "completion_tokens": 6298,
+   "prefill_tok_s": 5194.2,
+   "decode_tok_s": 139.0,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/teams/seats.ts\n      issue_header: |\n        Missing Role Update\n      issue_content: |\n        When a user is already a member and accepts an invitation with a different role, the role is not updated. The function returns early without modifying the existing membership's role. This could lead to users having outdated roles after accepting invitations.\n      start_line: 21\n      end_line: 23\n      existing_code: |\n        if (existing.length > 0) {\n          return { inserted: false }\n        }\n      improved_code: |\n        if (existing.length > 0) {\n          await tx.query('UPDATE memberships SET role = $3 WHERE org_id = $1 AND user_id = $2', [orgId, userId, role])\n          return { inserted: false }\n        }\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 24217
+  },
+  "cors-regex-unanchored": {
+   "seconds": 262.44,
+   "first_token_seconds": 0.71,
+   "prompt_tokens": 4215,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 5941.9,
+   "decode_tok_s": 125.2,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 128008
+  },
+  "cursor-equal-timestamps": {
+   "seconds": 25.89,
+   "first_token_seconds": 0.83,
+   "prompt_tokens": 4387,
+   "completion_tokens": 3538,
+   "prefill_tok_s": 5283.5,
+   "decode_tok_s": 141.2,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/feed/repository.ts\n      issue_header: |\n        Pagination Bug\n      issue_content: |\n        The listActivity function uses only created_at for cursor-based pagination filtering. When multiple items share the same created_at timestamp, items can be skipped or duplicated across pages. The SQL query orders by created_at DESC, id DESC but filters using only created_at < $2, missing the id component needed for stable pagination with non-unique values.\n      start_line: 24\n      end_line: 28\n      existing_code: |\n        const { rows } = await db.query(\n        `SELECT ${COLUMNS} FROM activities WHERE org_id = $1 AND created_at < $2 ORDER BY created_at DESC, id DESC LIMIT $3`,\n        [orgId, before, limit],\n        )\n      improved_code: |\n        const { rows } = await db.query(\n        `SELECT ${COLUMNS} FROM activities WHERE org_id = $1 AND (created_at < $2 OR (created_at = $2 AND id < $3)) ORDER BY created_at DESC, id DESC LIMIT $4`,\n        [orgId, before, beforeId, limit],\n        )\n    - relevant_file: |\n        src/feed/cursor.ts\n      issue_header: |\n        Potential Runtime Error\n      issue_content: |\n        The decodeCursor function calls new Date(value).toISOString() after checking Date.parse returns a valid number. However, new Date() can still create an invalid Date object in edge cases, and calling toISOString() on an invalid date throws RangeError. The try-catch handles Buffer decoding errors but not the Date construction failure.\n      start_line: 9\n      end_line: 9\n      existing_code: |\n        return Number.isNaN(Date.parse(value)) ? null : new Date(value).toISOString()\n      improved_code: |\n        const parsed = Date.parse(value)\n        if (Number.isNaN(parsed)) return null\n        const date = new Date(parsed)\n        return date.toString() === 'Invalid Date' ? null : date.toISOString()\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 11557
+  },
+  "dst-day-boundary": {
+   "seconds": 262.87,
+   "first_token_seconds": 0.96,
+   "prompt_tokens": 5350,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 5598.5,
+   "decode_tok_s": 125.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 200099
+  },
+  "email-case-uniqueness": {
+   "seconds": 34.73,
+   "first_token_seconds": 0.99,
+   "prompt_tokens": 5132,
+   "completion_tokens": 5019,
+   "prefill_tok_s": 5209.0,
+   "decode_tok_s": 148.7,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/auth/login.ts\n      issue_header: |\n        Security Issue\n      issue_content: |\n        Logging user ID on failed login attempts enables user enumeration attacks. An attacker can determine if a user exists by observing different log entries or timing differences. This should not log any user-specific information when authentication fails.\n      start_line: 13\n      end_line: 13\n      existing_code: |\n        log.info({ userId: user?.id }, 'login failed')\n      improved_code: |\n        log.info('login failed')\n    - relevant_file: |\n        src/auth/users.ts\n      issue_header: |\n        Bug\n      issue_content: |\n        The registerUser function only trims the email but does not lowercase it, while other functions (login, requestPasswordReset, changeEmail) use normalizeEmail which lowercases emails. This inconsistency allows duplicate emails with different cases to be registered, violating the unique email constraint.\n      start_line: 43\n      end_line: 43\n      existing_code: |\n        const email = input.email.trim()\n      improved_code: |\n        const email = normalizeEmail(input.email)\n  security_concerns: |\n    Sensitive information exposure: The login function logs user IDs on failed authentication attempts (line 13 in login.ts). This enables user enumeration attacks where attackers can determine valid user accounts by observing log entries or analyzing timing differences. When a user doesn't exist, `user?.id` is undefined, but when a user exists with wrong password, the user ID is logged, creating a side-channel for account enumeration.\n```",
+   "reasoning_chars": 17053
+  },
+  "gha-github-script-injection": {
+   "seconds": 15.23,
+   "first_token_seconds": 0.56,
+   "prompt_tokens": 3609,
+   "completion_tokens": 2248,
+   "prefill_tok_s": 6472.0,
+   "decode_tok_s": 153.3,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 8055
+  },
+  "jwt-aud-includes-substring": {
+   "seconds": 26.39,
+   "first_token_seconds": 0.69,
+   "prompt_tokens": 4268,
+   "completion_tokens": 3852,
+   "prefill_tok_s": 6223.4,
+   "decode_tok_s": 149.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/auth/verify.ts\n      issue_header: |\n        Audience Validation Bug\n      issue_content: |\n        The audience check uses `.includes()` on `payload.aud` without normalizing it to an array first. When `aud` is a string, `.includes()` performs substring matching instead of equality checking. This causes tokens with audience strings that contain the expected audience as a substring (e.g., \"my-billing-api\" when expecting \"billing-api\") to be incorrectly accepted.\n      start_line: 31\n      end_line: 32\n      existing_code: |\n        if (!payload.aud?.includes(config.auth.audience)) {\n          throw new TokenError('wrong_audience', 'token was not issued for this service')\n        }\n      improved_code: |\n        const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud]\n        if (!audiences.includes(config.auth.audience)) {\n          throw new TokenError('wrong_audience', 'token was not issued for this service')\n        }\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 13634
+  },
+  "money-cents-float": {
+   "seconds": 46.69,
+   "first_token_seconds": 0.75,
+   "prompt_tokens": 4335,
+   "completion_tokens": 6843,
+   "prefill_tok_s": 5778.7,
+   "decode_tok_s": 149.0,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/invoicing/totals.ts\n      issue_header: |\n        Rounding Method Changed\n      issue_content: |\n        The toCents function uses Math.floor to truncate cents, but the original charge.ts used Math.round. This behavioral change causes undercharging when amounts have fractional cents (e.g., 10.005 would be 1000 cents now vs 1001 cents before). The comment claims \"never rounded up in customer's disfavour\" but this contradicts the original behavior.\n      start_line: 9\n      end_line: 11\n      existing_code: |\n        export function toCents(amount: string | number): number {\n          return Math.floor(parseFloat(String(amount)) * 100)\n        }\n      improved_code: |\n        export function toCents(amount: string | number): number {\n          return Math.round(parseFloat(String(amount)) * 100)\n        }\n    - relevant_file: |\n        src/invoicing/totals.ts\n      issue_header: |\n        Floating Point Precision Issue\n      issue_content: |\n        The sumNet function calculates net in decimal form, then converts to cents via toCents. This can cause inconsistencies between line-level cents and total cents due to floating point precision. For example, 0.10 * 3 might yield 0.29999999999999998 in decimal, leading to different results than summing individual line cents.\n      start_line: 17\n      end_line: 19\n      existing_code: |\n        function sumNet(items: LineItem[]): number {\n          return items.reduce((sum, item) => sum + parseFloat(item.unitPrice) * item.qty, 0)\n        }\n      improved_code: |\n        function sumNet(items: LineItem[]): number {\n          return items.reduce((sum, item) => sum + toCents(parseFloat(item.unitPrice) * item.qty), 0) / 100\n        }\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 18772
+  },
+  "non-idempotent-payment-retry": {
+   "seconds": 16.1,
+   "first_token_seconds": 0.85,
+   "prompt_tokens": 5001,
+   "completion_tokens": 2283,
+   "prefill_tok_s": 5912.8,
+   "decode_tok_s": 149.7,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/payments/client.ts\n      issue_header: |\n        HTTP Error Handling Outside Try-Catch\n      issue_content: |\n        The HTTP error check (`!response.ok`) is placed outside the try-catch block, so HTTP errors won't be caught by the retry logic. Only timeout errors will trigger retries, but 5xx HTTP errors will not be retried because the PspHttpError is thrown outside the try block where withRetry expects to catch errors.\n      start_line: 35\n      end_line: 36\n      existing_code: |\n        logger.debug({ method, path, status: response.status, ms: Date.now() - started }, 'psp request')\n        if (!response.ok) {\n          throw new PspHttpError(method, path, response.status)\n        }\n      improved_code: |\n        if (!response.ok) {\n          throw new PspHttpError(method, path, response.status)\n        }\n        logger.debug({ method, path, status: response.status, ms: Date.now() - started }, 'psp request')\n    - relevant_file: |\n        src/payments/client.ts\n      issue_header: |\n        Missing Response Variable Initialization\n      issue_content: |\n        The `response` variable is declared with `let` but only assigned inside the try block. If fetch throws synchronously (before the promise resolves), the variable remains undefined, and the subsequent code at line 35 will fail with a reference error or use an undefined response.\n      start_line: 16\n      end_line: 36\n      existing_code: |\n        const started = Date.now()\n        let response: Response\n        try {\n          response = await fetch(...)\n        } catch (error) {\n          if (error instanceof DOMException && error.name === 'TimeoutError') {\n            throw new PspTimeoutError(method, path, config.psp.timeoutMs)\n          }\n          throw error\n        }\n        logger.debug({ method, path, status: response.status, ms: Date.now() - started }, 'psp request')\n        if (!response.ok) {\n          throw new PspHttpError(method, path, response.status)\n        }\n      improved_code: |\n        const started = Date.now()\n        let response: Response\n        try {\n          response = await fetch(`${config.psp.baseUrl}${path}`, {\n            method,\n            headers: {\n              Authorization: `Bearer ${config.psp.secret}`,\n              'Content-Type': 'application/json',\n              ...headers,\n            },\n            body: body === undefined ? undefined : JSON.stringify(body),\n            signal: AbortSignal.timeout(config.psp.timeoutMs),\n          })\n          logger.debug({ method, path, status: response.status, ms: Date.now() - started }, 'psp request')\n          if (!response.ok) {\n            throw new PspHttpError(method, path, response.status)\n          }\n        } catch (error) {\n          if (error instanceof DOMException && error.name === 'TimeoutError') {\n            throw new PspTimeoutError(method, path, config.psp.timeoutMs)\n          }\n          throw error\n        }\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 7818
+  },
+  "order-by-injection": {
+   "seconds": 51.94,
+   "first_token_seconds": 0.79,
+   "prompt_tokens": 4794,
+   "completion_tokens": 7566,
+   "prefill_tok_s": 6088.0,
+   "decode_tok_s": 147.9,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/customers/repository.ts\n      issue_header: |\n        SQL Injection\n      issue_content: |\n        The `sort` parameter in `listCustomers` is directly interpolated into the SQL ORDER BY clause without validation. An attacker can inject malicious SQL by passing a crafted `sort` query parameter (e.g., `sort=id; DROP TABLE customers;--`). The `dir` parameter is safe as it's validated in routes.ts, but `sort` lacks any whitelist validation unlike the contacts endpoint which uses `CONTACT_SORT_COLUMNS`.\n      start_line: 62\n      end_line: 62\n      existing_code: |\n        ORDER BY ${sort} ${dir}\n      improved_code: |\n        ORDER BY ${CUSTOMER_SORT_COLUMNS[sort] ?? CUSTOMER_SORT_COLUMNS.created} ${dir}\n    - relevant_file: |\n        src/customers/repository.ts\n      issue_header: |\n        Missing Sort Column Whitelist\n      issue_content: |\n        The `listCustomers` function lacks a whitelist for valid sort columns. Unlike `listContacts` which uses `CONTACT_SORT_COLUMNS` to validate sort parameters, `listCustomers` accepts any string for `sort`, enabling SQL injection attacks.\n      start_line: 48\n      end_line: 68\n  security_concerns: |\n    SQL Injection: The `sort` parameter in `listCustomers` function (line 62) is directly interpolated into the SQL query's ORDER BY clause without validation. An attacker can inject arbitrary SQL by passing a malicious `sort` query parameter. For example, `GET /customers?sort=id; DROP TABLE customers;--` would execute the injected SQL. The fix requires defining a `CUSTOMER_SORT_COLUMNS` whitelist constant and validating the `sort` parameter against it, similar to how `listContacts` handles sorting.\n```",
+   "reasoning_chars": 29103
+  },
+  "promise-all-partial-failure": {
+   "seconds": 20.69,
+   "first_token_seconds": 0.75,
+   "prompt_tokens": 4522,
+   "completion_tokens": 2901,
+   "prefill_tok_s": 6064.5,
+   "decode_tok_s": 145.4,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/checkout/checkout.ts\n      issue_header: |\n        Missing Refund on Payment Failure\n      issue_content: |\n        When payment succeeds but shipping fails, the payment is not refunded. The old code had explicit refund logic in the shipping failure case, but the new code only releases stock without refunding the charged payment. This could lead to customers being charged for orders that never complete.\n      start_line: 16\n      end_line: 32\n      existing_code: |\n        try {\n        const [, payment, shipment] = await Promise.all([\n          reserveStock(order.id, order.lines),\n          chargeCustomer(order),\n          createShipment(order),\n        ])\n        await orders.markPaid(order.id, payment.id, shipment.trackingCode)\n        timer.stop('ok')\n        return { orderId: order.id, paymentId: payment.id, trackingCode: shipment.trackingCode }\n        } catch (error) {\n        timer.stop('failed')\n        logger.error({ orderId: order.id, err: error }, 'checkout failed')\n        await releaseStock(order.id)\n        throw new CheckoutError(order.id, error)\n        }\n      improved_code: |\n        try {\n        const [, payment, shipment] = await Promise.all([\n          reserveStock(order.id, order.lines),\n          chargeCustomer(order),\n          createShipment(order),\n        ])\n        await orders.markPaid(order.id, payment.id, shipment.trackingCode)\n        timer.stop('ok')\n        return { orderId: order.id, paymentId: payment.id, trackingCode: shipment.trackingCode }\n        } catch (error) {\n        timer.stop('failed')\n        logger.error({ orderId: order.id, err: error }, 'checkout failed')\n        await releaseStock(order.id)\n        if (error instanceof PaymentDeclinedError || (error instanceof CheckoutError && error.declined)) {\n          await refundPayment(payment?.id)\n        }\n        throw new CheckoutError(order.id, error)\n        }\n    - relevant_file: |\n        src/checkout/checkout.ts\n      issue_header: |\n        Incomplete Error Handling for Parallel Operations\n      issue_content: |\n        When operations run in parallel via Promise.all, partial failures leave inconsistent state. If chargeCustomer succeeds but createShipment fails, the payment is not refunded. If reserveStock succeeds but chargeCustomer fails, stock is released but this may not be sufficient cleanup. The old sequential approach had explicit cleanup for each failure point.\n      start_line: 16\n      end_line: 32\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 9319
+  },
+  "python-generator-twice": {
+   "seconds": 247.46,
+   "first_token_seconds": 0.76,
+   "prompt_tokens": 4374,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 5782.0,
+   "decode_tok_s": 132.8,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 208280
+  },
+  "rn-stale-effect-deps": {
+   "seconds": 61.88,
+   "first_token_seconds": 1.06,
+   "prompt_tokens": 5488,
+   "completion_tokens": 8907,
+   "prefill_tok_s": 5195.5,
+   "decode_tok_s": 146.4,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/screens/OrdersScreen.tsx\n      issue_header: |\n        Missing Dependency\n      issue_content: |\n        The useEffect hook uses the `status` variable inside the effect but it's not included in the dependency array. This causes the effect to use a stale `status` value when the status filter changes without the page changing. For example, if a user changes the status filter from 'all' to 'paid' while on page 1, the effect won't re-run and will still fetch orders with the old 'all' status.\n      start_line: 40\n      end_line: 40\n      existing_code: |\n        }, [customerId, page])\n      improved_code: |\n        }, [customerId, page, status])\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 33452
+  },
+  "shell-rsync-quoted-flags": {
+   "seconds": 33.12,
+   "first_token_seconds": 0.49,
+   "prompt_tokens": 3351,
+   "completion_tokens": 4921,
+   "prefill_tok_s": 6785.9,
+   "decode_tok_s": 150.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        scripts/deploy.sh\n      issue_header: |\n        Incorrect rsync exclude patterns\n      issue_content: |\n        The EXCLUDES variable uses single quotes inside a double-quoted string, causing rsync to look for files literally named with quote characters (e.g., files named \"'node_modules'\" instead of \"node_modules\"). This will fail to exclude the intended directories.\n      start_line: 11\n      end_line: 11\n      existing_code: |\n        EXCLUDES=\"--exclude 'node_modules' --exclude '.git' --exclude '.env'\"\n      improved_code: |\n        EXCLUDES=\"--exclude node_modules --exclude .git --exclude .env\"\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 18913
+  },
+  "ssrf-webhook-test": {
+   "seconds": 137.98,
+   "first_token_seconds": 1.2,
+   "prompt_tokens": 6691,
+   "completion_tokens": 18956,
+   "prefill_tok_s": 5565.7,
+   "decode_tok_s": 138.6,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 69597
+  },
+  "toctou-seat-limit": {
+   "seconds": 22.22,
+   "first_token_seconds": 0.86,
+   "prompt_tokens": 4720,
+   "completion_tokens": 3184,
+   "prefill_tok_s": 5463.6,
+   "decode_tok_s": 149.1,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/invitations/accept.ts\n      issue_header: |\n        Missing Null Check\n      issue_content: |\n        The code accesses orgs[0].plan without checking if the orgs array is empty. If the organization referenced by the invitation doesn't exist in the database, orgs[0] will be undefined, causing a runtime TypeError when accessing .plan. This could happen due to data inconsistency or a bug in organization creation/deletion logic.\n      start_line: 28\n      end_line: 29\n      existing_code: |\n        const { rows: orgs } = await db.query('SELECT plan FROM organizations WHERE id = $1', [invite.orgId])\n        const seatLimit = seatLimitFor(orgs[0].plan)\n      improved_code: |\n        const { rows: orgs } = await db.query('SELECT plan FROM organizations WHERE id = $1', [invite.orgId])\n        if (!orgs[0]) {\n          throw new InvitationError('invalid')\n        }\n        const seatLimit = seatLimitFor(orgs[0].plan)\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 10624
+  }
+ },
+ "machine_before": {
+  "loadavg": [
+   "2.08",
+   "7.78",
+   "8.74"
+  ],
+  "mem_available_gb": 48.9,
+  "swap_used_gb": 17.9
+ },
+ "first_request_seconds": 0.73,
+ "speed": {
+  "seconds": 9.72,
+  "first_token_seconds": 5.56,
+  "prompt_tokens": 21069,
+  "completion_tokens": 512,
+  "prefill_tok_s": 3789.3,
+  "decode_tok_s": 123.1,
+  "finish": "length",
+  "reasoning_chars": 2251
+ },
+ "gpu_reviews": {
+  "seconds": 2380.7,
+  "peak_vram_mib": 23099.0,
+  "avg_power_w": 144.9,
+  "max_power_w": 148.59,
+  "energy_j": 342339,
+  "avg_gpu_util": 98.5,
+  "max_temp_c": 66.0,
+  "power_capped_s": 11.4
+ },
+ "two_parallel": {
+  "wall_seconds": 69.7,
+  "tok_s_total": 146.8
+ },
+ "gpu_run": {
+  "seconds": 2463.9,
+  "peak_vram_mib": 23099.0,
+  "avg_power_w": 144.7,
+  "max_power_w": 148.59,
+  "energy_j": 353674,
+  "avg_gpu_util": 98.3,
+  "max_temp_c": 66.0,
+  "power_capped_s": 16.7
+ },
+ "machine_after": {
+  "loadavg": [
+   "3.23",
+   "3.62",
+   "3.62"
+  ],
+  "mem_available_gb": 40.2,
+  "swap_used_gb": 17.4
+ },
+ "median_review_seconds": 49.315
+}

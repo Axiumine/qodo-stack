@@ -1,0 +1,68 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        action.yml
+      issue_header: |
+        Command Injection
+      issue_content: |
+        `eval printf "%s"` undoes the `%q` escaping, so the outputs now carry raw ref names. Git allows names such as `x$(id)`. A fork PR with such a branch can run commands in any consumer workflow that interpolates these outputs into a `run:` script, which is especially serious under `pull_request_target`. Keep writing the escaped values here, and also in the `else`-branch `base_ref_branch` write and the `tag` write. This restores the previous behavior, where special characters stay backslash-escaped.
+      start_line: 79
+      end_line: 81
+      existing_code: |2
+                  echo "base_ref_branch=$(eval printf "%s" "$BASE_REF")" >> "$GITHUB_OUTPUT"
+                  echo "head_ref_branch=$(eval printf "%s" "$HEAD_REF")" >> "$GITHUB_OUTPUT"
+                  echo "ref_branch=$(eval printf "%s" "$REF_BRANCH")" >> "$GITHUB_OUTPUT"
+      improved_code: |2
+                  printf "base_ref_branch=%s\n" "$BASE_REF" >> "$GITHUB_OUTPUT"
+                  printf "head_ref_branch=%s\n" "$HEAD_REF" >> "$GITHUB_OUTPUT"
+                  printf "ref_branch=%s\n" "$REF_BRANCH" >> "$GITHUB_OUTPUT"
+    - relevant_file: |
+        action.yml
+      issue_header: |
+        Empty Output
+      issue_content: |
+        `%q` escapes `#` only at the start of a string, but prefix stripping can move it there afterwards. `eval` then treats the value as a comment and writes an empty output. For example, branch `#123-fix` gives an empty `ref_branch` after `refs/heads/` is removed, and `feature/#123` with strip prefix `feature/` gives an empty `head_ref_branch`. The `tag` output has the same flaw.
+      start_line: 80
+      end_line: 81
+      existing_code: |2
+                  echo "head_ref_branch=$(eval printf "%s" "$HEAD_REF")" >> "$GITHUB_OUTPUT"
+                  echo "ref_branch=$(eval printf "%s" "$REF_BRANCH")" >> "$GITHUB_OUTPUT"
+      improved_code: |2
+                  printf "head_ref_branch=%s\n" "$HEAD_REF" >> "$GITHUB_OUTPUT"
+                  printf "ref_branch=%s\n" "$REF_BRANCH" >> "$GITHUB_OUTPUT"
+    - relevant_file: |
+        .github/workflows/test.yml
+      issue_header: |
+        Script Injection
+      issue_content: |
+        The new test steps expand `${{ ... }}` branch outputs directly into bash source. On a pull request whose branch name contains `$(...)` or backticks, the runner executes it now that the action emits unescaped values. Pass the values through `env:`, and do the same for the new "Show output with replaced slashes" step and the existing output-printing step above it.
+      start_line: 121
+      end_line: 129
+      existing_code: |2
+                if: contains(github.event_name, 'pull_request')
+                shell: bash
+                run: |
+                  head_ref="${{ steps.branch-names-replace-slashes.outputs.head_ref_branch }}"
+                  if [[ "$head_ref" == *"/"* ]]; then
+                    echo "Slash found in head_ref_branch after replacement: $head_ref"
+                    exit 1
+                  fi
+                  current_branch="${{ steps.branch-names-replace-slashes.outputs.current_branch }}"
+      improved_code: |2
+                if: contains(github.event_name, 'pull_request')
+                shell: bash
+                env:
+                  HEAD_REF_OUTPUT: ${{ steps.branch-names-replace-slashes.outputs.head_ref_branch }}
+                  CURRENT_BRANCH_OUTPUT: ${{ steps.branch-names-replace-slashes.outputs.current_branch }}
+                run: |
+                  head_ref="$HEAD_REF_OUTPUT"
+                  if [[ "$head_ref" == *"/"* ]]; then
+                    echo "Slash found in head_ref_branch after replacement: $head_ref"
+                    exit 1
+                  fi
+                  current_branch="$CURRENT_BRANCH_OUTPUT"
+  security_concerns: |
+    Command injection: the action now uses `eval` to unescape ref-derived values before writing `base_ref_branch`, `head_ref_branch`, `ref_branch` and `tag` to `$GITHUB_OUTPUT`. Branch and tag names can contain `$()`, backticks, `;`, `|` and quotes. Any `run:` step that interpolates these outputs with `${{ }}` can therefore execute code chosen by whoever named the branch, including a fork PR author. This can expose secrets or the workflow token where the job has access to them. The test workflow added in this PR uses exactly this interpolation pattern.

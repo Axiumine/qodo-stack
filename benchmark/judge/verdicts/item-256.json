@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The regex on preview.sh line 17 does accept `my..bucket`, so an invalid configured name fails later in the AWS call instead of at `die`; the effect is only a less clear error."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "vite.config.ts keeps `sourcemap: true` and preview.sh syncs the whole `dist/` folder to the public preview host, so the source maps of unmerged branches are published."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "The workflows use mutable tags such as `actions/github-script@v7` with `pull-requests: write` and an OIDC role, which is a real but hardening-only supply chain gap."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "With a shared concurrency group and `cancel-in-progress: true`, the run for the close event starts only after the cancelled run has ended, so the sync cannot finish after the teardown `aws s3 rm`."}
+]

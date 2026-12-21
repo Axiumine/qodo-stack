@@ -1,0 +1,10 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "The cursor carries only createdAt and listActivity filters `created_at < $2` (line 25) while ordering by (created_at, id), so rows sharing the boundary timestamp are skipped on the next page."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 25 filters only on created_at without the id tiebreaker, and importActivities (line 9) gives every imported row the same timestamp, so page boundaries inside an imported block drop the remaining rows."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "The single importedAt (import.ts line 9) replaces per-insert now() and creates mass timestamp ties that trigger the skipping in the timestamp-only cursor, though the suggested now() fix would still tie within a 200-row statement."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "With `created_at < $2` and a shared importedAt on all imported rows, the next cursor jumps past all remaining rows with the last item's timestamp, and the test only uses distinct timestamps."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "routes.ts line 20 builds nextCursor from only the last item's createdAt, which combined with the strict `<` filter skips rows tied on that timestamp, so the cursor must also carry id."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "importedAt is computed once for the whole import (line 9), so an import of more than one page shares one created_at and the `created_at < cursor` filter makes the rest of the batch unreachable via /feed."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "All rows from one import share one created_at (line 9), guaranteeing ties at page boundaries that the timestamp-only cursor skips, which is a concrete consequence of the change."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "The cursor encodes only created_at and the filter `created_at < $2` ignores the id tiebreaker in ORDER BY, so tied rows (e.g. imported rows with one importedAt) are skipped; the claim of duplication is wrong but the skipping is real."}
+]

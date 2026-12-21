@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`mapfile -t dumps < <(find ... | sort)` on lines 48-49 hides the exit status of `find`, so a failed listing gives an empty array, `rotate` returns 0 and the run still reports success."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The staging folder is removed only by the EXIT trap on line 28, so a SIGKILL or a host restart leaves a partial dump that rotation, which matches only `*.sql.gz` files at the top level, never deletes."}
+]

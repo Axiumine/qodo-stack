@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "issue-triage.yml line 36 inserts the issue title into the shell script, so anybody who opens an issue can run commands in a job that holds a token with write access to issues."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The script runs on ubuntu-latest with bash 5, and on bash 3.2 it would already fail at `${1,,}` on line 17, so the empty array is not the problem there."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "`\"${parts[*]}\"` at line 19 joins the words with a space, the first character of the default IFS, and line 22 adds spaces around the text."}
+]

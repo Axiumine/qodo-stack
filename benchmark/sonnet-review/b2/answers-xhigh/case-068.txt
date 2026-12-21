@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/auth/sso/routes.ts
+      issue_header: |
+        Open Redirect
+      issue_content: |
+        `safeReturnTo` accepts any string that starts with `/` and has no backslash, so a protocol-relative URL such as `//evil.example/phish` is returned unchanged. A crafted link like `/auth/sso/start?returnTo=//evil.example/phish` stores that value in the pending cookie. After a successful SSO login, `res.redirect(303, pending.returnTo)` sends the freshly authenticated user to the attacker's site, because browsers resolve a `Location` of `//host/...` as `https://host/...`. `decodePending` re-applies the same check, so it does not catch this either. The new tests cover absolute URLs and the backslash case but not a leading `//`.
+      start_line: 20
+      end_line: 20
+      existing_code: |
+        if (typeof raw !== 'string' || !raw.startsWith('/') || raw.includes('\\')) {
+      improved_code: |
+        if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) {
+  security_concerns: |
+    Open redirect: `safeReturnTo` in `src/auth/sso/routes.ts` lets `//evil.example/...` through. An attacker can build an SSO start link with `returnTo=//evil.example/login`. After the victim authenticates at the identity provider, the callback redirects them to the attacker-controlled host, which makes a convincing phishing step because it follows a genuine login. Rejecting values that start with `//` (or parsing the value with `new URL(raw, appUrl)` and checking that the origin matches) closes this.

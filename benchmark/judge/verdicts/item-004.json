@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Line 199 always prints ' (in N day(s) )' using Carbon::now()->diffInDays($volumeExpiration), which is absolute in Carbon 2 and negative in Carbon 3, so an already-expired Full/Used volume is shown misleadingly; display-only impact."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Line 87 interpolates raw $filename into three SQL string literals in place of the removed bound :filename parameter, allowing injection and breaking on names containing a quote."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Same as R01: line 199 has no handling for an elapsed retention, so with Carbon 2 the absolute diff reads as a future expiry and with Carbon 3 a negative count; display-only impact."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "Line 64 replaces the bound :filename parameter with direct interpolation of $filename into the WHERE clause, so input like x') OR 1=1 -- escapes the JobId restriction and an apostrophe breaks the query."},
+  {"id": "R05", "verdict": "REAL_BUG", "reason": "Line 87 concatenates unescaped $filename into the SQL for catalog >= 1016, where the old code used a bound parameter, giving SQL injection and syntax errors on quotes."},
+  {"id": "R06", "verdict": "REAL_BUG", "reason": "Line 64 now interpolates $filename directly into the WHERE clause instead of binding :filename, so a crafted search string can alter the query and a quote causes an SQL error."}
+]

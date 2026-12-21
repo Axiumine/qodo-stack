@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The PR treats `due` as a date-only string or null everywhere (parseDateOnly, the badge, the comparison with `today`), and nothing in the diff shows the API returning ISO datetimes or undefined, so the failing input is speculation."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The computed in DueDateBadge.vue line 13 reads `todayDateOnly()`, which is not reactive, so a tab left open past midnight keeps a stale tone and text until a prop changes."}
+]

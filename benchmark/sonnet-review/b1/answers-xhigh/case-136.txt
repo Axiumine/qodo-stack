@@ -1,0 +1,29 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        migrations/20260829000000-account-lifecycle-fields.js
+      issue_header: |
+        Rollback Failure
+      issue_content: |
+        `down` unsets the four lifecycle paths while the new validator, including `dependencies: { disabled: ['disabledReason'] }`, is still installed. MongoDB validates the post-update document, so clearing `disabledReason` on any suspended account (`disabled: true`) leaves `disabled` without its required reason and the write is rejected with a document validation error (assuming `LEVEL` enforces `validationAction: 'error'`). Rolling back therefore fails on the first suspended account that has a reason, which is every account suspended after `up`. Because collections are processed one at a time, a failure on `shopOwner` after `user` finished leaves a half-rolled-back database with `user` data already destroyed. The comment that the `$unset` "needs a validator that still permits the paths" is incorrect: the post-update document no longer contains them, so `additionalProperties: false` is not the obstacle, the `dependencies` rule is. Bypassing validation for this cleanup write (or installing the old validator first) avoids the failure.
+      start_line: 116
+      end_line: 116
+      existing_code: |
+        .updateMany({}, { $unset: Object.fromEntries(ADDED_PATHS.map((path) => [path, ''])) });
+      improved_code: |
+        .updateMany({}, { $unset: Object.fromEntries(ADDED_PATHS.map((path) => [path, ''])) }, { bypassDocumentValidation: true });
+    - relevant_file: |
+        migrations/20260829000000-account-lifecycle-fields.js
+      issue_header: |
+        Guard Too Narrow
+      issue_content: |
+        `refuseIfStranded` only counts documents with `disabled: true` and no reason, but the rule it protects against, `dependencies: { disabled: ['disabledReason'] }`, is presence-based in `$jsonSchema`: any document that has a `disabled` field, including `disabled: false`, must also carry `disabledReason`. Documents that store `disabled: false` (for example a suspension that was later lifted, or accounts created with an explicit default) pass this guard, yet become unwritable on their next update once `collMod` installs the validator, which is the failure the check claims to prevent. This matters whenever `disabled: false` is ever persisted. Either the guard has to match the validator (count documents where `disabled` exists and `disabledReason` does not), or the schema rule needs to be made conditional on the value of `disabled` (for example with `anyOf`) so it matches what the guard and the migration comment describe.
+      start_line: 92
+      end_line: 92
+  security_concerns: |
+    No
+```

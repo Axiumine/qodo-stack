@@ -1,0 +1,10 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "confirmReset marks only the presented token as used (lines 38-43), so other unexpired tokens of the user stay valid for up to an hour; abuse needs access to an older mail."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "newToken at reset.ts line 14 builds the password reset token from Math.random(), which is predictable and allows account takeover."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "The reset token comes from the non-cryptographic Math.random() at line 14 instead of crypto.randomBytes."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "Math.random() state can be recovered from observed outputs, so tokens created at line 14 can be predicted."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "Other pending reset tokens of the user are not invalidated in the transaction, so an older link works until it expires within the hour."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "bcrypt.hash with cost 12 is awaited inside the transaction at line 48, which holds a connection and row locks for its duration, a limited performance cost."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "allowResetRequest is keyed only by the e-mail hash, so one client can trigger mails to many addresses, a real hardening gap with limited harm."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "The token at line 14 is two Math.random() strings, which an attacker can predict from outputs of the same process."}
+]

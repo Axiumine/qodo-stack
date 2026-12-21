@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "On the default tab `visible` on line 17 is the `messages` prop itself and keeps its identity, so the claim of a new array on every render is wrong, and the few badge updates cause no noticeable cost."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The refresh effect depends only on `active` (line 62), so while the app stays open the `Unread (N)` label keeps its old count although the rows below come from the current `messages` prop."}
+]

@@ -1,0 +1,57 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Sulu/Component/Content/SmartContent/QueryBuilder.php
+      issue_header: |
+        Query Injection
+      issue_content: |
+        The `(int)` cast was removed, so `$tag` is concatenated unescaped into the JCR-SQL2 condition. A non-numeric value breaks the query, and if it can come from request or filter input, something like `1 OR ...` changes which pages are returned.
+      start_line: 336
+      end_line: 336
+      existing_code: |2
+                        $sql2Where[] = 'page.[' . $property->getName() . '] = ' . $tag;
+      improved_code: |2
+                        $sql2Where[] = 'page.[' . $property->getName() . '] = ' . (int) $tag;
+    - relevant_file: |
+        src/Sulu/Component/Content/SmartContent/QueryBuilder.php
+      issue_header: |
+        Query Injection
+      issue_content: |
+        `$category` is now concatenated into the JCR-SQL2 condition without the `(int)` cast. A crafted or non-numeric category value can alter the filter logic or cause a query syntax error.
+      start_line: 382
+      end_line: 382
+      existing_code: |2
+                        $sql2Where[] = 'page.[' . $property->getName() . '] = ' . $category;
+      improved_code: |2
+                        $sql2Where[] = 'page.[' . $property->getName() . '] = ' . (int) $category;
+    - relevant_file: |
+        src/Sulu/Component/Content/SmartContent/QueryBuilder.php
+      issue_header: |
+        Query Injection
+      issue_content: |
+        `$targetGroupId` lost its `(int)` cast and is inserted raw into the query. A non-numeric or empty value produces an invalid or manipulated audience targeting condition.
+      start_line: 295
+      end_line: 295
+      existing_code: |2
+                return 'page.[' . $property->getName() . '] = ' . $targetGroupId;
+      improved_code: |2
+                return 'page.[' . $property->getName() . '] = ' . (int) $targetGroupId;
+    - relevant_file: |
+        src/Sulu/Bundle/SecurityBundle/SingleSignOn/SingleSignOnLoginSuccessSubscriber.php
+      issue_header: |
+        Wrong Redirect
+      issue_content: |
+        `getPathInfo()` excludes the base URL. When the application is served from a subdirectory or with the front controller in the URL (e.g. `/sub/admin/`), the redirect after SSO login drops that prefix and sends the user to a wrong URL.
+      start_line: 46
+      end_line: 46
+      existing_code: |2
+                $event->setResponse(new RedirectResponse($request->getPathInfo()));
+      improved_code: |2
+                $event->setResponse(new RedirectResponse($request->getBaseUrl() . $request->getPathInfo()));
+  security_concerns: |
+    JCR-SQL2 injection: `QueryBuilder` no longer casts `$tag`, `$category` and `$targetGroupId` to `int` before concatenating them into query conditions. If any of these values can be influenced by a user (for example through website tag or category filter parameters), input such as `0 OR ...` can change the query logic and may expose content that the filters should exclude. Restore the casts.
+```

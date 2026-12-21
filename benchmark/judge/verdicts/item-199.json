@@ -1,0 +1,12 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "isChatMessage checks only that sentAt is a string, so an unparseable time gives NaN and the comparator falls back to ids; it needs a malformed server message."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "All hook instances share the singleton chatSocket, so the unmount of a second ChatScreen calls close() at line 13 and silences the first; it needs two mounted chat screens."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "useChatMessages.ts line 37 ignores the unsubscribe function from chatSocket.on, so after a room change the old handler merges the old room's messages into the new list."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "close() at socket.ts lines 37-47 does not reset attempt, so a reopened chat keeps a long backoff after its first failure."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "The subscription effect at lines 36-42 returns no cleanup, so stale handlers with the old roomId keep updating the current state."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Handlers on the shared singleton are never removed on roomId change or unmount, which mixes messages of different rooms."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "ChatScreen.tsx line 37 builds a new reversed array on each render, so every keystroke in the composer makes FlatList process its data again, a performance cost."},
+{"id": "R08", "verdict": "NOT_A_BUG", "reason": "The comparator does not return NaN: `NaN || a.id.localeCompare(b.id)` at messages.ts line 22 falls back to the id comparison."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "The effect discards the unsubscribe function of chatSocket.on, so handlers with a stale roomId accumulate on the singleton."},
+{"id": "R10", "verdict": "REAL_BUG", "reason": "Without a returned unsubscribe at lines 36-42 the handler of the previous room keeps merging its messages into the current room."}
+]

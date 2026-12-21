@@ -1,0 +1,25 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        plugins/proxy-backend/src/service/router.ts
+      issue_header: |
+        Removed Path Traversal Guard
+      issue_content: |
+        The middleware that rejected proxied request URLs containing `..` segments (including percent-encoded and backslash variants) is deleted from `configureMiddlewares`. Nothing in the diff replaces it. A request such as `/api/proxy/<route>/%2e%2e/admin` now reaches `buildMiddleware` and can be forwarded to the upstream target. That upstream may normalize the path and expose resources outside the configured proxy prefix. The change is unrelated to the PR's stated purpose and the mkdocs change, and it removes a security control. If the guard is redundant, the PR should say where traversal is now handled and add a test. Otherwise the guard should stay.
+      start_line: 349
+      end_line: 351
+    - relevant_file: |
+        plugins/techdocs-node/src/stages/generate/mkdocsPatchers.ts
+      issue_header: |
+        Security Allowlist Widening
+      issue_content: |
+        `pymdownx.snippets` is now exempted from the colon-based sanitization, which was there to block Python-importable extension paths. This extension reads files from the filesystem when a markdown file uses `--8<--` includes. With its config reset to `{}`, `base_path` defaults to the mkdocs working directory, which is the checked-out repo root and not just `docs_dir`. Untrusted docs authors can therefore embed files outside the docs directory (for example `mkdocs.yml` or other repo files) into rendered output. Please confirm this is acceptable for the threat model, or restrict `base_path` to the docs directory when enabling it.
+      start_line: 311
+      end_line: 313
+  security_concerns: |
+    Path traversal / reduced input validation: the proxy backend no longer rejects request URLs containing `..` segments, so crafted paths may escape the intended proxy route prefix on the upstream. In addition, the TechDocs sanitizer now permits `pymdownx.snippets`, which can include local files from the repo working directory into generated docs.
+```

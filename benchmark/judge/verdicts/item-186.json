@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "POST /uploads/tickets has only requireTenant and no quota or rate limit, a real hardening gap that only an authenticated tenant can abuse."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "sanitizeFilename turns a name such as a Japanese '.pdf' into '_.pdf' and then 'pdf' (lines 33-35), so contentTypeFor finds no dot and a valid file gets a 415."}
+]

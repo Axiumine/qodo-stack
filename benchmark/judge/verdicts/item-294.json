@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "The effect on lines 36-42 ignores the unsubscribe function returned by `chatSocket.on`, so each room change or mount adds a handler that stays on the module-level socket; stale handlers then add messages of the old room."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`chatSocket.on(...)` is called with no cleanup in the effect, so handlers with an old `roomId` stay in the singleton's set and keep running after a room change or unmount."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Nothing in the PR suggests that the server sends an unparseable `sentAt`, so the NaN in the comparator is speculation about bad data."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "ChatScreen.tsx line 37 builds `[...messages].reverse()` on every render, and `draft` lives in the same component, so each keystroke gives the FlatList a new data array."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "`useChatMessages` calls `close()` on the shared `chatSocket` at unmount with no reference count, so a second mounted chat screen that goes away ends the live feed of the first; it needs two screens at once."},
+  {"id": "R06", "verdict": "REAL_MINOR", "reason": "Connect and close of the module-level socket are tied to one component (lines 11-14), so with two mounted screens the first unmount disconnects both, and the other does not reconnect."}
+]

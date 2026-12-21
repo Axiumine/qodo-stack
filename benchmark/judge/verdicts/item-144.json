@@ -1,0 +1,7 @@
+[
+{"id":"R01","verdict":"REAL_BUG","reason":"The comment body is rendered with v-html (line 11) after only replacing newlines, so HTML such as an img onerror payload runs in every viewer's browser (stored XSS); the old {{ body }} escaped it."},
+{"id":"R02","verdict":"REAL_BUG","reason":"v-html renders props.body unescaped, so user-supplied HTML in a comment executes script in the viewer's browser."},
+{"id":"R03","verdict":"REAL_BUG","reason":"The body goes through v-html with only a newline-to-<br> replacement, so HTML in a comment (for example img onerror) is injected unescaped; a script tag itself would not run but the XSS holds."},
+{"id":"R04","verdict":"REAL_BUG","reason":"The computed property only replaces newlines and does not escape HTML, so v-html renders attacker markup such as img onerror payloads."},
+{"id":"R05","verdict":"REAL_BUG","reason":"Replacing {{ body }} with v-html on line 11 removes escaping, so a comment containing an img onerror payload executes JavaScript; the script-tag example would not run via innerHTML but the claim holds."}
+]

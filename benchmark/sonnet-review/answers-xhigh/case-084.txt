@@ -1,0 +1,52 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        application/Table/JobFileTable.php
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        In the pre-1016 catalog branch, the bound `:filename` parameter was replaced by direct interpolation of `$filename` into the SQL. A crafted search such as `x') OR 1=1 -- ` can escape the `File.JobId` restriction, and an ordinary name containing an apostrophe breaks the query. Restore parameter binding, with a separate unwildcarded parameter to keep the exact full-path match.
+      start_line: 64
+      end_line: 64
+      existing_code: |2
+                        $where[] = "(Filename.Name LIKE '%$filename%' OR Path.Path LIKE '%$filename%' OR concat(Path.Path, '', Filename.Name) = '$filename')";
+      improved_code: |2
+                        $this->addParameter('filename', '%'.$filename.'%');
+                        $this->addParameter('filename_exact', $filename);
+                        $where[] = "(Filename.Name LIKE :filename OR Path.Path LIKE :filename OR concat(Path.Path, '', Filename.Name) = :filename_exact)";
+    - relevant_file: |
+        application/Table/JobFileTable.php
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        The branch for catalog version 1016 and later has the same regression: `$filename` is concatenated unescaped into three string literals. This allows arbitrary SQL conditions to be injected through the file search and causes SQL errors for names containing `'`.
+      start_line: 87
+      end_line: 87
+      existing_code: |2
+                        $where[] = "(File.Filename LIKE '%$filename%' OR Path.Path LIKE '%$filename%' OR concat(Path.Path, '', File.Filename) = '$filename')";
+      improved_code: |2
+                        $this->addParameter('filename', '%'.$filename.'%');
+                        $this->addParameter('filename_exact', $filename);
+                        $where[] = "(File.Filename LIKE :filename OR Path.Path LIKE :filename OR concat(Path.Path, '', File.Filename) = :filename_exact)";
+    - relevant_file: |
+        application/Controller/VolumesController.php
+      issue_header: |
+        Wrong Expiry
+      issue_content: |
+        The text always says `in N day(s)`, even when the retention period of a `Full` or `Used` volume has already elapsed. Depending on the Carbon version, `diffInDays` returns either an absolute value (an expired volume looks like it expires in the future) or a negative one (`in -5 day(s)`). Past expiration dates need to be handled explicitly.
+      start_line: 197
+      end_line: 199
+      existing_code: |2
+                            $volume['expire'] =
+                                $volumeExpiration->format($dateTimeFormatShort) .
+                                ' (in ' . (int) Carbon::now()->diffInDays($volumeExpiration) . ' day(s) )';
+      improved_code: |2
+                            $days = (int) abs(Carbon::now()->diffInDays($volumeExpiration));
+                            $volume['expire'] =
+                                $volumeExpiration->format($dateTimeFormatShort) .
+                                ($volumeExpiration->isPast() ? ' (' . $days . ' day(s) ago)' : ' (in ' . $days . ' day(s) )');
+  security_concerns: |
+    SQL injection: `getJobFiles` in `JobFileTable.php` now interpolates `$filename` directly into the `WHERE` clause in both catalog-version branches, replacing the previous bound parameters. If this value comes from the user's file search, as its purpose suggests, input such as `x') OR 1=1 -- ` can bypass the job restriction, and more elaborate payloads could read other data from the database. Restore prepared-statement parameters.

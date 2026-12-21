@@ -1,0 +1,38 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        server/index.ts
+      issue_header: |
+        Network Exposure
+      issue_content: |
+        The server now binds to `0.0.0.0` unconditionally, not only in Docker. Anyone running it directly on a laptop or host makes its API, including the RPC traffic stream, reachable from other machines on the network, subject to firewall rules. Keep loopback as the default and have the Docker setup opt in explicitly, for example through an environment variable.
+      start_line: 286
+      end_line: 286
+      existing_code: |
+        hostname: "0.0.0.0", // Bind to all interfaces for Docker
+      improved_code: |
+        hostname: process.env.BIND_HOST || "127.0.0.1", // Set BIND_HOST=0.0.0.0 in Docker
+    - relevant_file: |
+        client/src/stores/traffic-log-store.ts
+      issue_header: |
+        Subscriber Count
+      issue_content: |
+        `onerror` resets `sseSubscriberCount` to 0, but the old subscribers' cleanup functions can still run and decrement it. If the stream errors, a new view then subscribes and opens a new connection, and an older view later unmounts, the count drops to 0 and closes the stream the new view is still using. Leaving the count unchanged on error keeps it matched to the mounted subscribers.
+      start_line: 125
+      end_line: 129
+      existing_code: |
+        sseConnection.onerror = () => {
+          sseConnection?.close();
+          sseConnection = null;
+          sseSubscriberCount = 0; // Reset - old subscribers are effectively orphaned
+        };
+      improved_code: |
+        sseConnection.onerror = () => {
+          sseConnection?.close();
+          sseConnection = null;
+        };
+  security_concerns: |
+    Network exposure: changing the bind address in `server/index.ts` from `127.0.0.1` to `0.0.0.0` makes the server listen on all interfaces in every environment. Unless a firewall or authentication not visible in this diff protects it, other hosts on the network could call its API, for example `/api/mcp/servers/rpc/stream`, and read MCP RPC payloads that may contain sensitive data.

@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Line 61 retries only 5 times with a 5 s delay (about 25 s), so a slow registry propagation fails the publish job after `npm publish` already succeeded and the `release` job (needs: publish) is skipped, but this only happens when propagation is slower than usual."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The `tags` filter on line 5 is a GitHub Actions glob pattern that must match the whole tag name, not an unanchored regex, so `v1.2.3-rc.1` and `xv1.2.3` do not trigger the workflow."}
+]

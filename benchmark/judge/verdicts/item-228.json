@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "monkeypatch.setenv and normal changes mutate the same os.environ object, and the docs tell tests to pass their own mapping to load_settings, so nothing in the PR replaces the attribute."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "The engine was already created at import time from the environment, and docs/configuration.md states that settings are read once per process."}
+]

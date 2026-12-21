@@ -1,0 +1,8 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "tax.py line 10 uses floor division although docs/billing/vat.md requires rounding half up, so 25 cents at 22% gives 5 instead of 6."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "net_cents * rate_bp // 10_000 truncates, so a 5-cent line at 10% gives 0 instead of the documented 1 cent."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Floor division at line 10 turns 0.66 cents into 0 where the documented half-up rule gives 1."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "vat_cents truncates every fraction of half a cent or more, which understates line VAT, totals and the summary."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "The // operator at line 10 contradicts the half-up rule of the docs, so an invoice can be one cent too low per line."},
+{"id": "R06", "verdict": "NOT_A_BUG", "reason": "abs(cents) / 100 with two decimals is exact for every amount below about 90 trillion euros, so no realistic invoice is displayed wrongly, and the docs allow the conversion for display."}
+]

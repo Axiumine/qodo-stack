@@ -1,0 +1,45 @@
+[Unit]
+Description=Qodo metrics: model router states and Qodo's dispatcher, for the node_exporter textfile collector
+RequiresMountsFor=/etc/qodo-dispatcher @TEXTFILE_DIR@
+
+[Service]
+Type=oneshot
+User=root
+UMask=0022
+TimeoutStartSec=30s
+StateDirectory=qodo-metrics
+StateDirectoryMode=0700
+LoadCredential=router.key:/etc/qodo-dispatcher/up-llm.key
+LoadCredential=dispatcher.key:/etc/qodo-dispatcher/ci.key
+ExecStart=/usr/bin/python3 -I /usr/local/lib/qodo-metrics/qodo_exporter.py \
+  --router-url http://127.0.0.1:@ROUTER_PORT@ \
+  --router-key-file ${CREDENTIALS_DIRECTORY}/router.key \
+  --dispatcher-url http://127.0.0.1:@DISPATCHER_PORT@ \
+  --dispatcher-key-file ${CREDENTIALS_DIRECTORY}/dispatcher.key \
+  --state-file ${STATE_DIRECTORY}/models.json \
+  --out @TEXTFILE_DIR@/qodo.prom \
+  --timeout 4
+
+ProtectSystem=strict
+ReadWritePaths=@TEXTFILE_DIR@
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+CapabilityBoundingSet=CAP_DAC_OVERRIDE
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes

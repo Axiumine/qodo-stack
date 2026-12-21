@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "socket.ts lines 69-72 broadcast every status change without a limit, so a signed-in client that alternates statuses can flood its own workspace, but only its own workspace."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "No throw is shown: `ws` handles bad handshakes inside `handleUpgrade` by closing the socket, and `ws.send` on the newly opened socket reports failures through events."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The sockets are released as soon as the session query resolves or rejects (lines 98-111), so nothing leaks; it only describes the effect of a hypothetical database stall that hits every route."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "`ws.ping()` throws only in the CONNECTING state, and the heartbeat interval is cleared in the close handler at line 80."}
+]

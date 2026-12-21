@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`abs(cents) / 100` formatted with two decimals at money.py line 21 is exact for every amount the invoice limits allow, and the remark itself concedes that only larger amounts are affected."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "tax.py line 10 uses floor division while docs/billing/vat.md line 7 requires half-up rounding, so for example 3 cents at 22% gives 0 instead of 1."}
+]

@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`getProject` at routes.ts line 46 runs outside the insert's transaction, so a project deleted in between gives a foreign key error instead of a 404, in a very small window."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The claim depends on the Express version, which the diff does not show, and the new handlers follow the same async pattern as the existing ones at lines 31-38."}
+]

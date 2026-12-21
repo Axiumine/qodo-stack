@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Line 224 json.loads on undecodable bytes raises UnicodeDecodeError (a ValueError, not a JSONDecodeError), so the except at 225 misses it, but it needs a binary upload to a non-file field and only yields an error response."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The diff removes the guard rejecting application/vnd.bentoml+pickle on the main server while line 653 still picks the serde from the client Content-Type, so a remote client can send a pickle payload for deserialization."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "Same defect as R02: the pickle guard is deleted and the serde is selected from the client-supplied Content-Type (lines 647-653), exposing unsafe deserialization to any client reaching the main server."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "The claim depends on RemoteProxy's default media_type being pickle, which the diff does not show, so the failure case is speculation."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "Conditional on RemoteProxy's default serialization being pickle, which is not shown in the diff, so no concrete failing behaviour can be derived."},
+  {"id": "R06", "verdict": "REAL_MINOR", "reason": "Lines 221-224 read the upload as bytes and json.loads can raise UnicodeDecodeError that line 225 does not catch, but only for undecodable binary data sent to a non-file field."}
+]

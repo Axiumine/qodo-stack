@@ -1,0 +1,98 @@
+== cache-invalidation-bulk-path
+UNREADABLE length
+
+== clean-cors-url-parse
+UNREADABLE length
+
+== clean-money-integer-cents
+EXTRA [src/billing/money.ts
+] Inconsistent Validation
+: The `sumCents` function only validates the total sum, not individual values. If you pass `[-1, 2]`, it returns 1 without throwing, even though -1 is an invalid cents value. This allows invalid data to silently pass through.
+EXTRA [src/billing/money.ts
+] Regex Too Restrictive
+: The `DECIMAL_AMOUNT` regex `/^(\d{1,9})(?:\.(\d{1,2}))?$/` only allows 1-9 digits before the decimal, limiting parseable amounts to ~99 billion cents. But `MAX_CENTS` is 1 trillion cents (10 billion dollars). This means `toCents` cannot parse valid amounts like '10000000000.00' (10 billion dollars), creating an inconsistency between the parser and validator.
+
+== clean-python-list-materialised
+EXTRA [reports/export_invoices.py
+] Indentation Bug
+: The `writer.writeheader()` and `writer.writerows(rows)` calls in `write_chunk` have incorrect indentation (9 spaces instead of 8), placing them outside the `with` block. This will cause an IndentationError when the code runs.
+
+== clean-sort-whitelist
+EXTRA [src/orders/repository.ts
+] SQL Parameter Type Issue
+: The buildWhere function pushes an array (filters.statuses) directly as a parameter for use with ANY() in PostgreSQL. While the pg driver can handle array parameters, the params array is typed as unknown[], which loses type safety. More critically, the query construction relies on the database driver properly serializing the array parameter. If the driver doesn't handle this correctly, the query will fail or return incorrect results.
+EXTRA [src/orders/filters.ts
+] Null Handling in parseDate
+: The parseDate function only checks for undefined and empty string, but does not handle null values. If a query parameter is explicitly set to null, the function will attempt to create a Date from the string "null", resulting in an invalid date that throws a FilterError. This could cause unexpected validation failures for legitimate requests.
+
+== clean-ssrf-guarded-webhook
+UNREADABLE length
+
+== clean-upsert-membership
+UNREADABLE length
+
+== cors-regex-unanchored
+UNREADABLE length
+
+== cursor-equal-timestamps
+UNREADABLE length
+
+== dst-day-boundary
+EXTRA [src/reports/queries.ts
+] Logic Bug
+: Both `meter` and `meters` filters can be applied simultaneously when both are provided, leading to a query with conflicting WHERE conditions. The code uses two independent `if` statements instead of `if-else if`, so if a caller provides both `filter.meter` and `filter.meters`, both conditions get added to the query, which is likely unintended behavior.
+MISSED day buckets advance by a fixed 24 hours, so on the 23- and 25-hour DST days buckets overlap, repeat or skip a day
+
+== email-case-uniqueness
+EXTRA [src/auth/users.ts
+] Missing Null Check
+: The changeEmail function returns rows[0] without verifying it exists. If the user ID doesn't exist in the database, the UPDATE query returns an empty array, causing rows[0] to be undefined. This violates the function's return type Promise<User> and could cause runtime errors for callers.
+
+== gha-github-script-injection
+EXTRA [.github/workflows/pr-triage.yml
+] Inconsistent Type Validation
+: The branch name validation regex only allows types 'feat|fix|chore|docs|refactor', but the PR title classification in triage.js allows 'feat|fix|docs|chore|refactor|test|ci|perf'. This inconsistency means a branch like 'ci/setup-ci' would trigger a warning even though the PR title could be validly classified as 'ci'. The branch name validation should include all types that are valid for PR title classification.
+EXTRA [.github/scripts/triage.js
+] Missing Null/Undefined Handling
+: The classify function uses String(title).trim() which converts null/undefined to the strings 'null'/'undefined' instead of returning 'unknown'. While this doesn't cause a crash, it's semantically incorrect - null/undefined titles should return 'unknown' rather than being processed as strings.
+MISSED the PR title is interpolated into the github-script source, so a title containing a quote runs arbitrary JavaScript with the job token (script injection)
+
+== jwt-aud-includes-substring
+EXTRA [src/auth/middleware.ts
+] Missing Return Statement
+: In the catch block, when an unexpected error occurs (not a TokenError), the code sends a 500 response but does not return. This could cause the function to continue executing after the response has been sent, potentially leading to unexpected behavior or errors in more complex scenarios.
+MISSED audience is checked with includes on a value that may be a plain string, which is a substring match, so billing-api-staging passes for billing-api
+
+== money-cents-float
+UNREADABLE length
+
+== non-idempotent-payment-retry
+UNREADABLE length
+
+== order-by-injection
+UNREADABLE stop
+
+== promise-all-partial-failure
+EXTRA [src/checkout/checkout.ts
+] Race Condition in Parallel Execution
+: Using Promise.all for reserveStock, chargeCustomer, and createShipment creates a race condition. If reserveStock fails, chargeCustomer and createShipment may still execute, potentially charging the customer without reserving stock or creating a shipment. The old sequential approach prevented this.
+
+== python-generator-twice
+UNREADABLE length
+
+== rn-stale-effect-deps
+UNREADABLE length
+
+== shell-rsync-quoted-flags
+EXTRA [scripts/healthcheck.sh
+] URL Injection Risk
+: The HOST variable is used directly in a curl URL without validation or sanitization. If HOST contains special characters or is malformed, it could lead to unexpected behavior or SSRF-like issues. The script should validate that HOST is a valid hostname or IP address before using it.
+
+== ssrf-webhook-test
+UNREADABLE length
+
+== toctou-seat-limit
+EXTRA [src/invitations/accept.ts
+] Missing Null Check
+: The code queries for an organization's plan and directly accesses orgs[0].plan without checking if the query returned any results. If the organization doesn't exist (e.g., deleted after invitation creation), orgs[0] will be undefined, causing a runtime TypeError when accessing .plan property.
+MISSED seat limit is checked with a separate count and the membership inserted afterwards, outside a transaction or lock

@@ -1,0 +1,33 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        bundles/AdminBundle/Helper/GridHelperService.php
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        The two-part `table~column` sort key is now concatenated into `$orderKey` with no quoting, and `$doNotQuote` is set to true, so the value reaches the ORDER BY clause raw. The sort key comes from the grid request's sort parameter, so an authenticated admin user can send something like `x~id, (SELECT SLEEP(5))` and run arbitrary SQL (blind or time-based injection). The removed code passed each part through `quoteIdentifier`. Dropping the quoting also breaks sorting on column names that are reserved words or contain special characters.
+      start_line: 578
+      end_line: 578
+      existing_code: |
+        $orderKey = $orderKeyParts[0].'.'.$orderKeyParts[1];
+      improved_code: |
+        $orderKey = Db::get()->quoteIdentifier($orderKeyParts[0]) . '.' . Db::get()->quoteIdentifier($orderKeyParts[1]);
+    - relevant_file: |
+        bundles/AdminBundle/Helper/GridHelperService.php
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        In the default branch the raw sort key is appended to the table name with no quoting, and `$doNotQuote` is true, so it is inserted into ORDER BY as is. Any sort key without `~` that no earlier branch handles, for example `oo_id, (SELECT SLEEP(5))`, is executed as SQL. The removed code wrapped the key in `quoteIdentifier`. Keys with reserved words or special characters will also produce invalid SQL.
+      start_line: 582
+      end_line: 582
+      existing_code: |
+        $orderKey = $list->getDao()->getTableName().'.'.$orderKey;
+      improved_code: |
+        $orderKey = $list->getDao()->getTableName() . '.' . Db::get()->quoteIdentifier($orderKey);
+  security_concerns: |
+    SQL injection: the grid sort key (user-controlled request input) is concatenated into the ORDER BY clause without escaping in the `table~column` branch and in the default branch, and `$doNotQuote` is set to true so the listing does not quote it either. An authenticated admin user can inject arbitrary SQL, e.g. a sort key of `x~id, (SELECT SLEEP(5))` or `oo_id, (SELECT ...)`, to extract data through blind or time-based queries. The previous code escaped these parts with `quoteIdentifier`, so this PR reintroduces the vulnerability.
+```

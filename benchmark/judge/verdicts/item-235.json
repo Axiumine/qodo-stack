@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The cache only serves retries of the same notification within an hour, and nothing shows notifications being edited after they are created."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "The 13-hour visibility_timeout at celery_app.py lines 17-19 applies to every task, so one lost with a crashed worker comes back much later, a trade-off needed for the deferred sends."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "ZoneInfo can raise IsADirectoryError for a name such as 'America', which line 19 does not catch, so that send fails, but such a stored zone is very unlikely."}
+]

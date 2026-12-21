@@ -1,0 +1,57 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_MINOR",
+  "reason": "int(entry['amount_cents']) truncates a float like 1999.9 to 1999, but amounts are documented as integer cents, so fractional input is unlikely."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_MINOR",
+  "reason": "--extra-index-url keeps public PyPI in resolution, unlike CI and docs, a dependency confusion exposure that is limited by the exact version pins."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_MINOR",
+  "reason": "int() on a fractional float signs a different amount, but cents values should be integers so it needs an input contract violation."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_MINOR",
+  "reason": "Dockerfile uses --extra-index-url while CI and docs force the internal index, a real mismatch with limited exposure given pinned versions."
+ },
+ {
+  "id": "R05",
+  "verdict": "NOT_A_BUG",
+  "reason": "Moving to a self-hosted runner is evidently needed to reach the internal index, and untrusted fork PRs are not shown, so the exposure is imagined."
+ },
+ {
+  "id": "R06",
+  "verdict": "NOT_A_BUG",
+  "reason": "raising=False only affects a missing attribute, and a frozen settings object would still raise on setattr, so the monkeypatch cannot silently fail as claimed."
+ },
+ {
+  "id": "R07",
+  "verdict": "NOT_A_BUG",
+  "reason": "verify_entry delegates to the signer bound to the configured key, so a foreign-key signature would fail there; this relies on unshown Signer behavior."
+ },
+ {
+  "id": "R08",
+  "verdict": "NOT_A_BUG",
+  "reason": "A KeyError on a missing field is intended fail-loud behavior for a signing function."
+ },
+ {
+  "id": "R09",
+  "verdict": "NOT_A_BUG",
+  "reason": "The self-hosted runner is plausibly needed for the internal index and no untrusted PR source is shown, so the risk is speculative."
+ },
+ {
+  "id": "R10",
+  "verdict": "STYLE",
+  "reason": "raising=False in a test fixture is a test hygiene preference; with it a missing attribute is created, so the claimed later AttributeError is not real."
+ },
+ {
+  "id": "R11",
+  "verdict": "REAL_MINOR",
+  "reason": "The --extra-index-url dependency confusion risk is real but exact == pins limit it, so 'higher version of cryptography' would not be installed."
+ }
+]

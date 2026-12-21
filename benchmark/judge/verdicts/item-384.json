@@ -1,0 +1,9 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Lines 30-33 read the team's own training checkpoint format, which the test shows with `model`, `step` and a `train_config` object together; a checkpoint with `train_config` but no `step` is speculation."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`load_training_checkpoint` returns an unchecked object at line 34, so a Hub file with non-tensor entries fails at `tensor.to` in merge line 56 with an unclear AttributeError, but it still fails and corrupts nothing."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The 'unsupported checkpoint format' error depends only on the suffix (merge.py lines 38-42); a missing path with a valid suffix raises a file-not-found error from safe_open or torch.load."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "`torch.load(..., weights_only=False)` at merge.py line 29 unpickles files that fetch.py now downloads from any Hub repo, so a malicious checkpoint runs code."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "`snapshot_download` returns the path of the snapshot it has just resolved, a pruned path is imagined, and a missing folder would still raise FileNotFoundError with the repo name in the cache path."},
+  {"id": "R06", "verdict": "REAL_BUG", "reason": "The PR widens the download to .pt/.pth/.bin from any user's repo and loads them with `weights_only=False` at merge.py line 29, which allows arbitrary code execution."},
+  {"id": "R07", "verdict": "REAL_BUG", "reason": "The `*.bin`/`*.pt`/`*.pth` patterns at fetch.py line 12 match common root files such as training_args.bin or optimizer.pt, which `iterdir` at line 20 hands to the merge as checkpoints, so it crashes or uses wrong weights."}
+]

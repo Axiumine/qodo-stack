@@ -1,0 +1,247 @@
+{
+ "cache-invalidation-bulk-path": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/catalog/service.ts",
+    "issue_header": "Possible Bug",
+    "issue_content": "The bulkUpdatePrices function contains an invalid SQL query syntax, which will cause the UPDATE statement to fail when executed, preventing bulk price updates from working.",
+    "start_line": 52,
+    "end_line": 55,
+    "existing_code": "`UPDATE products AS p\n    SET price_cents = v.price_cents, updated_at = now()\n   FROM (SELECT unnest($1::uuid[] AS id, unnest($2::int[] AS price_cents)) AS v\n  WHERE p.id = v.id)`,\n"
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "clean-ci-quoted-shell": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/deploy.sh\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The EXCLUDES array includes single quotes around patterns, causing rsync to receive quoted arguments which may prevent proper file exclusion during staging or upload.\n",
+    "start_line": 14,
+    "end_line": 16,
+    "existing_code": "--exclude 'node_modules'\n--exclude '.git'\n--exclude '.env'\n",
+    "improved_code": "--exclude node_modules\n--exclude .git\n--exclude .env\n"
+   },
+   {
+    "relevant_file": "scripts/deploy.sh\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The restart function constructs an ssh command incorrectly, likely causing the remote restart to fail due to wrong argument passing.\n",
+    "start_line": 57,
+    "end_line": 61,
+    "existing_code": "ssh \"$DEPLOY_HOST\" \"bash -s -- $remote_path\" <<'REMOTE'\nset -euo pipefail\ncd \"$1\"\npm2 reload app\n",
+    "improved_code": "ssh \"$DEPLOY_HOST\" \"bash -s\" \"$remote_path\" <<'REMOTE'\nset -euo pipefail\ncd \"$1\"\npm2 reload app\n"
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "clean-cors-url-parse": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": true,
+  "key_issues_to_review": [
+   {
+    "relevant_file": "apps/gateway/src/config.ts",
+    "issue_header": "Possible Bug",
+    "issue_content": "Removal of corsOrigins config and new CORS implementation may disallow previously allowed origins, breaking CORS for clients relying on CORS_ORIGINS environment variable.",
+    "start_line": 6,
+    "end_line": 13
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "clean-money-integer-cents": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-python-list-materialised": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-rn-hooks-refactor": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-sort-whitelist": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No"
+ },
+ "clean-ssrf-guarded-webhook": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "apps/api/src/integrations/safe-fetch.ts",
+    "issue_header": "Security Issue",
+    "issue_content": "isBlockedV6 fails to block IPv6 documentation addresses such as 2001:db8::, allowing non-public addresses to be considered safe, which could enable fetching from unintended networks.",
+    "start_line": 28,
+    "end_line": 47
+   }
+  ],
+  "security_concerns": "Security issue: allows non-public IPv6 addresses such as 2001:db8:: to be considered public, which could lead to fetching from unintended networks.\n"
+ },
+ "clean-upsert-membership": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "cors-regex-unanchored": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/http/cors.ts",
+    "issue_header": "Possible Bug",
+    "issue_content": "If CORS_MAX_AGE environment variable is not a valid number, corsMaxAgeSeconds becomes NaN, causing Access-Control-Max-Age header to be set to 'NaN', which is invalid and may lead to CORS preflight requests being sent repeatedly.\n",
+    "start_line": 30,
+    "end_line": 30,
+    "existing_code": "res.setHeader('Access-Control-Max-Age', String(config.corsMaxAgeSeconds))\n",
+    "improved_code": "res.setHeader('Access-Control-Max-Age', String(config.corsMaxAgeSeconds || 600))\n"
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "cursor-equal-timestamps": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/feed/cursor.ts",
+    "issue_header": "Possible Bug",
+    "issue_content": "decodeCursor returns normalized ISO string instead of original cursor value, breaking pagination for non-normalized timestamps.\n",
+    "start_line": 9,
+    "end_line": 9,
+    "existing_code": "return Number.isNaN(Date.parse(value)) ? null : new Date(value).toISOString()\n",
+    "improved_code": "return Number.isNaN(Date.parse(value)) ? null : value\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "dst-day-boundary": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/reports/timezone.ts",
+    "issue_header": "Bug",
+    "issue_content": "The zoneOffsetMs function calculates the timezone offset incorrectly by subtracting the seconds part of the timestamp instead of the actual offset, leading to wrong local day calculations during DST transitions. This can cause startOfLocalDay to return incorrect dates.\n",
+    "start_line": 32,
+    "end_line": 36,
+    "existing_code": "export function zoneOffsetMs(at: Date, timeZone: string): number {\n  const p = partsAt(at, timeZone)\n  const wall = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second)\n  return wall - Math.floor(at.getTime() / 1000) * 1000\n}\n"
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "email-case-uniqueness": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/auth/users.ts",
+    "issue_header": "Possible Bug",
+    "issue_content": "RegisterUser does not normalize email before checking for existing user, allowing potential duplicate accounts with case-different emails and causing login failures for users who registered with a different case than the one used in login.\n",
+    "start_line": 43,
+    "end_line": 44,
+    "existing_code": "const email = input.email.trim()\nconst existing = await findByEmail(email)\n",
+    "improved_code": "const email = normalizeEmail(input.email.trim())\nconst existing = await findByEmail(email)\n"
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "gha-github-script-injection": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "jwt-aud-includes-substring": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "money-cents-float": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "non-idempotent-payment-retry": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No"
+ },
+ "order-by-injection": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": true,
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/customers/repository.ts",
+    "issue_header": "SQL injection",
+    "issue_content": "Unsanitized sort parameter allows SQL injection via ORDER BY clause; an attacker could inject malicious SQL by controlling the sort query parameter.",
+    "start_line": 62,
+    "end_line": 62
+   }
+  ],
+  "security_concerns": "SQL injection: The listCustomers function in src/customers/repository.ts unsanitizes the sort parameter used in ORDER BY clause, allowing attackers to inject arbitrary SQL.\n"
+ },
+ "promise-all-partial-failure": null,
+ "python-generator-twice": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "etl/export_orders.py",
+    "issue_header": "Possible Bug",
+    "issue_content": "export_rows computes the row count by iterating over the rows iterator, then attempts to write the same rows again. The iterator is exhausted after counting, so no rows are written to the CSV despite the log indicating rows are being written.\n",
+    "start_line": 32,
+    "end_line": 37,
+    "existing_code": "count = sum(1 for _ in rows)\nlog.info(\"writing %d rows to %s\", count, target)\nwith target.open(\"w\", newline=\"\", encoding=\"utf-8\") as handle:\n    writer = csv.DictWriter(handle, fieldnames=FIELDS, extrasaction=\"ignore\")\n      writer.writeheader()\n    writer.writerows(rows)\n",
+    "improved_code": "rows_list = list(rows)\ncount = len(rows_list)\nlog.info(\"writing %d rows to %s\", count, target)\nwith target.open(\"w\", newline=\"\", encoding=\"utf-8\") as handle:\n    writer = csv.DictWriter(handle, fieldnames=FIELDS, extrasaction=\"ignore\")\n    writer.writeheader()\n    writer.writerows(rows_list)\nreturn count\n"
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "rn-stale-effect-deps": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/api/orders.ts",
+    "issue_header": "Possible Bug",
+    "issue_content": "The loadOrders function passes `{ params }` instead of `{ params: params }` to http.get, resulting in a malformed request.\n",
+    "start_line": 13,
+    "end_line": 13,
+    "existing_code": "const response = await http.get(`/customers/${customerId}/orders`, { params })\n",
+    "improved_code": "const response = await http.get(`/customers/${customerId}/orders`, { params: params })\n"
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "shell-rsync-quoted-flags": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "ssrf-webhook-test": null,
+ "toctou-seat-limit": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No"
+ }
+}

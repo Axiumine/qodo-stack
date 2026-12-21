@@ -1,0 +1,47 @@
+# Qodo (PR-Agent) models: main Bonsai 2.5 27B and backup Qwen4 35B-A3B, in one llama.cpp router, one loaded at a time.
+# The marks between @ signs are filled in by setup-qodo.sh from site.env. Own key, own port, own state folder.
+# The router starts no model by itself: a request that names qodo-review or qodo-backup loads it. Settings are in
+# /etc/qodo-llm/models.ini. About 9 GB of GPU memory while a model is loaded, none while asleep.
+[Unit]
+Description=Qodo models: main Bonsai 2.5 27B and backup Qwen4 35B-A3B (llama.cpp router, GPU, 127.0.0.1:@ROUTER_PORT@)
+After=network-online.target
+StartLimitIntervalSec=0
+RequiresMountsFor=@LLAMA_DIR@ @MODELS_DIR@
+
+[Service]
+Type=simple
+User=@LLM_USER@
+Group=@LLM_USER@
+SupplementaryGroups=video render
+Environment=HOME=/var/lib/qodo-llm
+Environment=LD_LIBRARY_PATH=@LLAMA_DIR@:@CUDA_LIB_DIR@
+Environment=CUDA_VISIBLE_DEVICES=@GPU@
+StateDirectory=qodo-llm
+StateDirectoryMode=0700
+LoadCredential=engine.key:/etc/qodo-dispatcher/up-llm.key
+ExecStartPre=/usr/bin/nvidia-smi -L
+ExecStart=@LLAMA_DIR@/llama-server \
+  --host 127.0.0.1 --port @ROUTER_PORT@ --models-preset /etc/qodo-llm/models.ini --models-max 1 \
+  --no-webui --metrics --api-key-file ${CREDENTIALS_DIRECTORY}/engine.key
+Restart=on-failure
+RestartSec=10
+Nice=5
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=-/etc/ssl/private -/var/www
+PrivateTmp=yes
+NoNewPrivileges=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

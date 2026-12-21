@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`parse_filters` reads only known keys with `params.get`, so a saved report with a misspelled key such as `groupby` is accepted with 201 and silently runs with the default grouping."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The model shows only a single-column index on `orders.tenant_id`, while `report_query` filters on tenant and a `created_at` range, so large tenants pay a scan of all their orders."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "models.py line 46 declares `params` as generic JSON while migration 0031 creates jsonb, so schema diffs and metadata-built schemas differ; reads and writes still work."}
+]

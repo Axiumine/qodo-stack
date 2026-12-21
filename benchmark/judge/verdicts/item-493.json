@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The cookie is set with `sameSite: 'lax'` at session.ts line 27, which stops cross-site POST requests, as the remark itself admits, and no hostile subdomain is shown."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "login.ts lines 55-57 write the user id into the existing session without `req.session.regenerate`, so a session id planted before the login becomes a signed-in session of the victim."},
+  {"id": "R03", "verdict": "STYLE", "reason": "Making the two members of SessionData optional is a typing preference; `requireAuth` already checks for a missing user id at login.ts line 34."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "`return null` is still there at login.ts line 27 after the dummy comparison, so `user.password_hash` is never read for an unknown user."}
+]

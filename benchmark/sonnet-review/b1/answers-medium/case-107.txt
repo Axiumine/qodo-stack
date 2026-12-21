@@ -1,0 +1,48 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/common-consumer-check.mjs
+      issue_header: |
+        Uncaught Exceptions
+      issue_content: |
+        `consumerDirs` calls `readdirSync` on `BEs` and `BEs/dev` and `statSync` on every entry, with no guard. If either directory is missing (a partial checkout), `readdirSync` throws `ENOENT`. A broken symlink or unreadable entry makes `statSync` throw. The script then dies with a stack trace before any check runs. `audit-check.sh` reports this as "a consumer names a marketplace-common path its own lockfile cannot resolve", which points the reader at the wrong problem. Other reads, such as `readJson` on `BEs/marketplace-common/package.json` and `CHANGELOG.md`, have the same failure mode.
+      start_line: 59
+      end_line: 64
+      existing_code: |
+        const candidates = [ROOT, join(ROOT, 'BEs'), join(ROOT, 'BEs/dev')].flatMap((parent) =>
+        	readdirSync(parent)
+        		.map((name) => join(parent, name))
+        		.filter((path) => statSync(path).isDirectory())
+        )
+      improved_code: |
+        const candidates = [ROOT, join(ROOT, 'BEs'), join(ROOT, 'BEs/dev')]
+        	.filter((parent) => existsSync(parent))
+        	.flatMap((parent) =>
+        		readdirSync(parent, { withFileTypes: true })
+        			.filter((entry) => entry.isDirectory())
+        			.map((entry) => join(parent, entry.name))
+        	)
+    - relevant_file: |
+        scripts/common-consumer-check.mjs
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `exported` treats `installed.exports` as a map of subpath keys. `exports` may legally be a string (`"exports": "./index.js"`) or a conditions object with no `.`-prefixed keys. In that case `Object.keys` returns character indexes or condition names, nothing matches, and every specifier, including the bare `@axiumine/marketplace-common`, is reported as "not exported". The check then fails for a valid install. A missing `exports` field also falls back to `{}` and fails every import, even though Node allows all subpaths without it.
+      start_line: 181
+      end_line: 181
+      existing_code: |
+        (specifier) => !exported(installed.exports ?? {}, specifier === PKG ? '.' : `.${specifier.slice(PKG.length)}`)
+      improved_code: |
+        (specifier) => {
+        	const exp = installed.exports
+        	if (exp === undefined) return false
+        	const map = typeof exp === 'string' || !Object.keys(exp).some((k) => k.startsWith('.')) ? { '.': exp } : exp
+        	return !exported(map, specifier === PKG ? '.' : `.${specifier.slice(PKG.length)}`)
+        }
+  security_concerns: |
+    No
+```

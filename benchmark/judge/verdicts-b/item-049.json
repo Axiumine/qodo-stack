@@ -1,0 +1,11 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Lines 53-54 pass trust_remote_code=True with a repo id taken straight from --model-repo for untrusted leaderboard submissions, so a submitter's Python runs on the eval host, and no revision is pinned."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "Lines 15-18 fall back to fp16 with only a log warning and the dtype is not recorded in the results, so overflow-prone bf16-trained models on old GPUs could give bad scores, but the fallback is intentional and limited to older hardware."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Lines 53-54 enable trust_remote_code=True for tokenizer and model on any org/name id from the CLI with no opt-in, allowlist or pinned revision, so untrusted repo code executes with the harness's privileges."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "device_map_for (line 23) only acts on max_gpus == 1, so 2, 0 or negative values silently return \"auto\" and use all GPUs, which is a real but low-impact gap in a flag documented only for 1."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "count('/') != 1 (line 49) accepts '/name' and 'org/', which then fail later inside from_pretrained with a less clear error; the consequence is only a confusing message."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "--max-gpus (cli.py line 26) accepts any int but device_map_for only honors 1, so --max-gpus 2 silently uses every GPU; the help text mentions only 1, so the impact is small."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "Lines 53-54 load the repo without a revision, so the weights follow the repo's default branch and runs appended to the same results file can refer to different weights, which hurts reproducibility but does not break behavior."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "Lines 53-54 pass trust_remote_code=True for any org/name id from the submission queue, so a submitted repo's custom model or tokenizer code runs with the harness user's privileges, and no revision is pinned."},
+{"id": "R09", "verdict": "REAL_MINOR", "reason": "--max-gpus (cli.py line 26) takes any integer but device_map_for acts only on 1, so values like 2 or 0 silently fall back to \"auto\"; a real but minor gap."}
+]

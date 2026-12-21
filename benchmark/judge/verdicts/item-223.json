@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "A negative amount is refused by CHECK (amount_cents >= 0), and the failure is logged with batch and reference, so nothing wrong is stored."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "mkstemp creates receipts with mode 0600 and os.replace keeps it, which matters only if a process under another user reads them."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "Celery acknowledges a late-ack task that raises, because task_acks_on_failure_or_timeout is true by default, so a ValueError is not redelivered."}
+]

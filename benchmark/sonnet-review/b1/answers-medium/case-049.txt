@@ -1,0 +1,48 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        pyasn1/type/univ.py
+      issue_header: |
+        Float Division Bug
+      issue_content: |
+        `m /= 10` replaces floor division with true division. In Python 3 this turns the integer mantissa into a float. Large mantissas lose precision, or raise `OverflowError` when they exceed float range. The loop condition `m % 10 == 0` then runs on a float, so it can stop early or loop on rounding artifacts. The returned mantissa is a float, not an int, which breaks code that expects an integer mantissa (for example encoding). Any base-10 `Real` whose mantissa ends in zeros, such as `(1000, 10, 0)`, takes this path.
+      start_line: 1365
+      end_line: 1365
+      existing_code: |
+        m /= 10
+      improved_code: |
+        m //= 10
+    - relevant_file: |
+        pyasn1/type/univ.py
+      issue_header: |
+        Removed Safety Guard
+      issue_content: |
+        The rewritten `__float__` drops the zero-mantissa shortcut, the base-2 `math.ldexp` path and the `OverflowError` guard. It now always evaluates `pow(base, exponent)` with arbitrary-precision integers. A decoded `Real` with a huge exponent, such as a BER REAL with a multi-megabyte exponent, makes `float()`, `int()`, `abs()` or any arithmetic try to build an astronomically large integer. That causes CPU and memory exhaustion (DoS) on untrusted input. A zero mantissa with a huge exponent also hits this expensive path when it should return `0.0`. Large base-2 values lose the clean overflow handling, and large mantissa times `pow` can raise unexpected errors.
+      start_line: 1493
+      end_line: 1496
+      existing_code: |
+        else:
+            return float(
+                self._value[0] * pow(self._value[1], self._value[2])
+            )
+      improved_code: |
+        mantissa, base, exponent = self._value
+
+        if not mantissa:
+            return 0.0
+
+        if base == 2:
+            return math.ldexp(float(mantissa), exponent)
+
+        # base is 10; refuse to materialize astronomically large integers
+        if exponent > sys.float_info.max_10_exp:
+            raise OverflowError('Real value too large to convert to float')
+
+        return float(mantissa * pow(base, exponent))
+  security_concerns: |
+    Denial of service: the guard in `Real.__float__` that rejected huge exponents is removed. A crafted BER/DER REAL with a very large exponent can force `pow()` to compute an enormous integer when the value is converted to float, exhausting CPU and memory.
+```

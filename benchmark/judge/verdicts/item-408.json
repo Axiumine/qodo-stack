@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The annotations at rates_sync.py lines 22 and 37 are valid on Python 3.10 and later, and nothing in the PR shows that an older interpreter is used."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The job loads once per process by design, as the test shows, and `store` runs in the same psycopg connection block, so a later RuntimeError rolls the new rates back instead of committing them."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Offers without a rate are logged as a warning with their ids at lines 54-55, and the old job also returned 0 after silently skipping them."}
+]

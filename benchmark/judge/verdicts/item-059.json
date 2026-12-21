@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "Line 1590 strips only leading \\s and the regex on line 1591 matches only [\\w\\s]+, so \"\\x01javascript:alert(1)\" gives $parseScheme 0 and is emitted as a live href (htmlspecialchars keeps \\x01), while browsers strip leading C0 controls, so the XSS check is bypassed."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Same mechanism: \\x01 is matched by neither \\s (line 1590) nor [\\w\\s] (line 1591), so no scheme is parsed and the javascript: URL is written into a clickable <a href>; the precondition of a raw control character in the URL is acceptable input to this code."}
+]

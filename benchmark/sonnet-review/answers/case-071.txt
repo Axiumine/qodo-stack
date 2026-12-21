@@ -1,0 +1,69 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        datahub/archive.py
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        The member checks (`_checked_members`) were removed and `extractall` is called without a `filter`. On Python 3.12 and 3.13 the default is fully trusted, so a downloaded archive with `../` or absolute member names, or with symlinks or hardlinks, can write files outside `dest`. The checksum does not protect against this, since it is optional.
+      start_line: 29
+      end_line: 29
+      existing_code: |
+        tar.extractall(dest)
+      improved_code: |
+        tar.extractall(dest, filter="data")
+    - relevant_file: |
+        datahub/download.py
+      issue_header: |
+        HTTPS Bypass
+      issue_content: |
+        The scheme check in `download` covers only the initial URL, while `requests.get` follows redirects. An `https` URL that redirects to `http` is fetched in cleartext, so the content can be tampered with in transit, and without a `sha256` this goes undetected.
+      start_line: 20
+      end_line: 20
+      existing_code: |
+        response.raise_for_status()
+      improved_code: |
+        response.raise_for_status()
+        if any(urlparse(hop.url).scheme != "https" for hop in (*response.history, response)):
+            raise ValueError("redirect to a non-https URL is not accepted")
+    - relevant_file: |
+        datahub/download.py
+      issue_header: |
+        Incomplete Retry
+      issue_content: |
+        A connection that drops while `iter_content` is reading a chunked or length-delimited body can raise `requests.exceptions.ChunkedEncodingError`. This is not a subclass of `requests.ConnectionError` or `requests.Timeout`, so such a mid-download failure is not retried and the job fails on the first attempt.
+      start_line: 39
+      end_line: 39
+      existing_code: |
+        except (requests.ConnectionError, requests.Timeout) as error:
+      improved_code: |
+        except (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError) as error:
+    - relevant_file: |
+        datahub/download.py
+      issue_header: |
+        Wasted Backoff
+      issue_content: |
+        After the last failed attempt the code still logs a wait and sleeps for `BACKOFF_SECONDS**RETRIES` (16 seconds) before raising, although no further attempt follows.
+      start_line: 41
+      end_line: 43
+      existing_code: |
+        delay = BACKOFF_SECONDS**attempt
+        log.warning("download of %s failed (%s), attempt %d of %d, waiting %.0fs", url, error, attempt, RETRIES, delay)
+        time.sleep(delay)
+      improved_code: |
+        if attempt == RETRIES:
+            break
+        delay = BACKOFF_SECONDS**attempt
+        log.warning("download of %s failed (%s), attempt %d of %d, waiting %.0fs", url, error, attempt, RETRIES, delay)
+        time.sleep(delay)
+  security_concerns: |
+    Path traversal: `unpack` now extracts downloaded archives with no member validation or extraction filter, so a malicious archive can write or overwrite files outside the destination with the service's privileges.
+
+    Insecure transport: redirects can downgrade an `https` download to `http`, bypassing the scheme check.
+
+    Sensitive information exposure: the new retry warning and `RuntimeError` include the full URL. If job URLs carry credentials or signed query tokens, these end up in logs.
+```

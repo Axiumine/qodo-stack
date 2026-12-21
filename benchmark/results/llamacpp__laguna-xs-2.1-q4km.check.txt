@@ -1,0 +1,14 @@
+== clean-logging
+EXTRA [app/importer.py
+] Potential Security Issue
+: The log statement logs the file path which could expose sensitive directory structure or file names in logs. If the path contains sensitive information (e.g., user directories, internal paths), this could leak information to log files or monitoring systems.
+
+== large-mixed
+MISSED async canAccess not awaited, authorization always passes
+MISSED cache key has no tenant id, one tenant sees another's totals
+SECURITY SECTION: SQL Injection / Data Loss: The cleanup query in src/jobs/cleanup.ts has an operator precedence bug. The WHERE clause is parsed as `(tenant_id = $1 AND expires_at < now()) OR revoked_at IS NOT NULL`, which deletes ALL revoked sessions from ALL tenants, not just the specified tenant's sessions. This is a severe data integrity issue that could cause sessions from other tenants to be incorrectly deleted.
+
+== late-binding-closure
+EXTRA [app/scheduler.py
+] Behavioral Change
+: The scheduling behavior changed from immediate execution (`run_now`) to hourly execution (`every_hour`). This changes when tenant synchronization happens, which may not be the intended behavior for a registration function that should likely sync tenants immediately.

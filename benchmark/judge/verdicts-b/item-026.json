@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "ALLOW_PATTERNS (line 10) matches only *.safetensors, *.json and tokenizer*, so merges.txt, spiece.model and chat_template.jinja are not downloaded; repos without a tokenizer.json can end up with an incomplete snapshot, though most ship tokenizer.json."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Whether the pinned hashes at lines 11-14 are real commits cannot be known from the diff; the claim is conditional ('if they are not real') and rests on how the digits look."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The claim depends on a project Python version the diff does not show, and filter= was also backported to 3.8.17, 3.9.17, 3.10.12 and 3.11.4, so 'needs 3.12' is inaccurate."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "Same defect as R01: ALLOW_PATTERNS (line 10) leaves out merges.txt, vocab.txt, spiece.model and chat_template.jinja, so some repos get an incomplete tokenizer snapshot, but tokenizer.json usually covers it."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "Whether the pinned hashes at lines 11-14 are real commits is not shown in the diff; the claim is conditional and speculative."}
+]

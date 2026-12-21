@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The loop in loader.py lines 29-37 has no error handling, and the installer does not check that the entrypoint module exists, so one broken plugin stops the loading of all plugins at the next start."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`from os import system` followed by `system(...)` passes `scan_sources`, because `os` is not in BANNED_MODULES and the bare name `system` is not in BANNED_CALLS, so the safety scan does not stop command execution."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Python's `ZipFile.extractall` removes `..` parts and absolute paths from member names, so an entry like `../../etc/cron.d/evil` stays inside the staging folder."}
+]

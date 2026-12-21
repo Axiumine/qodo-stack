@@ -1,0 +1,62 @@
+[
+ {
+  "id": "R01",
+  "verdict": "NOT_A_BUG",
+  "reason": "inAllowedDomain returns false for an empty hostname because neither the equality nor the endsWith check matches, and URL.hostname is never null."
+ },
+ {
+  "id": "R02",
+  "verdict": "NOT_A_BUG",
+  "reason": "new URL('') throws and parseOrigin catches it and returns null, so the empty input is already handled (the test covers it)."
+ },
+ {
+  "id": "R03",
+  "verdict": "NOT_A_BUG",
+  "reason": "The comment on line 3 states that subdomains of the apex domain are allowed on purpose, and the XSS scenario is speculative about code not shown."
+ },
+ {
+  "id": "R04",
+  "verdict": "NOT_A_BUG",
+  "reason": "A hardcoded allow-list is a deliberate design choice in this PR and not a malfunction."
+ },
+ {
+  "id": "R05",
+  "verdict": "NOT_A_BUG",
+  "reason": "Replacing CORS_ORIGINS with a hardcoded policy is the deliberate change here, and breakage of an unseen deployment is speculation."
+ },
+ {
+  "id": "R06",
+  "verdict": "NOT_A_BUG",
+  "reason": "The remark itself says the anchored https-only regex is currently safe, so it describes no present defect."
+ },
+ {
+  "id": "R07",
+  "verdict": "NOT_A_BUG",
+  "reason": "devOrigins stays empty unless CORS_DEV_ORIGINS is set, and the gate follows the module's own NODE_ENV convention, so misconfiguration is speculation."
+ },
+ {
+  "id": "R08",
+  "verdict": "NOT_A_BUG",
+  "reason": "Credentialed access for pr-N preview origins is the intended behaviour (the test allows them), and the data exposure depends on an unseen upstream."
+ },
+ {
+  "id": "R09",
+  "verdict": "REAL_MINOR",
+  "reason": "Number(process.env.CORS_MAX_AGE ?? 600) yields NaN or 0 for a malformed or empty value, so the middleware would send Access-Control-Max-Age: NaN."
+ },
+ {
+  "id": "R10",
+  "verdict": "NOT_A_BUG",
+  "reason": "Dev origins only apply when CORS_DEV_ORIGINS is explicitly set, so honouring them outside production is the stated purpose and the failing case is a speculative misconfiguration."
+ },
+ {
+  "id": "R11",
+  "verdict": "REAL_MINOR",
+  "reason": "Number('abc') is NaN, so a non-numeric CORS_MAX_AGE makes String(options.maxAgeSeconds) the invalid header value 'NaN'."
+ },
+ {
+  "id": "R12",
+  "verdict": "NOT_A_BUG",
+  "reason": "Dropping CORS_ORIGINS is the deliberate redesign, and the claimed breakage needs a deployment configuration that the diff does not show."
+ }
+]

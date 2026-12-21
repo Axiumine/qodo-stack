@@ -1,0 +1,131 @@
+review:
+  estimated_effort_to_review_[1-5]: 4
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        app/plugins/installer.py
+      issue_header: |
+        Scan Bypass
+      issue_content: |
+        The scan only matches literal dotted call names and static imports. `from os import system; system(...)`, `import os as o; o.system(...)` or `importlib.import_module("subprocess")` all pass, as do unlisted functions such as `os.execve` or `os.spawnl`. A community plugin can therefore run arbitrary commands in the app process once loaded. An AST denylist cannot serve as a security boundary; it needs a trust control such as signed or reviewed packages, or real isolation.
+      start_line: 61
+      end_line: 72
+    - relevant_file: |
+        app/plugins/installer.py
+      issue_header: |
+        Unscanned Files
+      issue_content: |
+        Only `*.py` files are scanned, but the whole archive is extracted and the loader imports `entrypoint` through the normal import system. An archive that ships its entrypoint as a `.pyc` or compiled extension (`.so`/`.pyd`) has no source to scan, so it is installed and executed without any check. Reject archives containing importable non-source files.
+      start_line: 55
+      end_line: 57
+    - relevant_file: |
+        app/plugins/installer.py
+      issue_header: |
+        Leftover Staging
+      issue_content: |
+        If `read_manifest` or `scan_sources` raises something other than `PluginRejected`, `.staging` stays inside `plugin_dir`. A non-UTF-8 `.py` file, for example, raises `UnicodeDecodeError`. `load_installed` and `list_installed` treat any directory with a `plugin.json` as installed, so a plugin that never passed the scan is imported at the next startup. A leftover with an invalid manifest instead makes both functions raise.
+      start_line: 39
+      end_line: 48
+      existing_code: |
+        with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+            bundle.extractall(staging)
+        manifest = read_manifest(staging)
+        problems = scan_sources(staging)
+        if problems:
+            shutil.rmtree(staging, ignore_errors=True)
+            raise PluginRejected("; ".join(problems[:5]))
+        target = Path(settings.plugin_dir) / manifest.name
+        shutil.rmtree(target, ignore_errors=True)
+        staging.rename(target)
+      improved_code: |
+        try:
+            with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+                bundle.extractall(staging)
+            manifest = read_manifest(staging)
+            if problems := scan_sources(staging):
+                raise PluginRejected("; ".join(problems[:5]))
+            target = Path(settings.plugin_dir) / manifest.name
+            shutil.rmtree(target, ignore_errors=True)
+            staging.rename(target)
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+    - relevant_file: |
+        app/plugins/installer.py
+      issue_header: |
+        Race Condition
+      issue_content: |
+        All installs share one `.staging` directory, and the sync endpoint can run concurrently in the threadpool or across workers. A second request can delete and refill the directory after the first has scanned it, so the first renames unscanned or wrong content under its own manifest name. Use a unique temporary directory per install, and make sure the loader and listing ignore it.
+      start_line: 36
+      end_line: 38
+    - relevant_file: |
+        app/plugins/loader.py
+      issue_header: |
+        Startup Failure
+      issue_content: |
+        There is no per-plugin error handling. One installed plugin with a missing dependency, no `register` function, an invalid manifest or an exception during import aborts `load_installed`. If this runs at startup, as the restart-to-activate flow suggests, the app may fail to boot, leaving the admin unable to uninstall the plugin through the API.
+      start_line: 32
+      end_line: 37
+      existing_code: |
+        manifest = read_manifest(plugin_dir)
+        sys.path.insert(0, str(plugin_dir))
+        module = importlib.import_module(manifest.entrypoint)
+        module.register(app)
+        loaded.append(manifest.name)
+        log.info("loaded installed plugin %s %s", manifest.name, manifest.version)
+      improved_code: |
+        try:
+            manifest = read_manifest(plugin_dir)
+            sys.path.insert(0, str(plugin_dir))
+            module = importlib.import_module(manifest.entrypoint)
+            module.register(app)
+        except Exception:
+            log.exception("failed to load installed plugin from %s", plugin_dir)
+            continue
+        loaded.append(manifest.name)
+        log.info("loaded installed plugin %s %s", manifest.name, manifest.version)
+    - relevant_file: |
+        app/plugins/loader.py
+      issue_header: |
+        Module Collision
+      issue_content: |
+        Each plugin directory is put at the front of `sys.path` and its entrypoint imported by bare top-level name. If the entrypoint or a helper matches an already imported module (e.g. `logging`, or another plugin's `utils`), the cached module is returned instead of the plugin's file. Conversely, plugin files can shadow stdlib or third-party modules imported later. Load each plugin under a unique package namespace.
+      start_line: 33
+      end_line: 34
+    - relevant_file: |
+        app/plugins/installer.py
+      issue_header: |
+        Missing Directory
+      issue_content: |
+        On a fresh deployment where nothing has been installed, `plugin_dir` may not exist. `root.iterdir()` then raises `FileNotFoundError` and `GET /admin/plugins` returns 500. `load_installed` already guards against this case.
+      start_line: 98
+      end_line: 99
+      existing_code: |
+        root = Path(settings.plugin_dir)
+        return [read_manifest(path) for path in sorted(root.iterdir()) if (path / "plugin.json").exists()]
+      improved_code: |
+        root = Path(settings.plugin_dir)
+        if not root.is_dir():
+            return []
+        return [read_manifest(path) for path in sorted(root.iterdir()) if (path / "plugin.json").exists()]
+    - relevant_file: |
+        app/plugins/installer.py
+      issue_header: |
+        Zip Bomb
+      issue_content: |
+        `MAX_ARCHIVE` limits only the compressed download. `extractall` has no limit on total uncompressed size or file count, so a small, highly compressed archive from the community registry can fill the disk before the scan runs. Check the sum of `file_size` over `bundle.infolist()` and the entry count before extracting.
+      start_line: 39
+      end_line: 40
+      existing_code: |
+        with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+            bundle.extractall(staging)
+      improved_code: |
+        with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+            entries = bundle.infolist()
+            if len(entries) > 1000 or sum(e.file_size for e in entries) > 5 * MAX_ARCHIVE:
+                raise PluginRejected("plugin archive expands to too much data")
+            bundle.extractall(staging)
+  security_concerns: |
+    Remote code execution: installed plugins run inside the app process, and the only check on community-published code is a static denylist. It is bypassed by aliased or `from` imports, dynamic imports, or shipping compiled modules. Code can also be loaded without passing the scan through a leftover `.staging` directory or a concurrent-install race.
+
+    Denial of service: archive extraction has no uncompressed size limit, so a zip bomb can exhaust disk space.

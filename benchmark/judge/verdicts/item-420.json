@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`registerUser` at users.ts line 43 only trims the address while login looks it up in lower case, so a user who registers with capital letters cannot log in and duplicates are possible."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The PR replaced `trim().toLowerCase()` with `trim()` at users.ts line 43, so mixed-case addresses are stored but never found by `normalizeEmail` based lookups."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`changeEmail` returns `rows[0]` at line 71 without checking that a row was updated, so a deleted account with a live session gives a TypeError and a 500."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "Two simultaneous registrations can both pass the `findByEmail` check at line 44, and the unique violation of the second insert is not mapped to the 409 answer."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "The old registration code lower-cased the address, so the claimed mixed-case rows were not created by it, and two spellings would not collide in a case-sensitive index anyway."}
+]

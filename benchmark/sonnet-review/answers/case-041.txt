@@ -1,0 +1,35 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/deploy.sh
+      issue_header: |
+        Broken Excludes
+      issue_content: |
+        Quotes stored inside `EXCLUDES` are not removed when `$EXCLUDES` is expanded unquoted, so `rsync` receives patterns such as `'.env'` with literal quote characters, which match none of the intended files. On every normal deploy, `--delete` then removes the host's hand-created `.env` if the checkout has none, or overwrites it with the local one. `.git` and `node_modules` are also copied to the host.
+      start_line: 30
+      end_line: 30
+      existing_code: |
+        rsync -az --delete $EXCLUDES ./ "$DEPLOY_HOST:$DEPLOY_PATH/"
+      improved_code: |
+        rsync -az --delete --exclude node_modules --exclude .git --exclude .env ./ "$DEPLOY_HOST:$DEPLOY_PATH/"
+    - relevant_file: |
+        docs/deploy.md
+      issue_header: |
+        Wrong Timeout
+      issue_content: |
+        The docs say the health check polls for up to 30 seconds, but with the defaults each of the 10 attempts can take up to 5 seconds in `curl` plus a 3-second sleep. If the host hangs or drops packets, the deploy takes about 80 seconds to fail, which matters to anyone setting a job timeout from this figure.
+      start_line: 4
+      end_line: 5
+      existing_code: |
+        `PATH`) on the host and reloads it with pm2. When the reload is done `scripts/healthcheck.sh` polls `/health` for up
+        to 30 seconds and the deploy fails if the app does not answer.
+      improved_code: |
+        `PATH`) on the host and reloads it with pm2. When the reload is done `scripts/healthcheck.sh` polls `/health` up to
+        10 times (about 30 to 80 seconds) and the deploy fails if the app does not answer.
+  security_concerns: |
+    Sensitive information exposure: because the `rsync` exclude patterns contain literal quotes, a local `.env` and the whole `.git` directory are copied to the deploy path on the host. This can place local secrets and repository history on the server, and the host's own `.env` can be overwritten or deleted.
+```

@@ -1,0 +1,27 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/convict/src/main.js
+      issue_header: |
+        Prototype Pollution
+      issue_content: |
+        The new guard only rejects a parent path that is exactly `__proto__`, `constructor` or `prototype`. Nested paths such as `a.__proto__.x`, `constructor.prototype.x` or `__proto__.a.b` give a different `parentKey`, so they pass the check. `walk` then follows `__proto__`/`constructor` like any other key and reaches `Object.prototype`, so `parent[childKey] = v` pollutes it. The removed `FORBIDDEN_KEY_PATHS` check rejected every key starting with `__proto__.`, so this is a regression that reopens prototype pollution whenever untrusted keys reach `set`. Check every path segment instead of only the full parent path.
+      start_line: 568
+      end_line: 571
+      existing_code: |
+        if (!(parentKey == '__proto__' || parentKey == 'constructor' || parentKey == 'prototype')) {
+          const parent = walk(this._instance, parentKey, true)
+          parent[childKey] = v
+        }
+      improved_code: |
+        if (!path.concat(childKey).some(p => p === '__proto__' || p === 'constructor' || p === 'prototype')) {
+          const parent = walk(this._instance, parentKey, true)
+          parent[childKey] = v
+        }
+  security_concerns: |
+    Prototype pollution: `set` in `packages/convict/src/main.js` replaces the `FORBIDDEN_KEY_PATHS` prefix check with an exact match on the parent key only. A key like `a.__proto__.isAdmin` or `constructor.prototype.isAdmin` still reaches `Object.prototype` through `walk`, so an attacker who controls keys passed to `config.set()` can inject properties into every object in the process.
+```

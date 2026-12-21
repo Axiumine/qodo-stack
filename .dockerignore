@@ -1,0 +1,5 @@
+# The image build context is the repository root (monitoring/Containerfile). Send only what the image needs.
+*
+!receiver/qodo_webhook_receiver.py
+!collector/qodo_recorder.py
+!monitoring/requirements.txt

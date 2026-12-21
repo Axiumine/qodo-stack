@@ -1,0 +1,71 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        datahub/archive.py
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        The member checks were removed and `tar.extractall(dest)` has no `filter`. On Python 3.12 and 3.13, both allowed by `requires-python`, the default is fully trusted. An archive downloaded from a job URL can use `../` or absolute paths, or links pointing outside `dest`, to create or overwrite any file the service user can write. Special files are accepted too. The optional checksum does not protect against this, since it comes from the same request as the URL.
+      start_line: 29
+      end_line: 29
+      existing_code: |2
+                tar.extractall(dest)
+      improved_code: |2
+                tar.extractall(dest, filter="data")
+    - relevant_file: |
+        datahub/download.py
+      issue_header: |
+        Missed Retries
+      issue_content: |
+        A connection that breaks while `iter_content` is streaming the body is raised by `requests` as `ChunkedEncodingError`, which is not a subclass of `ConnectionError` or `Timeout`. This kind of mid-transfer failure, likely with large archives, fails the job on the first attempt without any retry.
+      start_line: 39
+      end_line: 39
+      existing_code: |2
+                except (requests.ConnectionError, requests.Timeout) as error:
+      improved_code: |2
+                except (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError) as error:
+    - relevant_file: |
+        datahub/download.py
+      issue_header: |
+        HTTPS Bypass
+      issue_content: |
+        The new scheme check only covers the initial URL, while `requests.get` follows redirects by default, including to `http://`. If an `https` URL redirects that way, the archive travels in plaintext and can be altered in transit, which goes undetected when no `sha256` is given.
+      start_line: 19
+      end_line: 20
+      existing_code: |2
+            with requests.get(url, stream=True, timeout=timeout) as response:
+                response.raise_for_status()
+      improved_code: |2
+            with requests.get(url, stream=True, timeout=timeout) as response:
+                response.raise_for_status()
+                if any(urlparse(hop.url).scheme != "https" for hop in [*response.history, response]):
+                    raise ValueError("redirected to a non-https URL")
+    - relevant_file: |
+        datahub/download.py
+      issue_header: |
+        Wasted Backoff
+      issue_content: |
+        After the last failed attempt, the code still sleeps for 16 seconds before raising `RuntimeError`, although no further attempt follows. Every job that exhausts its retries is delayed for nothing.
+      start_line: 40
+      end_line: 43
+      existing_code: |2
+                    last = error
+                    delay = BACKOFF_SECONDS**attempt
+                    log.warning("download of %s failed (%s), attempt %d of %d, waiting %.0fs", url, error, attempt, RETRIES, delay)
+                    time.sleep(delay)
+      improved_code: |2
+                    last = error
+                    if attempt == RETRIES:
+                        break
+                    delay = BACKOFF_SECONDS**attempt
+                    log.warning("download of %s failed (%s), attempt %d of %d, waiting %.0fs", url, error, attempt, RETRIES, delay)
+                    time.sleep(delay)
+  security_concerns: |
+    Path traversal (tar slip): `unpack` now extracts downloaded archives without member validation or an extraction filter. On Python 3.12 and 3.13, a crafted member such as `../../x`, an absolute path, or a link leading outside `dest` can write files outside the destination.
+
+    HTTPS downgrade: the `https`-only check in `download` does not apply to redirect targets, so the content can still be fetched over plain HTTP.
+
+    Possible sensitive information exposure: the full URL is written to the retry warning and to the `RuntimeError` message. If job URLs are presigned or carry credentials or tokens, these end up in logs.

@@ -1,0 +1,9 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "routes.py line 53 joins the raw multipart file name to the user folder, so ../8/evil.png writes into another user's folder."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "The new pin python-multipart 0.0.17 has a known denial of service in multipart parsing that the new upload route exposes, although the fix is already in 0.0.18."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "directory / name with .. segments or an absolute name leaves the user's folder, and write_file then replaces files there."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "The upload path never calls safe_child, so a crafted filename overwrites image files anywhere the service can write."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "python-multipart 0.0.17 is affected by CVE-2024-53981, and the body of the new upload route is parsed before authentication, so anyone can trigger it."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Only the suffix and signature of file.filename are checked at lines 47-50, so the target at line 53 can point outside the avatar folder."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "The 2 MiB check at lines 44-46 runs after Starlette has received and spooled the full body, so it does not bound disk or bandwidth use."}
+]

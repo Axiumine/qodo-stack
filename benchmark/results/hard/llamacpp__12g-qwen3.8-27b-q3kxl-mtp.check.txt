@@ -1,0 +1,47 @@
+== clean-cors-url-parse
+UNREADABLE time_limit
+
+== clean-ssrf-guarded-webhook
+UNREADABLE time_limit
+
+== cors-regex-unanchored
+EXTRA [src/http/cors.ts
+] Dev origins in production
+: `isAllowedOrigin` allows any origin in `config.devOrigins` regardless of environment. If `CORS_DEV_ORIGINS` is set in production, it bypasses the strict https `example.com` pattern and can allow non-https or arbitrary configured origins with credentials.
+
+== cursor-equal-timestamps
+EXTRA [src/feed/routes.ts] Cursor skips items with same timestamp: The cursor encodes only `createdAt`, and the repository query filters with `created_at < $2`. When multiple activities share the same `createdAt` value, any items beyond the first page that have that same timestamp are permanently skipped. This is not a theoretical edge case: the batch import in `import.ts` assigns a single `importedAt` to all 200 items in a chunk, so after importing even one chunk, only the first 30 of those 200 items are reachable via the feed API. The cursor should encode a composite key (e.g. `createdAt` + `id`) and the query should use a corresponding composite comparison (`(created_at, id) < ($2, $3)`).
+EXTRA [src/feed/cursor.ts] Cursor format lacks tiebreaker: `encodeCursor`/`decodeCursor` only carry a single timestamp string. To fix the pagination gap, the cursor needs to also carry the row `id` so the repository can use a composite `(created_at, id)` comparison. The current single-value format cannot distinguish between rows that share a `createdAt`.
+MISSED keyset pagination compares only created_at with a strict less-than, so rows sharing the cursor timestamp are skipped
+
+== dst-day-boundary
+EXTRA [src/reports/usage.ts
+] Performance
+: The row-to-bucket assignment in `dailyUsage` uses `buckets.find(...)` inside a loop over all rows, making it O(rows × days). For a customer with a large number of usage events over a wide date range this becomes a noticeable cost. A binary search over the sorted bucket starts (or a simple index computed from the offset) would reduce this to O(rows log days).
+
+== gha-github-script-injection
+EXTRA [.github/workflows/pr-triage.yml] Label Sync Conflict: `sync-labels: true` on the `actions/labeler` step removes any label not present in `labeler.yml`. The subsequent "Label by title" step adds `type:*` and `breaking` labels, which are not in the labeler config. On every re-trigger (synchronize, edited, reopened) the labeler runs first and strips those labels before the title step re-adds them. This causes label flicker and means the labels are lost if the title step fails or is skipped. Consider removing `sync-labels: true` or managing the dynamic labels outside the labeler.
+
+== jwt-aud-includes-substring
+UNREADABLE time_limit
+
+== money-cents-float
+EXTRA [src/invoicing/totals.ts
+] Line/total inconsistency
+: Per-line `netCents` values are computed independently via `toCents(parseFloat(item.unitPrice) * item.qty)`, while the invoice-level `netCents` is computed via `toCents(sumNet(...))` where `sumNet` accumulates in decimal space before converting. Because each path performs a different sequence of floating-point operations, the sum of `lines[].netCents` can differ from `netCents` by one cent for some item combinations. This means a PDF or receipt that lists per-line amounts alongside the total can show a one-cent discrepancy. Computing `netCents` as the sum of the already-rounded line values (i.e. `lines.reduce((s, l) => s + l.netCents, 0)`) would guarantee consistency.
+
+== promise-all-partial-failure
+UNREADABLE time_limit
+
+== shell-rsync-quoted-flags
+EXTRA [scripts/deploy.sh
+] Unquoted array expansion
+: If `EXCLUDES` is changed to an array (as the fix above suggests), the `rsync` invocation on line 30 still uses the unquoted `$EXCLUDES` form. That would expand to a single word (the first element) under `set -u` or simply misbehave. The call site must be updated to `"${EXCLUDES[@]}"` so each array element is passed as a separate argument.
+
+== ssrf-webhook-test
+EXTRA [src/webhooks/redeliver.ts] Duplicate Deliveries: `nextBatch` selects pending deliveries without any row-level locking or claiming mechanism (e.g. `FOR UPDATE SKIP LOCKED` inside a transaction). If `redeliverPending` is ever invoked concurrently (multiple worker instances, overlapping cron runs, or a manual trigger alongside the scheduler), the same delivery rows can be picked up by two workers and delivered twice. The fix requires wrapping the select and the subsequent status update in a single transaction with `FOR UPDATE SKIP LOCKED`, which is a structural change beyond a one-line query edit.
+
+== toctou-seat-limit
+EXTRA [src/invitations/accept.ts
+] Possible Bug
+: If the organization no longer exists (e.g., it was deleted after the invitation was created), the query returns an empty array and `orgs[0]` is `undefined`. Accessing `.plan` on it throws a `TypeError` instead of a meaningful domain error. This will surface as a 500 to the caller.

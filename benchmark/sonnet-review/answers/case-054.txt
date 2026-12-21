@@ -1,0 +1,52 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        server/index.ts
+      issue_header: |
+        Network Exposure
+      issue_content: |
+        The server now binds to `0.0.0.0` unconditionally instead of `127.0.0.1`. This applies to local, non-Docker runs too, so other hosts that can reach the machine can call its API, including the MCP server routes. Keep loopback as the default and have Docker opt in explicitly, for example through an environment variable set in the image.
+      start_line: 355
+      end_line: 355
+      existing_code: |
+        hostname: "0.0.0.0", // Bind to all interfaces for Docker
+      improved_code: |
+        hostname: process.env.BIND_HOST || "127.0.0.1", // Docker sets BIND_HOST=0.0.0.0
+    - relevant_file: |
+        client/src/stores/traffic-log-store.ts
+      issue_header: |
+        Lost Reconnect
+      issue_content: |
+        Any SSE error, including a brief network drop or server restart, closes the shared `EventSource`, which disables its built-in reconnection. Mounted `LoggerView` components only subscribe once on mount, so they stop receiving RPC traffic until something subscribes again. Leave transient errors to the browser and discard the connection only when it is already `CLOSED`. Note that reconnecting with `replay=3` may repeat a few entries.
+      start_line: 125
+      end_line: 129
+      existing_code: |
+        sseConnection.onerror = () => {
+          sseConnection?.close();
+          sseConnection = null;
+          sseSubscriberCount = 0; // Reset - old subscribers are effectively orphaned
+        };
+      improved_code: |
+        sseConnection.onerror = () => {
+          // Transient errors are retried by the browser; drop only a dead connection
+          if (sseConnection?.readyState === EventSource.CLOSED) {
+            sseConnection = null;
+          }
+        };
+    - relevant_file: |
+        client/src/stores/traffic-log-store.ts
+      issue_header: |
+        Subscriber Count
+      issue_content: |
+        `onerror` resets `sseSubscriberCount` to 0, but the earlier subscribers still hold their unsubscribe functions. If a new subscriber then opens a fresh connection and an old one unmounts, the count drops to 0 and closes the stream the new subscriber is still using. Do not reset the count on error, so each subscribe stays paired with its own unsubscribe.
+      start_line: 128
+      end_line: 128
+      existing_code: |
+        sseSubscriberCount = 0; // Reset - old subscribers are effectively orphaned
+      improved_code: |
+        // Keep sseSubscriberCount: each subscriber decrements it on unsubscribe
+  security_concerns: |
+    Network exposure: changing the bind address from `127.0.0.1` to `0.0.0.0` makes the server reachable from other machines on any network the host is connected to. No authentication is visible in the diff. If the API can connect to or launch MCP servers, a remote party could use those routes, potentially to run commands on the host.

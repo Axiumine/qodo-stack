@@ -1,0 +1,39 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/semgrep.sh
+      issue_header: |
+        Corrupted JSON output
+      issue_content: |
+        `2>&1` merges Docker and Semgrep stderr (progress, warnings, image pull messages) into the stream that is piped through `sed`. With `--json`, which the usage header advertises as "machine-readable output", the result is not valid JSON, so any consumer that parses it fails. The script's own `echo "semgrep: scanning ..."` line also goes to stdout and has the same effect. This happens on every `--json` run that prints any stderr output, such as a first-time image pull.
+      start_line: 73
+      end_line: 74
+      existing_code: |
+        "$IMAGE" semgrep "${CONFIGS[@]}" --metrics=off --no-git-ignore "${EXTRA[@]+"${EXTRA[@]}"}" \
+          2>&1 | sed -E 's/\.ts([:"[:space:]]|$)/.mts\1/g'
+      improved_code: |
+        "$IMAGE" semgrep "${CONFIGS[@]}" --metrics=off --no-git-ignore "${EXTRA[@]+"${EXTRA[@]}"}" \
+          | sed -E 's/\.ts([:"[:space:]]|$)/.mts\1/g'
+    - relevant_file: |
+        scripts/semgrep.sh
+      issue_header: |
+        Overbroad Rewrite
+      issue_content: |
+        The `sed` expression rewrites every `.ts` followed by a quote, colon, whitespace or end of line, across the whole output. It is not limited to reported file paths. Rule messages, code snippets and matched source lines are also changed. For example, a finding whose code line contains `import './foo.ts'` or `"x.ts"` is printed as `.mts`, and so is any `.ts` mentioned in a custom rule message. With `--json`, this changes the `lines` and `message` fields as well as `path`. The substitution needs to apply only to path fields.
+      start_line: 74
+      end_line: 74
+    - relevant_file: |
+        scripts/semgrep.sh
+      issue_header: |
+        Misleading Comment
+      issue_content: |
+        The comment says `|| true` is used to keep a non-zero exit code from aborting the script, but the code uses `set +e` and `|| true` appears nowhere. This is only a documentation inaccuracy and does not change behavior.
+      start_line: 66
+      end_line: 67
+  security_concerns: |
+    No
+```

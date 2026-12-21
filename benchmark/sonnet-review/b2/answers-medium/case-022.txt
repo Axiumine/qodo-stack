@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        app/avatars/routes.py
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        The client-supplied `file.filename` is used as-is to build `target = directory / name`. Only the suffix is validated, so a multipart filename like `../../x.png` or an absolute path like `/srv/app/static/x.png` passes the suffix and signature checks. `directory / "/abs/path"` discards `directory`, and `..` segments escape it. The upload then writes (and `os.replace`s over) a file outside the user's avatar folder, which any signed-in user can trigger for their own `user_id`. Because `keep_only(directory, target.name)` still runs on the user's folder, the user's existing avatars are also deleted. Reduce the name to its final component, or run it through `safe_child`, before use.
+      start_line: 53
+      end_line: 53
+      existing_code: |
+        target = directory / name
+      improved_code: |
+        target = directory / Path(name).name
+  security_concerns: |
+    Path traversal / arbitrary file write: the upload handler joins the unsanitized multipart `filename` onto the user's avatar directory (`directory / name`). A filename such as `../../other/x.png` or an absolute path with an allowed image suffix and a valid image header makes the service write outside `AVATAR_ROOT`. It can also overwrite files that the service account can write. Only the suffix and magic bytes are checked, so a signed-in user can use this against their own `user_id`.
+```

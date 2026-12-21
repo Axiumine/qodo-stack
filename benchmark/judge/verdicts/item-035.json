@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Removing the identifier check at line 380 means any non-empty split part is emitted, so if removeMultilineComments leaves `//` comments (not shown, but its name suggests block comments only) a comment before the next entry puts a raw newline in the quoted key, which is a SyntaxError; previously the entry was skipped."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Same mechanism as R01: with the regexp check gone, a `// note` fragment glued to the next name in the split at line 374 is emitted into `exports['...']` with a newline, breaking the module, though it depends on removeMultilineComments not stripping line comments, which the diff does not show."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "isInert loop (lines 111-116) ends when current has no getAttribute or a null parentNode, which is the case at a ShadowRoot, so elements in a shadow tree of an inert host remain focusable; real gap but limited to shadow DOM."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "Same as R03: the ancestor walk through parentNode (lines 108-116) never crosses from a ShadowRoot to its host, so an inert host or host ancestor does not block focus on elements inside the shadow tree."}
+]

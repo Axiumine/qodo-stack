@@ -1,0 +1,6 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "docs/rate-limits.md states this trade-off explicitly (someone who knows an address can hold back logins for up to 15 minutes), so it is an accepted design choice."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "rateLimit.ts line 49 uses a plain SHA-256 of an IP or e-mail, which can be enumerated by someone who can read Redis, a hardening gap with no exposure path in the shown code."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "Failing closed is intended and documented (docs: a Redis failure gives a 500 instead of skipping the limit), as is the lower retry count."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "The docs state that production traffic arrives only through one load balancer, which is exactly what `trust proxy` 1 is for; direct access is an imagined misconfiguration."}
+]

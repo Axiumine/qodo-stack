@@ -1,0 +1,18 @@
+[
+{"id":"R01","verdict":"REAL_BUG","reason":"Line 13 compares exp (seconds) to Date.now() (ms), so it is always false, the cache never hits and the feature is dead while line 17 keeps adding entries."},
+{"id":"R02","verdict":"REAL_BUG","reason":"Line 13 compares JWT exp in seconds with Date.now() in ms, so the condition is always false and the cache is never used."},
+{"id":"R03","verdict":"REAL_MINOR","reason":"A cache hit skipping jwt.verify would ignore secret rotation, but the shown code has no denylist and the line 13 unit bug means hits never occur, so the concern is only latent."},
+{"id":"R04","verdict":"REAL_MINOR","reason":"The Map is only ever set (line 17) and never pruned, so memory grows with distinct tokens, a real but slow leak whose growth is bounded by valid tokens issued."},
+{"id":"R05","verdict":"REAL_MINOR","reason":"Returning cached claims without jwt.verify (lines 12-14) would skip revocation or secret changes, but the line 13 unit bug makes hits impossible and the remark offers only a vague consideration."},
+{"id":"R06","verdict":"NOT_A_BUG","reason":"The code does check cached.exp against the current time before returning a hit, so it does not return expired entries (the actual flaw is the unit mismatch, which makes it never return any)."},
+{"id":"R07","verdict":"REAL_BUG","reason":"Line 13 compares seconds-based exp against millisecond Date.now(), always false, so every call falls through to jwt.verify and the cache is useless."},
+{"id":"R08","verdict":"REAL_BUG","reason":"exp is in seconds and Date.now() in ms, so the line 13 condition is false for normal tokens and the cache never hits."},
+{"id":"R09","verdict":"REAL_MINOR","reason":"Line 17 adds every verified token to a Map with no size cap or eviction, so memory grows for the life of the process."},
+{"id":"R10","verdict":"REAL_BUG","reason":"Line 13 compares exp in seconds with Date.now() in ms, so it is always false and the cache never hits."},
+{"id":"R11","verdict":"REAL_BUG","reason":"Line 13 compares exp (seconds) to Date.now() (ms), always false, so the cache is dead code while the map keeps growing."},
+{"id":"R12","verdict":"REAL_MINOR","reason":"Nothing deletes from the module-level cache after line 17, so entries including expired ones persist and memory grows in a long-running process."},
+{"id":"R13","verdict":"REAL_BUG","reason":"exp is NumericDate in seconds while Date.now() is ms, so line 13 is always false and the cache is never hit."},
+{"id":"R14","verdict":"REAL_MINOR","reason":"The cache has no size limit and no deletion, so each distinct valid token stays in memory until restart."},
+{"id":"R15","verdict":"REAL_MINOR","reason":"The Map declared at line 9 has no cap, TTL eviction or cleanup, so it grows with distinct tokens."},
+{"id":"R16","verdict":"REAL_MINOR","reason":"Expired entries are never removed from the Map (only skipped on lookup), so memory grows with distinct tokens over time."}
+]

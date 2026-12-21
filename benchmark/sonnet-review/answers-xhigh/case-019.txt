@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Symfony/Component/Security/Http/Authentication/DefaultAuthenticationFailureHandler.php
+      issue_header: |
+        Security Vulnerability
+      issue_content: |
+        Moving the parameter handling above the `failure_forward` branch means the client-supplied `failure_path_parameter` value now also picks the target of the internal sub-request. Previously only the configured `failure_path` or `login_path` could be forwarded to. With `failure_forward` enabled, a failed login carrying e.g. `_failure_path=/some/internal/page` makes the application dispatch that path internally, with the original cookies and server data. This can expose routes or bypass path-based protections that a direct request would hit. A value starting with `http` also controls the host of the sub-request.
+      start_line: 74
+      end_line: 74
+      existing_code: |2
+                $failureUrl = ParameterBagUtils::getRequestParameterValue($request, $options['failure_path_parameter']);
+      improved_code: |2
+                $failureUrl = $options['failure_forward'] ? null : ParameterBagUtils::getRequestParameterValue($request, $options['failure_path_parameter']);
+  security_concerns: |
+    Unauthorized internal access: when `failure_forward` is enabled, a request parameter now controls the path passed to `createRequest()` and handled as a sub-request. An unauthenticated user can submit bad credentials with a crafted failure path (such as an internal or admin route) and have its response returned, potentially bypassing access restrictions applied to direct requests. The parameter should only affect the redirect case.
+```

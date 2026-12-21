@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/PIL/TiffImagePlugin.py
+      issue_header: |
+        Removed DoS Guard
+      issue_content: |
+        The `MAX_SAMPLESPERPIXEL` constant and the check that rejects an oversized `SAMPLESPERPIXEL` tag are removed. The original comment says `samples_per_pixel` can be a Long and the tuples are extended to that length further down (in the code after this hunk). A crafted TIFF with a huge `SamplesPerPixel` value, such as 2**32-1, now makes the plugin build very large tuples. This can exhaust memory or CPU when the file is opened. The removal is unrelated to the BMP RLE refactor in this PR, so it looks accidental. It also reintroduces a previously fixed denial-of-service issue.
+      start_line: 1395
+      end_line: 1399
+  security_concerns: |
+    Denial of service: removing the `MAX_SAMPLESPERPIXEL` check in `TiffImagePlugin.py` lets an untrusted TIFF with a very large `SamplesPerPixel` tag trigger huge tuple allocations when the file is opened. This can cause memory exhaustion.
+```

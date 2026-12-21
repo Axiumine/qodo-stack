@@ -1,0 +1,29 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        modelhub/fetch.py
+      issue_header: |
+        Missing Files
+      issue_content: |
+        The new allow-list skips files that some tokenizers need, such as `merges.txt`, `vocab.txt`, `spiece.model` and `chat_template.jinja`. For repos that rely on them, `fetch_model` reports success but returns an incomplete snapshot. Loading the tokenizer from that folder can then fail, or the chat template is silently absent. The exact-list assertion in `test_fetch_model_downloads_weights_and_metadata_only` needs the same update.
+      start_line: 10
+      end_line: 10
+      existing_code: |
+        ALLOW_PATTERNS = ["*.safetensors", "*.json", "tokenizer*"]
+      improved_code: |
+        ALLOW_PATTERNS = ["*.safetensors", "*.json", "tokenizer*", "*.model", "*.txt", "*.jinja"]
+    - relevant_file: |
+        modelhub/policy.py
+      issue_header: |
+        Placeholder Pins
+      issue_content: |
+        Both entries in `PINNED_REVISIONS` look like placeholders (sequential hex digits), not real commit hashes, although they are described as hand-reviewed. They pass `REVISION_RE`, so if they are not real commits, calling `load_causal_lm`, `fetch_model` or `fetch_file` without a `revision` for these repos fails at download time. The tests do not catch this because the Hub calls are mocked. Replace them with the actual reviewed commit hashes.
+      start_line: 11
+      end_line: 14
+  security_concerns: |
+    No
+```

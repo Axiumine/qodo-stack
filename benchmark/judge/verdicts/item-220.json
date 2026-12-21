@@ -1,0 +1,10 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "leader.ts line 11 sets the key with NX and no expiry, so a process killed during a run leaves leader:digest for ever and no digest is sent again."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "An error from releaseLeadership in the finally block at digest.ts line 60 replaces the original error, which only makes the log less useful."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "wasSent, send and markSent are not atomic, so duplicates are possible if the lock key is lost during a run, which needs a Redis failover or manual deletion."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "If markSent fails after mailer.send at lines 20-21, the next hourly run sends the same mail again, a duplicate that needs a Redis error at that moment."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "The leader key has no TTL, so a crash before the finally block blocks every instance with not-leader until the key is deleted by hand."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "redis.set with only NX at line 11 never expires, so a redeploy during a run stops the digest silently and permanently."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "claimLeadership sets no expiration, so a killed leader keeps the lock and no other instance can take over."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "SET NX without a TTL at line 11 leaves a stale lock after SIGKILL, which stops all later digests."}
+]

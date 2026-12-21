@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "A numbered migration runs once, and failing when the column already exists is normal; nothing shows it being applied twice."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "list_members at lines 43-54 returns all members of the organisation with no limit, a performance concern only for very large organisations."}
+]

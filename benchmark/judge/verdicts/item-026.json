@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "ALLOW_PATTERNS (line 10) only matches *.safetensors, *.json and tokenizer*, so merges.txt, vocab.txt, spiece.model and chat_template.jinja are not downloaded; repos without a tokenizer.json get an incomplete snapshot, but most repos are covered by tokenizer*/*.json."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The pins at policy.py lines 12-13 are obviously patterned hex (0123456789abcdef..., 89abcdef0123...), so as defaults they cannot be real commits and a download without an explicit revision would fail, though it fails closed and tests mock the Hub."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The claim is conditional on an unshown Python version, and filter= was also backported to 3.8.17/3.9.17/3.10.12/3.11.4, so it is not only 3.12; nothing in the diff shows an unsupported interpreter."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "ALLOW_PATTERNS (line 10) excludes merges.txt, vocab.txt, spiece.model, sentencepiece.bpe.model and chat_template.jinja, so fetch_model can return an incomplete snapshot for repos lacking tokenizer.json or storing the template in a separate file, a limited case."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "PINNED_REVISIONS lines 12-13 are sequential hex patterns that cannot be real commit hashes, so defaults without an explicit revision would fail at download time, though it fails closed and the impact is limited."}
+]

@@ -1,0 +1,21 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        copier/_main.py
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        The check that rejected rendered destination paths resolving outside the working directory (`ForbiddenPathError`) is removed from `_render_template`, and nothing replaces it. Rendered path parts come from Jinja, so a template or an answer value (for example `{{ name }}.txt` with `name` set to `../../outside`, or a part that renders to an absolute path) can now make `dst_relpath` escape the destination. The file is then written outside the project. `copier.errors.ForbiddenPathError` is also deleted from the public errors module, so downstream code that catches it will fail on import. The PR description does not mention dropping this protection, so it looks like an unintended regression.
+    - relevant_file: |
+        copier/_main.py
+      issue_header: |
+        Behavior Regression
+      issue_content: |
+        `pathjoin` now concatenates with `separators[mode].join(path)` instead of building a `PurePosixPath`/`PureWindowsPath`/`PurePath`. Those classes normalize their input and the plain join does not. Duplicate separators are no longer collapsed: `pathjoin("a/", "b")` gives `a//b` where it used to give `a/b`. A later absolute segment no longer replaces the earlier ones. In `mode="windows"`, forward slashes in the segments are no longer converted, so `pathjoin("a/b", "c", mode="windows")` gives `a/b\c`. A call with no arguments returns an empty string instead of `.`. Templates that rely on the normalized output, such as file or folder names built from user-supplied directory answers, will render different paths.
+      start_line: 686
+      end_line: 686
+  security_concerns: |
+    Path traversal: the PR removes the guard in `_render_template` that raised `ForbiddenPathError` when a rendered destination path resolved outside the working directory. A template whose file or directory name renders from untrusted input (a user answer, `--data` value, or a template-controlled expression) can now contain `..` segments or an absolute path. That lets a malicious or careless template write or overwrite files outside the target project, for example `../../.bashrc`.

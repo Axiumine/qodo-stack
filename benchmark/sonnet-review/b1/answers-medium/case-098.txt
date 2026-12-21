@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        mlflow/server/handlers.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        This PR deletes `_validate_non_local_source_contains_relative_paths` and its call at the end of `_validate_source`. Nothing replaces it. A model version `source` such as `http://host/api/2.0/mlflow-artifacts/artifacts/../../../../etc` or `mlflow-artifacts://host/../../../` is now accepted. This reopens the path traversal that the check was added to block, because the tracking server can then read local file system paths outside the artifact root. The PR description, "Update service code", does not mention removing a security check. If the removal is intended, a replacement check or a justification is needed. Otherwise the check should be restored.
+      start_line: 1354
+      end_line: 1354
+  security_concerns: |
+    Path traversal: the relative-path validation for model version sources (`http`, `https`, `mlflow-artifacts` and `file`-like URIs) is removed from `_validate_source`. A user who can create model versions can supply a `source` containing `../` segments. This lets them reach local files on the tracking server.
+```

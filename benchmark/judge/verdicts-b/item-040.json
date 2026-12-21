@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "chunked is a generator, so its size check at rows 21-22 only runs when the loop at line 44 starts, after read_rows was consumed (line 40) and target_dir.mkdir (line 42) ran; the claim is true but the consequence is only an empty directory and wasted work."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "export_invoices never removes earlier invoices-NNN.csv files, so a rerun into the same target_dir with fewer chunks leaves stale files; that is real, but it needs a reused directory and the accounting import reading it is assumed."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Same real gap: nothing at line 42 clears old chunk files, so a smaller or empty rerun leaves higher-numbered files; it needs a reused directory, and the import behaviour is not shown."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "Lines 33-34 in the new hunk are context lines with a one-character diff marker, so their content is indented 8 spaces like line 32, and they sit inside the with block."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "Same real stale-file gap as R03: write_chunk only overwrites the numbered files it produces and nothing deletes leftovers, but it only matters when target_dir is reused."},
+  {"id": "R06", "verdict": "NOT_A_BUG", "reason": "The only caller shown, select_rows in export_invoices, iterates read_rows once and exhausts it, which closes the file; the claims about other callers breaking and the Windows file lock are speculation not backed by the diff."}
+]

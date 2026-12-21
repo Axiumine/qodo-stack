@@ -1,0 +1,40 @@
+== clean-ci-quoted-shell
+UNREADABLE stop
+
+== clean-money-integer-cents
+UNREADABLE stop
+
+== clean-rn-hooks-refactor
+UNREADABLE stop
+
+== clean-ssrf-guarded-webhook
+UNREADABLE stop
+
+== clean-upsert-membership
+EXTRA [src/db/migrations/0021_memberships_unique.ts
+] Migration Risk
+: The `CREATE UNIQUE INDEX` will fail if the `memberships` table already contains duplicate `(org_id, user_id)` pairs, which is a realistic scenario in a production database. Because `seats.ts` relies on this index for its `ON CONFLICT (org_id, user_id) DO NOTHING` clause, a failed migration would block deployment and leave the seat-reservation logic non-functional. Consider adding a deduplication step before creating the index, or documenting that duplicates must be resolved manually before running this migration.
+
+== cursor-equal-timestamps
+EXTRA [src/feed/cursor.ts
+] Pagination Gap
+: The cursor only encodes `createdAt`, but the repository query filters with `created_at < $2` while ordering by `created_at DESC, id DESC`. When multiple rows share the same `created_at`, the `<` comparison skips the remaining rows with that timestamp, so they are never returned. This is especially concrete with the new import: `importActivities` assigns every row the same `importedAt` value, so importing more than 30 activities makes only the first 30 reachable via pagination — the second page query matches zero rows. Even outside the import, any two activities created in the same millisecond will cause a gap. The cursor should also encode the `id` and the query should use a row-value comparison like `(created_at, id) < ($2, $3)` to handle ties.
+MISSED keyset pagination compares only created_at with a strict less-than, so rows sharing the cursor timestamp are skipped
+
+== email-case-uniqueness
+EXTRA [src/auth/routes.ts
+] Unhandled Error
+: The new unique index on `users.email` means a concurrent registration race can produce a DB unique-constraint violation. The `/register` handler only catches `EmailTakenError` and `InvalidRegistrationError`, so the DB error falls through to `throw error` and returns a 500 instead of the expected 409. The same applies to the `/me/email` handler.
+
+== promise-all-partial-failure
+EXTRA [src/checkout/checkout.ts
+] releaseStock on Failed Reservation
+: In the old code, `reserveStock` was called outside the `try` block, so a rejection there would propagate without triggering cleanup. In the new code, `reserveStock` is inside the `try` block of `Promise.all`, so if it rejects, the `catch` block still calls `await releaseStock(order.id)` even though no reservation was ever made. Depending on the `releaseStock` implementation, this could throw an error or produce an unexpected state (e.g. releasing a reservation belonging to a different concurrent request).
+
+== ssrf-webhook-test
+UNREADABLE stop
+
+== toctou-seat-limit
+EXTRA [src/invitations/accept.ts
+] Possible Bug
+: If the organization referenced by `invite.orgId` no longer exists (e.g., it was deleted after the invitation was created), `orgs` will be an empty array and `orgs[0].plan` throws a `TypeError` instead of returning a proper error. This turns a missing-org case into an unhandled 500 rather than a clean rejection.

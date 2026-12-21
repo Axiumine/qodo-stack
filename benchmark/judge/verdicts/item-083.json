@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "Line 51 `key.includes(registry)` does substring matching, so `hcr.io` matches a `ghcr.io` key and the first hit wins, sending one registry's credentials to another host; the removed canonicalizeRegistry also dropped the Docker Hub alias handling."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Line 51 `key.includes(registry)` lets `ghcr.io` match `ghcr.io.example.com` and `registry.io` match `myregistry.io`, with the first key hit winning over an exact later key, so credentials leak to the wrong registry; the alias handling is also removed."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Line 104 grows an unbounded BigInt by one shift per continuation byte, which is quadratic, but it only becomes a stall for very large untrusted OID inputs (hundreds of KB or more), so the impact is limited."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "Line 104 shifts an ever-growing BigInt per continuation byte, so cost is quadratic in the OID length, but it needs a very large crafted OID to cause a noticeable stall, so it is low impact."}
+]

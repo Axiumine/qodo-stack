@@ -1,0 +1,27 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_BUG",
+  "reason": "forEach discards the async callbacks' promises, so the transaction proceeds to the orders UPDATE and can commit before the stock queries finish, and failures escape rollback."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_BUG",
+  "reason": "forEach discards the async callbacks' promises, so the transaction proceeds to the orders UPDATE and can commit before the stock queries finish, and failures escape rollback."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "forEach discards the async callbacks' promises, so the transaction proceeds to the orders UPDATE and can commit before the stock queries finish, and failures escape rollback."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "forEach discards the async callbacks' promises, so the transaction proceeds to the orders UPDATE and can commit before the stock queries finish, and failures escape rollback."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_BUG",
+  "reason": "forEach discards the async callbacks' promises, so the transaction proceeds to the orders UPDATE and can commit before the stock queries finish, and failures escape rollback."
+ }
+]

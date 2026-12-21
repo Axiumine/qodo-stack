@@ -1,0 +1,21 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        ghost/core/core/server/models/relations/authors.js
+      issue_header: |
+        Authorization Regression
+      issue_content: |
+        The destroy branch now only handles `isContributor`; the previous `(isContributor || isAuthor) && isDestroy` handling for Authors was removed. An Author deleting a post now falls through to `hasUserPermission || isPrimaryAuthor()`. If the Author role already has post `destroy` granted at role level (`hasUserPermission` is true), an Author can delete posts they did not write, where the old code always enforced primary-author ownership. The `Boolean(postModel)` guard was also dropped, so a destroy check with no loaded post model calls `isPrimaryAuthor()` on a missing model and may throw instead of denying. The rest of the PR only moves a labs flag, so this looks unintended.
+      start_line: 432
+      end_line: 433
+      existing_code: |
+        } else if (isContributor && isDestroy) {
+          hasUserPermission = isPrimaryAuthor();
+      improved_code: |
+        } else if ((isContributor || isAuthor) && isDestroy) {
+          hasUserPermission = Boolean(postModel) && isPrimaryAuthor();
+  security_concerns: |
+    Broken access control: the permission check for deleting posts no longer overrides the role-level result for Authors. If the Author role has post `destroy` permission, an Author can delete other users' posts, since the fall-through branch keeps `hasUserPermission` true when the user is not the primary author. Restore the explicit `isAuthor && isDestroy` ownership check.

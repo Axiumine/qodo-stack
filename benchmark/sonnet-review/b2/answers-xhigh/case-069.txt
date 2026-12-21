@@ -1,0 +1,21 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/search/schedule.ts
+      issue_header: |
+        Release Error Masks Result
+      issue_content: |
+        The lock release is awaited bare inside `finally`. If `releaseLock` rejects (for example a Redis timeout or connection error on the `EVAL`), that rejection replaces the function's outcome. A job that `queue.add` already enqueued is then reported as a failed index, and an error from `currentVersion` is lost. `runRebuildSchedule` records the index in `failed`, and `tick` throws before writing `search:last-tick`. The lock has a 30s TTL, so a failed release is harmless and should only be logged. This only happens when Redis errors on the release call itself.
+      start_line: 37
+      end_line: 37
+      existing_code: |
+        await releaseLock(redis, lock)
+      improved_code: |
+        await releaseLock(redis, lock).catch((error) => {
+          logger.warn({ index: index.name, err: String(error) }, 'rebuild lock release failed')
+        })
+  security_concerns: |
+    No

@@ -1,0 +1,36 @@
+== async-foreach-transaction
+UNREADABLE length
+
+== clean-logging
+EXTRA [app/importer.py
+] Incorrect return type
+: The annotation `list[dict[str, str]]` is narrower than what `csv.DictReader` can actually produce: rows with fewer fields than the header yield `None` values, and rows with extra fields are collected under the `restkey`. Typed consumers or static analysis relying on the annotation are misled, and code such as `row["field"].strip()` raises `AttributeError` on ragged CSV input.
+
+== jwt-expiry-units
+UNREADABLE length
+
+== large-mixed
+UNREADABLE length
+
+== late-binding-closure
+UNREADABLE length
+
+== lock-not-released
+UNREADABLE length
+
+== path-traversal
+UNREADABLE length
+
+== rm-empty-variable
+UNREADABLE length
+
+== sql-precedence-cross-tenant
+UNREADABLE length
+
+== vue-v-html-xss
+UNREADABLE length
+
+== workflow-pwn-request
+EXTRA [.github/workflows/preview.yml
+] Write permission
+: The permission change from `contents: read` to `contents: write` lets this workflow push to the repository. Combined with execution of checked-out PR code,

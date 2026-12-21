@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "re.match with `$` at line 181 does accept \"abc123\\n\" (since `$` matches before a trailing newline), so a trailing newline would be stored in _commit_sha; real but needs an unstripped input and has limited consequence."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "ensure_logging_setup() at line 167 runs before the SettingsContext is entered at line 171, so a first call in a fresh worker configures logging from the worker's own settings and the PROCESS_LOGGING_CONFIG guard then skips later setup; the effect depends on setup_logging reading current settings, which the diff does not show, so impact is limited."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Same as R01: `$` with re.match at line 181 lets \"abc123\\n\" pass and the newline is kept in _commit_sha; real but low impact, fullmatch would reject it."}
+]

@@ -1,0 +1,32 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/db/migrations/0021_memberships_unique.ts
+      issue_header: |
+        Migration Failure
+      issue_content: |
+        The removed code inserted memberships without checking for an existing one, so unless another constraint already prevented it, a user who accepted two invitations to the same organization has duplicate `(org_id, user_id)` rows. On such a database, creating the unique index fails and the migration cannot be applied. Remove the duplicates first. The fix below keeps an arbitrary row of each pair, so if their roles can differ, choose which one to keep deliberately.
+      start_line: 4
+      end_line: 4
+      existing_code: |
+        await db.query('CREATE UNIQUE INDEX IF NOT EXISTS memberships_org_user_key ON memberships (org_id, user_id)')
+      improved_code: |
+        await db.query(
+          'DELETE FROM memberships a USING memberships b WHERE a.org_id = b.org_id AND a.user_id = b.user_id AND a.ctid > b.ctid',
+        )
+        await db.query('CREATE UNIQUE INDEX IF NOT EXISTS memberships_org_user_key ON memberships (org_id, user_id)')
+    - relevant_file: |
+        src/teams/accept-invite.ts
+      issue_header: |
+        Wrong Role
+      issue_content: |
+        When the user is already a member, the existing membership and its role are left unchanged, but the outcome still returns `invite.role`. For example, a `viewer` accepting an `admin` invitation gets `role: 'admin'` back although they remain a `viewer`, so any caller relying on this value would show or apply the wrong role. Have `reserveSeat` return the existing membership's role and use it in the outcome.
+      start_line: 29
+      end_line: 29
+  security_concerns: |
+    No
+```

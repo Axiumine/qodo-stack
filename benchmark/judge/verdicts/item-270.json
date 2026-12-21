@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "rateLimit.ts line 49 hashes the e-mail with plain SHA-256 and no secret, so someone who can read Redis could confirm guessed addresses; this is hardening only."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "docs/rate-limits.md states that `src/redis.ts` now gives up a command after two reconnection attempts so that logins fail fast, so the change is deliberate, and no other Redis user is shown to break."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The docs say that when Redis fails the request fails with a 500 instead of skipping the limit, and a test checks it, so failing closed is the chosen behaviour."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "The docs state that production traffic reaches the API only through the one load balancer, for which `trust proxy` 1 is correct; direct reachability is assumed by the remark."}
+]

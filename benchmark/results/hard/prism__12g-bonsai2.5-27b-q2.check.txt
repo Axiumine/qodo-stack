@@ -1,0 +1,38 @@
+== cache-invalidation-bulk-path
+NEAR bug 'bulkUpdatePrices writes prices to Postgres but never invalidates the cached products, unlike updateProduct and deleteProduct': sql cross join bug
+ in `bulkupdateprices`, the subquery `select unnest($1::uuid[]) as id, unnest($2::int[]) as price_cents` produces a cartesian product of the two arrays rather than zipping them element-by-element. for n products, this generates n² rows, so every product gets updated with every price (last write wins per product), not just its own price. this is a data-integrity bug that manifests on any bulk request with more than one change.
+
+== clean-ci-quoted-shell
+EXTRA [scripts/deploy.sh] Misleading default in usage: The usage() heredoc is unquoted, so $DEPLOY_PATH is expanded at call time. If the user passes -p /custom before -h (or before the argument-count check), the help text prints 'default: /custom' instead of the actual default /srv/app, which is misleading.
+
+== clean-money-integer-cents
+EXTRA [src/billing/money.ts
+] Total exceeds MAX_CENTS
+: formatCents calls assertCents, which rejects any value above MAX_CENTS (10^12). However, totalCents = netCents + vatCents can reach 1.5 * MAX_CENTS when netCents is near the limit and the VAT rate is 50%. This causes describeInvoice to throw a RangeError for large invoices, resulting in a 500 error in the route handler. The vatCents test explicitly exercises MAX_CENTS, confirming the code path is intended to support such amounts.
+
+== clean-ssrf-guarded-webhook
+UNREADABLE stop
+
+== cursor-equal-timestamps
+NEAR bug 'keyset pagination compares only created_at with a strict less-than, so rows sharing the cursor timestamp are skipped': cursor skips duplicate timestamps
+ the cursor only encodes `createdat` and the query filters with `created_at < $2` (strict less-than). when multiple activities share the same `created_at`—which is guaranteed for the bulk import path where every row is stamped with a single `importedat`—any rows after the boundary item with that timestamp are silently excluded from the next page. a user paginating through imported data would see only the first 30 rows and never the rest. the cursor should encode both `createdat` and `id`, and the query should use a composite `(created_at, id) < ($2, $3)` comparison.
+MISSED keyset pagination compares only created_at with a strict less-than, so rows sharing the cursor timestamp are skipped
+
+== dst-day-boundary
+NEAR bug 'day buckets advance by a fixed 24 hours, so on the 23- and 25-hour DST days buckets overlap, repeat or skip a day': empty range bug
+ daybuckets does not handle the case where from >= to. when from and to are the same instant, startoflocalday(from) is always earlier than to (since it is local midnight of the day containing from), so the while loop executes at least once and returns a bucket. the test "returns nothing for an empty range" expects an empty array and will fail. an early return for from >= to is needed.
+EXTRA [src/reports/usage.ts
+] O(n*m) Bucket Lookup
+: dailyUsage uses buckets.find() for every row, making the row-to-bucket assignment O(rows × days). For a year-long range (365 buckets) with millions of usage rows, this results in hundreds of millions of comparisons and can add noticeable latency to the /usage/daily endpoint. A binary search on bucket start times or a Map keyed by day string would reduce this to O(rows × log(days)) or O(rows).
+
+== gha-github-script-injection
+EXTRA [.github/labeler.yml
+] Possible Bug
+: The `any-glob-to-any-file` matcher in the labeler v5 syntax expects a single glob string per entry, not an array. Passing `['docs/**', '*.md']` or `['**/*.test.ts', '**/*.test.tsx', '**/*.test.js']` as an array will likely be treated as a literal string that matches nothing, meaning the `docs` and `tests` labels would never be applied. Each glob should be a separate `any-glob-to-any-file` entry.
+
+== toctou-seat-limit
+NEAR bug 'seat limit is checked with a separate count and the membership inserted afterwards, outside a transaction or lock': missing transaction
+ the membership insert and the markaccepted update are not wrapped in a transaction. if the insert succeeds but markaccepted fails, the invitation remains pending, and a retry would insert a duplicate membership for the same user.
+EXTRA [src/invitations/accept.ts
+] Undefined Access
+: If the organization referenced by the invitation no longer exists, orgs[0] is undefined and accessing .plan throws a TypeError, resulting in an unhandled 500 error instead of a proper error response.

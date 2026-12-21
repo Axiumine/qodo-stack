@@ -1,0 +1,10 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "tasks.py lines 22-24 put the client's file name into a shell=True command, and original_path lets metacharacters through, so an upload can run commands in the worker."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "render_thumbnail interpolates source into a shell string, so names such as $(id).jpg execute and names with spaces break the conversion."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "original_path accepts thumb-128.webp, so such an upload is overwritten by its own thumbnail and the 512 pass uses the small image, an unlikely file name."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "Starlette has spooled the whole multipart body before upload() runs, so the MAX_UPLOAD_BYTES check at line 40 does not bound the disk used while receiving."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "The f-string command with shell=True contains the user-supplied file name, which gives command execution as the worker user."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "The size check in the handler runs after the framework has received and stored the full file, so a signed-in client can still use up disk and bandwidth."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "exiftool -all= at routes.py line 20 removes the Orientation tag before convert -auto-orient runs, so ordinary phone photos get sideways thumbnails."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "A name such as test$(reboot).jpg passes original_path and is expanded by the shell in render_thumbnail."}
+]

@@ -1,0 +1,402 @@
+{
+ "case-001": [
+  "fp",
+  "fp-clean-address-split-cleanup"
+ ],
+ "case-002": [
+  "fp",
+  "fp-mixed-vue-profile-bio"
+ ],
+ "case-003": [
+  "fp",
+  "fp-clean-rn-deep-links"
+ ],
+ "case-004": [
+  "fp",
+  "fp-clean-vue-due-dates"
+ ],
+ "case-005": [
+  "fp",
+  "fp-clean-api-keys"
+ ],
+ "case-006": [
+  "fp",
+  "fp-clean-pr-labels-workflow"
+ ],
+ "case-007": [
+  "fp",
+  "fp-clean-gha-matrix-tests"
+ ],
+ "case-008": [
+  "fp",
+  "fp-clean-npm-release-workflow"
+ ],
+ "case-009": [
+  "fp",
+  "fp-mixed-sh-release-prune"
+ ],
+ "case-010": [
+  "fp",
+  "fp-clean-billing-period"
+ ],
+ "case-011": [
+  "fp",
+  "fp-clean-notification-retry"
+ ],
+ "case-012": [
+  "fp",
+  "fp-clean-gha-docker-publish"
+ ],
+ "case-013": [
+  "fp",
+  "fp-clean-report-export-worker"
+ ],
+ "case-014": [
+  "fp",
+  "fp-clean-ts-session-cleanup-job"
+ ],
+ "case-015": [
+  "fp",
+  "fp-clean-py-signed-cursor"
+ ],
+ "case-016": [
+  "fp",
+  "fp-clean-rn-push-token"
+ ],
+ "case-017": [
+  "fp",
+  "fp-mixed-sql-backfill-loop"
+ ],
+ "case-018": [
+  "fp",
+  "fp-mixed-sh-env-render"
+ ],
+ "case-019": [
+  "fp",
+  "fp-mixed-report-recipients"
+ ],
+ "case-020": [
+  "fp",
+  "fp-clean-asyncio-sitemap-crawler"
+ ],
+ "case-021": [
+  "fp",
+  "fp-clean-ts-i18n-plural"
+ ],
+ "case-022": [
+  "fp",
+  "fp-mixed-avatar-upload"
+ ],
+ "case-023": [
+  "fp",
+  "fp-mixed-password-reset"
+ ],
+ "case-024": [
+  "fp",
+  "fp-mixed-notes-archive"
+ ],
+ "case-025": [
+  "fp",
+  "fp-clean-celery-email-batch"
+ ],
+ "case-026": [
+  "fp",
+  "fp-clean-pdf-invoice-render"
+ ],
+ "case-027": [
+  "fp",
+  "fp-clean-py-geo-nearby"
+ ],
+ "case-028": [
+  "fp",
+  "fp-clean-sql-tenant-rls"
+ ],
+ "case-029": [
+  "fp",
+  "fp-clean-celery-invoice-import"
+ ],
+ "case-030": [
+  "fp",
+  "fp-clean-coupon-redeem"
+ ],
+ "case-031": [
+  "fp",
+  "fp-mixed-ts-tenant-slug"
+ ],
+ "case-032": [
+  "fp",
+  "fp-mixed-vue-task-board"
+ ],
+ "case-033": [
+  "fp",
+  "fp-clean-sql-soft-delete-unique"
+ ],
+ "case-034": [
+  "fp",
+  "fp-clean-sql-partition-maintenance"
+ ],
+ "case-035": [
+  "fp",
+  "fp-mixed-order-pagination"
+ ],
+ "case-036": [
+  "fp",
+  "fp-clean-feature-flags"
+ ],
+ "case-037": [
+  "fp",
+  "fp-clean-gha-pr-preview"
+ ],
+ "case-038": [
+  "fp",
+  "fp-clean-sh-log-rotate"
+ ],
+ "case-039": [
+  "fp",
+  "fp-mixed-rn-auth-refresh"
+ ],
+ "case-040": [
+  "fp",
+  "fp-clean-release-symlink-deploy"
+ ],
+ "case-041": [
+  "fp",
+  "fp-clean-vue-infinite-list"
+ ],
+ "case-042": [
+  "fp",
+  "fp-clean-pg-backup-rotation"
+ ],
+ "case-043": [
+  "fp",
+  "fp-mixed-gha-issue-triage"
+ ],
+ "case-044": [
+  "fp",
+  "fp-clean-rn-unread-badge"
+ ],
+ "case-045": [
+  "fp",
+  "fp-clean-ts-ws-presence"
+ ],
+ "case-046": [
+  "fp",
+  "fp-clean-rn-offline-queue"
+ ],
+ "case-047": [
+  "fp",
+  "fp-mixed-ts-login-session"
+ ],
+ "case-048": [
+  "fp",
+  "fp-mixed-rn-chat-socket"
+ ],
+ "case-049": [
+  "fp",
+  "fp-clean-ts-money-split"
+ ],
+ "case-050": [
+  "fp",
+  "fp-clean-vue-comment-thread"
+ ],
+ "case-051": [
+  "fp",
+  "fp-clean-settings-loader"
+ ],
+ "case-052": [
+  "fp",
+  "fp-clean-tenant-usage-report"
+ ],
+ "case-053": [
+  "fp",
+  "fp-mixed-invite-accept"
+ ],
+ "case-054": [
+  "fp",
+  "fp-clean-vue-pricing-table"
+ ],
+ "case-055": [
+  "fp",
+  "fp-clean-vue-csv-download"
+ ],
+ "case-056": [
+  "fp",
+  "fp-clean-session-verify"
+ ],
+ "case-057": [
+  "fp",
+  "fp-clean-py-fastapi-permissions"
+ ],
+ "case-058": [
+  "fp",
+  "fp-mixed-cart-checkout"
+ ],
+ "case-059": [
+  "fp",
+  "fp-clean-py-http-retry-client"
+ ],
+ "case-060": [
+  "fp",
+  "fp-clean-rn-order-tracker"
+ ],
+ "case-061": [
+  "fp",
+  "fp-clean-audit-log-export"
+ ],
+ "case-062": [
+  "fp",
+  "fp-mixed-api-deploy-workflow"
+ ],
+ "case-063": [
+  "fp",
+  "fp-mixed-py-permission-cache"
+ ],
+ "case-064": [
+  "fp",
+  "fp-clean-vue-form-wizard"
+ ],
+ "case-065": [
+  "fp",
+  "fp-clean-sh-restore-check"
+ ],
+ "case-066": [
+  "fp",
+  "fp-clean-py-log-parser"
+ ],
+ "case-067": [
+  "fp",
+  "fp-clean-report-export"
+ ],
+ "case-068": [
+  "fp",
+  "fp-mixed-ts-sso-callback"
+ ],
+ "case-069": [
+  "fp",
+  "fp-clean-search-reindex-scheduler"
+ ],
+ "case-070": [
+  "fp",
+  "fp-clean-sh-docker-prune"
+ ],
+ "case-071": [
+  "fp",
+  "fp-clean-attachment-store"
+ ],
+ "case-072": [
+  "fp",
+  "fp-clean-vue-settings-refresh"
+ ],
+ "case-073": [
+  "fp",
+  "fp-clean-gha-terraform-plan"
+ ],
+ "case-074": [
+  "fp",
+  "fp-clean-cli-backup-pruner"
+ ],
+ "case-075": [
+  "fp",
+  "fp-mixed-vue-cart-total"
+ ],
+ "case-076": [
+  "fp",
+  "fp-clean-invoice-search"
+ ],
+ "case-077": [
+  "fp",
+  "fp-clean-csv-import-fastapi"
+ ],
+ "case-078": [
+  "fp",
+  "fp-mixed-py-thumbnail-convert"
+ ],
+ "case-079": [
+  "fp",
+  "fp-clean-rates-sync"
+ ],
+ "case-080": [
+  "fp",
+  "fp-clean-sh-cert-renew-hook"
+ ],
+ "case-081": [
+  "fp",
+  "fp-clean-vue-note-preview"
+ ],
+ "case-082": [
+  "fp",
+  "fp-mixed-webhook-intake"
+ ],
+ "case-083": [
+  "fp",
+  "fp-clean-sqlalchemy-report-filters"
+ ],
+ "case-084": [
+  "fp",
+  "fp-clean-catalog-search"
+ ],
+ "case-085": [
+  "fp",
+  "fp-clean-file-upload-presign"
+ ],
+ "case-086": [
+  "fp",
+  "fp-clean-rn-photo-upload"
+ ],
+ "case-087": [
+  "fp",
+  "fp-clean-rn-settings-toggles"
+ ],
+ "case-088": [
+  "fp",
+  "fp-mixed-subscription-renewal"
+ ],
+ "case-089": [
+  "fp",
+  "fp-mixed-py-invoice-tax"
+ ],
+ "case-090": [
+  "fp",
+  "fp-mixed-refund-credit"
+ ],
+ "case-091": [
+  "fp",
+  "fp-clean-stock-reservation"
+ ],
+ "case-092": [
+  "fp",
+  "fp-mixed-digest-leader-lock"
+ ],
+ "case-093": [
+  "fp",
+  "fp-mixed-vue-search-filters"
+ ],
+ "case-094": [
+  "fp",
+  "fp-mixed-tracking-crm-sync"
+ ],
+ "case-095": [
+  "fp",
+  "fp-clean-rn-app-lock"
+ ],
+ "case-096": [
+  "fp",
+  "fp-clean-webhook-dispatcher"
+ ],
+ "case-097": [
+  "fp",
+  "fp-mixed-rn-order-form"
+ ],
+ "case-098": [
+  "fp",
+  "fp-clean-sql-matview-refresh"
+ ],
+ "case-099": [
+  "fp",
+  "fp-clean-py-backfill-migration"
+ ],
+ "case-100": [
+  "fp",
+  "fp-clean-rate-limiter-middleware"
+ ]
+}

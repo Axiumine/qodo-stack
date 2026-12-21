@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`sum(1 for _ in rows)` at export_orders.py line 32 uses up the generator that `main` passes at line 56, so `writer.writerows(rows)` writes no data rows."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "export_orders.py counts the rows by iterating at line 32 and then writes the same exhausted iterator at line 37, so the CSV holds only the header."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "It assumes an old Python version and timestamps with a 'Z' suffix in the dump, and the PR shows neither."}
+]

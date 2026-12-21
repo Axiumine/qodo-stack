@@ -1,0 +1,14 @@
+version = 1
+
+[[annotations]]
+path = ["**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Giovanni Manzoni"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The dispatcher is a copy of the request dispatcher of Axiworker (github.com/Axiumine/axiworker, AGPL-3.0), see dispatcher/ORIGIN.md.
+[[annotations]]
+path = ["dispatcher/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Giovanni Manzoni"
+SPDX-License-Identifier = "AGPL-3.0-only"

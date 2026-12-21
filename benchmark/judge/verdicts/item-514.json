@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`response.raise_for_status()` at subscriptions.py line 44 raises an error that `renew_subscription` does not handle, so a subscription with a permanent 4xx answer stays active and is tried again every 10 minutes."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`payload.get(\"trial_days\") or DEFAULT_TRIAL_DAYS` at plans.py line 58 turns an explicit 0 into 14 days, although the docstring says that 0 means billing right away."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Setting `current_period_end` to the anchor at subscriptions.py line 59 is needed so that `renew_due` charges the first period when the trial ends, and period 0 starts exactly there."}
+]

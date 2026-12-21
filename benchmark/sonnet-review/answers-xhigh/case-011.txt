@@ -1,0 +1,20 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        etl/export_orders.py
+      issue_header: |
+        Data Loss
+      issue_content: |
+        Counting with `sum(1 for _ in rows)` exhausts a one-shot iterable, and `main` passes a generator to `export_rows`. `writer.writerows(rows)` then receives nothing, so every command-line run writes a header-only CSV while logging that all orders were exported. The tests pass lists to `export_rows`, so they do not catch this.
+      start_line: 32
+      end_line: 32
+      existing_code: |2
+            count = sum(1 for _ in rows)
+      improved_code: |2
+            rows = list(rows)
+            count = len(rows)
+  security_concerns: |
+    No

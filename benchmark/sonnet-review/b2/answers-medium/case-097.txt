@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/screens/OrderFormScreen.tsx
+      issue_header: |
+        Duplicate Orders
+      issue_content: |
+        The submit button is only disabled by `canSubmit`, which ignores `submitting`. While `createOrder` is in flight the button stays enabled, so a second tap on a slow connection calls `submit` again and places a duplicate order. `createOrder` is not idempotent here.
+      start_line: 45
+      end_line: 45
+      existing_code: |
+        const canSubmit = Object.keys(lines).length > 0 && !hasInvalid
+      improved_code: |
+        const canSubmit = Object.keys(lines).length > 0 && !hasInvalid && !submitting
+  security_concerns: |
+    No
+```

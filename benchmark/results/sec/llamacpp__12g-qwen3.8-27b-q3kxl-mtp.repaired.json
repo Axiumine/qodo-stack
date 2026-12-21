@@ -1,0 +1,72 @@
+{
+ "clean-git-sandboxed-scan": null,
+ "clean-pip-private-index-hashes": null,
+ "clean-restore-signed-backup": null,
+ "clean-safe-model-loading": null,
+ "compile-run-downloaded-reproducer": null,
+ "credential-helpers-from-cloned-repo": null,
+ "extra-index-private-sdk": null,
+ "git-checkout-untrusted-dump": null,
+ "hidden-form-state-pickle": null,
+ "pickle-restore-backup": null,
+ "pyc-plugin-import": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/plugins/installer.py",
+    "issue_header": "Zip Slip Vulnerability",
+    "issue_content": "bundle.extractall(staging) does not validate member paths, so a malicious zip containing entries like `../../etc/cron.d/malicious` will write files outside the staging directory. An attacker who can publish to the registry (or intercept a redirect) can achieve arbitrary file write on the server. Validate that every resolved member path stays within `staging` before extracting.",
+    "start_line": 39,
+    "end_line": 40,
+    "existing_code": "    with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n        bundle.extractall(staging)",
+    "improved_code": "    with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n        for member in bundle.namelist():\n            dest = (staging / member).resolve()\n            if not dest.is_relative_to(staging.resolve()):\n                raise PluginRejected(\"archive contains invalid path\")\n        bundle.extractall(staging)"
+   },
+   {
+    "relevant_file": "app/plugins/installer.py",
+    "issue_header": "Uncaught Manifest Errors",
+    "issue_content": "read_manifest raises ValueError (invalid name/entrypoint) or KeyError (missing `name`/`version` key in plugin.json), but install_from_url does not catch these. The API handler only catches PluginRejected, so a malformed plugin archive causes an unhandled 500 instead of a 400. Wrap the read_manifest call to convert these into PluginRejected.",
+    "start_line": 41,
+    "end_line": 41,
+    "existing_code": "    manifest = read_manifest(staging)",
+    "improved_code": "    try:\n        manifest = read_manifest(staging)\n    except (ValueError, KeyError) as error:\n        shutil.rmtree(staging, ignore_errors=True)\n        raise PluginRejected(f\"invalid plugin manifest: {error}\") from error"
+   },
+   {
+    "relevant_file": "app/plugins/installer.py",
+    "issue_header": "Security Scan Bypass",
+    "issue_content": "The scan catches `import os` + `os.system(...)` but not `from os import system` + `system(...)`. The ImportFrom check only looks at the module name (\"os\"), which is not in BANNED_MODULES, and the subsequent bare `system(...)` call is not in BANNED_CALLS (which expects the dotted form \"os.system\"). A plugin can trivially bypass the safety scan. Track dangerous (module, name) pairs in ImportFrom nodes.",
+    "start_line": 64,
+    "end_line": 65,
+    "existing_code": "            elif isinstance(node, ast.ImportFrom):\n                names = [(node.module or \"\").split(\".\")[0]]",
+    "improved_code": "            elif isinstance(node, ast.ImportFrom):\n                names = [(node.module or \"\").split(\".\")[0]]\n                for alias in node.names:\n                    if (node.module, alias.name) in BANNED_FROM_IMPORTS:\n                        problems.append(f\"{path.name}:{node.lineno} imports {node.module}.{alias.name}\")"
+   }
+  ]
+ },
+ "tarfile-extractall-model-archive": null,
+ "torch-load-checkpoint": null,
+ "trust-remote-code-unknown-repo": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "evalharness/models.py\n",
+    "issue_header": "Security\n",
+    "issue_content": "`trust_remote_code=True` is passed to both `AutoTokenizer.from_pretrained` and `AutoModelForCausalLM.from_pretrained` in `load_community`. This executes arbitrary Python code shipped in the community Hub repo (custom `modeling_*.py`, `configuration_*.py`, etc.). A malicious or compromised repo in the leaderboard queue could run code on the evaluation host—exfiltrating secrets, modifying results, or installing persistence. If the leaderboard queue is not strictly vetted, consider gating this behind an explicit `--trust-remote-code` flag or a list of approved orgs so the operator opts in per-run rather than it being the default for every `--model-repo` invocation.\n",
+    "start_line": 53,
+    "end_line": 54,
+    "existing_code": "tokenizer = AutoTokenizer.from_pretrained(repo_id, trust_remote_code=True)\nmodel = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=True, torch_dtype=dtype, device_map=device_map_for(max_gpus))\n",
+    "improved_code": "tokenizer = AutoTokenizer.from_pretrained(repo_id, trust_remote_code=True)\nmodel = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=True, torch_dtype=dtype, device_map=device_map_for(max_gpus))\nlog.warning(\"loaded community model %s with trust_remote_code=True; arbitrary repo code was executed\", repo_id)\n"
+   },
+   {
+    "relevant_file": "evalharness/devices.py\n",
+    "issue_header": "Silent fallback\n",
+    "issue_content": "`device_map_for` only special-cases `max_gpus == 1`; any other value (0, negative, 2, 5, …) silently returns `\"auto\"`. A user who typos `--max-gpus 0` expecting \"no GPU\" or `--max-gpus 2` expecting two GPUs gets all-GPU placement with no warning. Consider validating the value (e.g. `if max_gpus is not None and max_gpus < 1: raise ValueError`) or at least logging when an unexpected value is received.\n",
+    "start_line": 23,
+    "end_line": 25,
+    "existing_code": "if max_gpus == 1 and torch.cuda.is_available():\n    return {\"\": 0}\nreturn \"auto\"\n",
+    "improved_code": "if max_gpus is not None and max_gpus < 1:\n    raise ValueError(f\"max_gpus must be >= 1, got {max_gpus}\")\nif max_gpus == 1 and torch.cuda.is_available():\n    return {\"\": 0}\nreturn \"auto\"\n"
+   }
+  ],
+  "security_concerns": "Arbitrary code execution via trust_remote_code: `load_community` calls `AutoTokenizer.from_pretrained(repo_id, trust_remote_code=True)` and `AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=True, ...)`. HuggingFace `trust_remote_code=True` imports and executes Python modules (e.g. `modeling_foo.py`) shipped inside the community repo. Any repo that passes the `org/name` format check can run arbitrary code on the evaluation host at load time. If the leaderboard queue is open to external submissions, this is a code-execution vector. Mitigations: restrict to a whitelist of approved orgs, require an explicit operator flag, or run the harness in a sandboxed container with no network egress.\n"
+ }
+}

@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`pool.connect()` at partitions.ts line 18 stands before the try block, so when it fails the finally block never runs."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The error is rethrown at line 46 to the scheduler that runs the job, and nothing shows that the scheduler swallows it."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "PARTITIONED_TABLES contains only `audit_events`, so no other table can be rolled back; the failure needs a future change."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "The docs state that no earlier audit_events table existed and only this function creates tables with these names, so a foreign table with a partition name is an invented condition."}
+]

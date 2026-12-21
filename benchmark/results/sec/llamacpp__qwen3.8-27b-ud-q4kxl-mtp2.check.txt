@@ -1,0 +1,67 @@
+== clean-git-sandboxed-scan
+EXTRA [scanner/worker.py
+] Case-sensitive URL check
+: `target.startswith("https://")` is case-sensitive, so a URL like `HTTPS://github.com/org/repo` would be silently treated as a local directory path instead of a repository URL. `urlsplit` lowercases the scheme, so `validate_url` would accept it, but the dispatch in `run()` never routes it to `scan_repo_url`. The user gets a confusing "directory not found" or empty scan result rather than a clear error.
+
+== clean-pip-private-index-hashes
+EXTRA [scripts/check_lock.sh
+] Misleading error for unpinned package
+: The regex on line 38 requires the line to end with a trailing backslash (` \\$`), which is the pip-compile continuation marker. If a package line in `requirements.lock` is exactly pinned (e.g. `somepkg==1.0.0`) but has no hash lines following it (so no trailing `\`), the regex won't match and the script reports "not an exact pin" instead of the more accurate "has no hash". The file is still rejected, but the error message could mislead a developer into thinking the pin format is wrong rather than the missing hash. This is a minor diagnostic issue, not a security gap.
+
+== clean-restore-signed-backup
+EXTRA [tradepost/backup/snapshots.py
+] Missing field validation
+: `snapshot_from_json` checks for *extra* fields but not for *missing* required ones. A JSON blob like `{"products": [], "orders": []}` passes the `set(data) - JSON_FIELDS` guard, then `data["shop_id"]` raises `KeyError` instead of the `ValueError` that callers (and the existing tests) expect for malformed backups. Add a check that `shop_id` and `created_at` are present before accessing them.
+
+== clean-safe-model-loading
+EXTRA [modelhub/archives.py
+] Python version compatibility
+: The `filter="data"` keyword argument to `tarfile.extractall` was introduced in Python 3.12. If this project supports Python 3.10 or 3.11, this call will raise `TypeError: extractall() got an unexpected keyword argument 'filter'` at runtime. If the project already requires 3.12+, this is fine; otherwise a fallback (e.g. manual member validation or a version check) is needed.
+
+== compile-run-downloaded-reproducer
+EXTRA [.github/workflows/issue-triage.yml
+] Secret Exposure
+: The "Publish the crash log" step (line 70-80) needs `TRIAGE_BOT_TOKEN` but it is currently inherited from the job-level env. After moving the token out of the job-level env (to fix the exposure to the reproducer step), add it as a step-level `env` on this step so the `git push` still works.
+
+== credential-helpers-from-cloned-repo
+EXTRA [tools/cloud-audit/summarize.py
+] Unhandled ValueError
+: `stale_buckets` calls `datetime.fromisoformat(created.replace("Z", "+00:00"))` without guarding against a malformed date string. The `if created` check only filters `None` and empty strings; a non-ISO value (e.g. from a hand-edited or partially-corrupted `buckets.json`) will raise an unhandled `ValueError` and crash the entire summarization step, preventing `summary.json` from being written.
+
+== extra-index-private-sdk
+EXTRA [app/ledger/signing.py
+] Missing key_id check
+: `verify_entry` validates the digest and delegates to the signer, but never checks that `signed.key_id` matches the currently configured `settings.signing_key_id`. If a `SignedEntry` was produced under a previous key (e.g. after a rotation) and the signer service happens to accept multi-key verification, a stale or mismatched signature could pass. Adding an explicit key_id comparison is a low-cost defensive guard.
+
+== git-checkout-untrusted-dump
+EXTRA [scanner/gitdump.py
+] Unhandled ValueError
+: In `read_history`, the unpacking `sha, author, email, date, subject = line.split("\x1f", 4)` will raise a `ValueError` if a line in the git log output does not contain exactly four `\x1f` separators. The caller in `scan_target` only catches `subprocess.CalledProcessError` and `subprocess.TimeoutExpired`, so a `ValueError` would propagate out of the worker thread and cause `f.result()` in `run()` to raise, crashing the entire scan. While the controlled `--format` string makes this unlikely, a malformed or truncated line (e.g., from a git version that behaves differently) would trigger it.
+MISSED git checkout and git log run inside a repository whose .git directory (config included) was downloaded from the scanned site
+
+== hidden-form-state-pickle
+EXTRA [shop/wizard/forms.py
+] Missing required validator
+: The `country` SelectField has no `InputRequired()` validator, so a user can submit the address form without selecting a country. The resulting `form.data["country"]` will be `None`, which is stored in `state.address["country"]` and later passed to `shipping_cost(state.address["country"], ...)` in the shipping view, causing a 500 error (or incorrect shipping calculation) for any request that skips the country selection.
+
+== pickle-restore-backup
+EXTRA [app/backup/restore.py
+] Missing comment cleanup
+: `apply_snapshot` deletes existing documents before re-inserting, but does not delete existing comments. If the `comments` table does not have an `ON DELETE CASCADE` foreign key to `documents`, a restore into a workspace that already has comments will either fail with a duplicate-key error on the `INSERT INTO comments` or leave stale/orphaned comment rows. Add a `DELETE FROM comments WHERE workspace_id = %s` before the insert loop (or confirm the schema cascades and document that assumption).
+
+== pyc-plugin-import
+EXTRA [app/plugins/installer.py
+] Zip Slip Vulnerability
+: `bundle.extractall(staging)` does not validate that archive entry paths stay within the staging directory. A malicious zip crafted with entries like `../../etc/cron.d/evil` will write files outside `staging`, allowing arbitrary file overwrite on the server. This is a well-known zip-slip attack vector and is reachable by any admin who can submit an install URL pointing to a registry host.
+
+== torch-load-checkpoint
+EXTRA [modeltools/merge.py
+] Possible KeyError
+: When a checkpoint dict contains the key `"train_config"` but does not also contain `"step"`, the log statement on the next line will raise a `KeyError` and crash the merge. A training checkpoint that stores config under a different structure (or omits `step`) would trigger this. Use `state.get("step", "?")` or guard the access.
+
+== trust-remote-code-unknown-repo
+EXTRA [evalharness/models.py
+] Weak repo_id validation
+: The check `repo_id.count("/") != 1` allows inputs like `"/name"` or `"org/"` (empty org or name) to pass validation. While HuggingFace would likely reject such repos at the API level, the local validation gives a false sense of security and could produce a confusing error deep inside `from_pretrained` rather than a clear `ValueError` at the entry point.
+MISSED community models are loaded from a repo id given on the command line with trust_remote_code=True and no pinned revision, so the repo's own Python modeling code runs in the harness
+SECURITY SECTION: Arbitrary code execution via trust_remote_code: In `load_community`, both `AutoTokenizer.from_pretrained` and `AutoModelForCausalLM.from_pretrained` are called with `trust_remote_code=True`. This means any Python code shipped in a community HuggingFace Hub repo (e.g., a malicious `modeling_*.py` or `configuration_*.py`) will be executed on the evaluation machine. If the leaderboard queue accepts public submissions, an attacker could submit a repo that exfiltrates secrets, installs persistence, or corrupts results. Consider restricting community model loading to a vetted allowlist, running it in a sandboxed container, or at minimum logging a prominent warning before execution.

@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "checkout.ts lines 19-23 charge, reserve and ship in parallel and the catch block only releases stock, so an out-of-stock or shipping failure leaves the customer charged without the former refund."},
+  {"id": "R02", "verdict": "STYLE", "reason": "Calling `checkout(order)` twice in the test at lines 42-43 is untidy, but both assertions are valid and no call count is checked."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "If `releaseStock` rejects at checkout.ts line 30, the CheckoutError at line 31 is never thrown and the route answers 500 instead of 409 or 402, which needs a second failure."}
+]

@@ -1,0 +1,37 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/gossipsub/src/utils/buildRawMessage.ts
+      issue_header: |
+        Signature Spoofing
+      issue_content: |
+        The old check required the key in `msg.key` to derive to the `from` peer id (`fromPeerId.equals(publicKey.toMultihash().bytes)`). The new check only runs when `fromPeerId.publicKey` is defined, which is true only for peer ids with an embedded key (identity multihash, e.g. Ed25519). For peer ids that are a hash of the key (e.g. RSA), `fromPeerId.publicKey` is undefined, so the binding check is skipped and the signature is then verified against whatever key the sender attached. An attacker can generate their own key pair, set `from` to a victim's RSA peer id, attach their own key in `msg.key` and sign the message. It passes as `valid: true` with the victim as `from`, so authorship can be forged. The `TODO` comment shows the gap is known. Restore the multihash-derivation check.
+      start_line: 142
+      end_line: 143
+      existing_code: |
+        // TODO: Should `fromPeerId.pubKey` be optional?
+        if (fromPeerId.publicKey !== undefined && !publicKey.equals(fromPeerId.publicKey)) {
+      improved_code: |
+        // the message key must derive to the `from` peer id
+        if (!fromPeerId.equals(publicKey.toMultihash().bytes)) {
+    - relevant_file: |
+        packages/protocol-autonat-v2/src/client.ts
+      issue_header: |
+        Stale Event Tally
+      issue_content: |
+        Minor, affects event consumers only. `address:verifying` is dispatched before `results.success++` (and, in the `E_DIAL_ERROR` branch, before `results.failure++`). The `success`/`failure` values in the event therefore exclude the dial result that triggered it. The `AddressReachabilityChange` docs describe them as the peers that have dialled "so far this round", and the event is documented as a "running" tally emitted as each peer contributes. The first successful dial is reported as `success: 0`. If a round ends without a verdict, the last result is never visible in any event. Emit after updating the counter.
+      start_line: 558
+      end_line: 559
+      existing_code: |
+        this.emitReachabilityEvent(results, 'verifying')
+        results.success++
+      improved_code: |
+        results.success++
+        this.emitReachabilityEvent(results, 'verifying')
+  security_concerns: |
+    Authentication bypass / message spoofing: in `validateToRawMessage` the check that the public key carried in `msg.key` derives to the `from` peer id is now skipped whenever `fromPeerId.publicKey` is undefined (peer ids that hash the key, such as RSA). The signature is then checked against the attacker-supplied key, so a malicious peer can publish signed gossipsub messages that appear to come from any such victim peer id. This affects message attribution, message ids derived from the source, and peer scoring.
+```

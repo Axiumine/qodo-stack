@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The old code awaited the picker without a catch too, and a throwing picker is an assumed library failure; a cancelled pick is handled at ProfilePhotoScreen.tsx lines 19-21."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The test 'refuses other types, unknown sizes and large files' states that a photo without a mimeType is refused, and no device that omits it is shown."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "An object with uri, name and type is the way React Native's FormData takes files, and the old code did the same with a cast."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "`fileSize` comes from the image picker as a real file size, and NaN or a negative number at upload.ts lines 29-34 is an invented value."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "The mocked `getToken` resolves in one microtask that is queued before the `await Promise.resolve()` of the test, so fetch is always called before the abort."}
+]

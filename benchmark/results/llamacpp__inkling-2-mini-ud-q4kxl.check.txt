@@ -1,0 +1,43 @@
+== cache-key-missing-tenant
+EXTRA [src/reports/summary.ts
+] Unguarded cache parse
+: `JSON.parse(hit)` is called on whatever is stored in Redis with no validation. If the cached value is corrupted, truncated, or written by a different code path, this throws and the whole summary request fails instead of falling back to the database. Wrap the parse in a try/catch and fall through to the query on failure.
+
+== clean-parallel-reads
+EXTRA [src/dashboard/load.ts
+] Partial-failure semantics change
+: Switching from sequential awaits to Promise.all means all three API calls fire concurrently and all complete even if one rejects. Previously, a failure in api.profile() prevented the invoices and alerts requests from being made at all. If these calls have side effects (rate-limit consumption, logging, billing) or if the caller depends on a specific error (e.g., a profile error), the behavior changes: the thrown error may now come from a different call than before, and extra requests are issued on failure. Worth confirming this is acceptable, or handling partial failures explicitly (e.g., Promise.allSettled) if per-call error handling matters.
+
+== jwt-expiry-units
+EXTRA [src/auth/verify.ts
+] Unbounded token cache
+: The `cache` Map is keyed by the raw token and never evicts entries, even expired ones. Under sustained traffic with many distinct tokens, memory grows without bound and bearer tokens are retained in process memory. Entries should be deleted on expiry (or the cache should be size-bounded/TTL-evicted).
+EXTRA [src/auth/verify.ts
+] Cached claims bypass re-verification
+: Once cached, a token's claims are returned without re-running `jwt.verify`. If the token is revoked or the secret/algorithm policy changes, the cached result is still honored until expiry. Consider whether caching is needed at all, or at least document the trade-off.
+
+== missing-await-authz
+EXTRA [src/documents/permissions.ts
+] Loose null check on share
+: `findShare` may return `undefined` (or a falsy value) rather than `null` when no share exists; `share !== null` would then evaluate to true and grant access. Use a truthiness check (`return share != null` or `return !!share`) to be safe.
+
+== rm-empty-variable
+EXTRA [scripts/clean.sh
+] Lost safety guards
+: The PR removes `set -euo pipefail` and the `${1:?usage: ...}` check. The script now proceeds with an empty/missing argument and continues past failures instead of aborting, turning a usage error into a destructive operation.
+EXTRA [scripts/clean.sh
+] Widened deletion scope
+: The old code removed only `$BUILD_DIR/cache`; the new code deletes every entry in the build directory. Any non-cache artifacts (e.g., build outputs, user files placed there) are destroyed.
+
+== swallowed-error-reports-success
+EXTRA [app/backup.py
+] Missing check=True
+: subprocess.run is called without check=True, so a non-zero exit from pg_dump (connection refused, missing database, auth failure) does not raise and the except block never runs. The function then returns True despite the backup not happening.
+
+== workflow-pwn-request
+EXTRA [.github/workflows/preview.yml
+] Head SHA checkout with token
+: Checking out `github.event.pull_request.head.sha` and exporting `DEPLOY_TOKEN` to the build step gives untrusted PR code access to the secret. The build step should not receive the token, and the PR head should not be checked out in a `pull_request_target` context.
+EXTRA [.github/workflows/preview.yml
+] Excessive write permission
+: `contents: write` is granted to a workflow that builds untrusted PR code. The build step only needs read access; write permission should not be granted to code that may be attacker-controlled.

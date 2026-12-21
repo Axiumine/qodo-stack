@@ -1,0 +1,67 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/octoprint/server/util/__init__.py
+      issue_header: |
+        Authentication Bypass
+      issue_content: |
+        The internal preemptive-cache flag used to be a per-request `flask.g` value, set only by server code. It is now the HTTP header `X-Preemptive-Recording`, which any remote client controls. Login and permission checks run only when the header equals `"no"`. A client that sends `X-Preemptive-Recording: yes` skips the login and fresh-login enforcement whenever `userManager.has_been_customized()` is true. This applies to `require_fresh_login_with`, `require_login_with` and `require_login`. Any unauthenticated user can reach views protected by these helpers. Use a server-side signal that clients cannot set, or strip the header from external requests. A safer pattern is to invert the check so protection is skipped only when a non-forgeable marker is present, for example a value stored in the WSGI environ by the cache code and not read from HTTP headers.
+      start_line: 421
+      end_line: 421
+    - relevant_file: |
+        src/octoprint/server/util/__init__.py
+      issue_header: |
+        Authentication Bypass
+      issue_content: |
+        The same header-based skip is applied in `require_login_with`. A request carrying `X-Preemptive-Recording: yes` bypasses the login requirement.
+      start_line: 445
+      end_line: 445
+    - relevant_file: |
+        src/octoprint/server/util/__init__.py
+      issue_header: |
+        Authentication Bypass
+      issue_content: |
+        The same header-based skip is applied in `require_login`. A request carrying `X-Preemptive-Recording: yes` bypasses the permission check.
+      start_line: 480
+      end_line: 480
+    - relevant_file: |
+        src/octoprint/server/views.py
+      issue_header: |
+        Client-Controlled Header
+      issue_content: |
+        `X-Force-View` is now read straight from the request headers. An external client can force the index view to render an arbitrary plugin or `_default` view. Combined with the spoofable `X-Preemptive-Recording` header, a client can pick which view is rendered and skip login checks while it does so. Internal-only signals should not travel as HTTP headers that remote clients can set.
+      start_line: 769
+      end_line: 769
+    - relevant_file: |
+        src/octoprint/server/views.py
+      issue_header: |
+        Cache Bypass
+      issue_content: |
+        `recording_disabled` is now taken from a client-supplied header. Any client can send `X-Preemptive-Recording: yes` to disable preemptive caching, or to change which requests get recorded. The previous `g` flag could not be set from outside.
+      start_line: 77
+      end_line: 77
+    - relevant_file: |
+        src/octoprint/server/__init__.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The preemptive request now calls `app(environ, start_response)` and ignores the returned iterable. It is never iterated or closed. Flask's `full_dispatch_request` ran inside a request context that tore down after the call. Here, response generators are not consumed and `close()` is not called, so teardown handlers and streamed or lazy responses may not complete. The preemptive cache recording may then not happen for responses that are produced lazily. Consume and close the result.
+      start_line: 3011
+      end_line: 3011
+      existing_code: |
+        app(builder.get_environ(), lambda *a, **kw: None)
+      improved_code: |
+        result = app(builder.get_environ(), lambda *a, **kw: None)
+        try:
+            for _ in result:
+                pass
+        finally:
+            if hasattr(result, "close"):
+                result.close()
+  security_concerns: |
+    Authentication bypass: the internal preemptive-recording flag moved from server-side `flask.g` to the HTTP header `X-Preemptive-Recording`. Any unauthenticated remote client can send `X-Preemptive-Recording: yes` to skip the checks in `require_login`, `require_login_with` and `require_fresh_login_with`. `X-Force-View` can likewise be spoofed to select which view is rendered.
+```

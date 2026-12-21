@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/billing/charge.ts
+      issue_header: |
+        Ineffective Retry
+      issue_content: |
+        Per `docs/billing.md`, the PSP stores the response to the first request for a given idempotency key for 24 hours and replays it for later requests with that key. If the first attempt gets a 5xx answer, the retries reuse the same key, so the PSP can replay the stored 5xx. All three attempts then fail with the same error, and the backoff only adds delay. Timeouts are different, since no response was stored yet. A 5xx retry only works if the PSP does not store 5xx responses. Either confirm that behavior or stop retrying 5xx with the same key.
+      start_line: 24
+      end_line: 24
+      existing_code: |
+        return error instanceof PspError && error.timedOut
+      improved_code: |
+        return error instanceof PspError && error.timedOut
+  security_concerns: |
+    No
+```

@@ -1,0 +1,6 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Line 105 regex `/^(?:http|ftp|https|ws):?\\/\\//` no longer has the old `\\/\\/` alternative, so `//example.com/x.png` now returns false, a behaviour the removed doc comment explicitly supported and the PR shows no reason to drop."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Same defect: the new regex in isRemotePath drops the protocol-relative `//` case so such URLs return false (the cited line 195 is off but the claim holds for the changed regex)."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Line 168 checks `config.version` but the written config nests it as `config.workspace.version`, so the check always throws, the catch always regenerates a new randomUUID and rewrites the file on every request."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "Line 168 reads `config.version`, which is undefined for every config this code writes (version lives under `workspace`), so the cache is always deemed outdated and the uuid changes on each request."}
+]

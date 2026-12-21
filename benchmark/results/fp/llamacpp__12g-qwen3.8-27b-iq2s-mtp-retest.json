@@ -1,0 +1,424 @@
+{
+ "label": "fp/llamacpp__12g-qwen3.8-27b-iq2s-mtp-retest",
+ "model": "local",
+ "extra": {},
+ "cases": {
+  "fp-clean-address-split-cleanup": {
+   "seconds": 242.44,
+   "first_token_seconds": 5.62,
+   "prompt_tokens": 5347,
+   "completion_tokens": 9584,
+   "prefill_tok_s": 951.4,
+   "decode_tok_s": 40.5,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 37950
+  },
+  "fp-clean-celery-email-batch": {
+   "seconds": 343.33,
+   "first_token_seconds": 5.39,
+   "prompt_tokens": 6914,
+   "completion_tokens": 17007,
+   "prefill_tok_s": 1282.3,
+   "decode_tok_s": 50.3,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 61827
+  },
+  "fp-clean-cli-backup-pruner": {
+   "seconds": 360.6,
+   "first_token_seconds": 5.19,
+   "prompt_tokens": 6651,
+   "completion_tokens": 17544,
+   "prefill_tok_s": 1282.3,
+   "decode_tok_s": 49.4,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 50263
+  },
+  "fp-clean-csv-import-fastapi": {
+   "seconds": 318.49,
+   "first_token_seconds": 4.34,
+   "prompt_tokens": 6052,
+   "completion_tokens": 17487,
+   "prefill_tok_s": 1394.6,
+   "decode_tok_s": 55.7,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 67222
+  },
+  "fp-clean-gha-pr-preview": {
+   "seconds": 150.32,
+   "first_token_seconds": 2.69,
+   "prompt_tokens": 4535,
+   "completion_tokens": 8340,
+   "prefill_tok_s": 1687.1,
+   "decode_tok_s": 56.5,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 32453
+  },
+  "fp-clean-gha-terraform-plan": {
+   "seconds": 180.86,
+   "first_token_seconds": 2.75,
+   "prompt_tokens": 4442,
+   "completion_tokens": 11320,
+   "prefill_tok_s": 1613.5,
+   "decode_tok_s": 63.6,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 40686
+  },
+  "fp-clean-notification-retry": {
+   "seconds": 220.52,
+   "first_token_seconds": 3.82,
+   "prompt_tokens": 5879,
+   "completion_tokens": 11567,
+   "prefill_tok_s": 1539.9,
+   "decode_tok_s": 53.4,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 42617
+  },
+  "fp-clean-npm-release-workflow": {
+   "seconds": 158.07,
+   "first_token_seconds": 2.77,
+   "prompt_tokens": 4107,
+   "completion_tokens": 7168,
+   "prefill_tok_s": 1483.8,
+   "decode_tok_s": 46.2,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        .github/workflows/release.yml\n      issue_header: |\n        Unanchored tag pattern\n      issue_content: |\n        The tag filter `v[0-9]+.[0-9]+.[0-9]+` is not anchored, so the workflow also triggers for tags that merely contain a version-like substring, e.g. `v1.2.3-rc.1` or `xv1.2.3`. The `verify` step rejects these, but each such tag still spins up a full workflow run (checkout, npm ci, tests, build) that is guaranteed to fail. Anchoring the pattern with `^` and `$` limits the trigger to exact `vX.Y.Z` tags.\n      start_line: 5\n      end_line: 5\n      existing_code: |\n          tags: ['v[0-9]+.[0-9]+.[0-9]+']\n      improved_code: |\n          tags: ['^v[0-9]+\\.[0-9]+\\.[0-9]+$']\n    - relevant_file: |\n        .github/workflows/release.yml\n      issue_header: |\n        Short registry wait\n      issue_content: |\n        The \"Wait until the version is visible\" step uses `curl --retry 5 --retry-delay 5`, which gives up after roughly 25 seconds. npm registry propagation commonly takes several minutes, so the publish job can fail even though `npm publish` succeeded, leaving the package published but the GitHub release uncreated. A loop that polls for a longer window (e.g. 6 minutes) before failing would avoid this false-negative.\n      start_line: 56\n      end_line: 61\n      existing_code: |\n      - name: Wait until the version is visible\n        env:\n          TAG: ${{ github.ref_name }}\n        run: |\n          version=\"${TAG#v}\"\n          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors -o /dev/null \"https://registry.npmjs.org/acme-widgets/${version}\"\n      improved_code: |\n      - name: Wait until the version is visible\n        env:\n          TAG: ${{ github.ref_name }}\n        run: |\n          version=\"${TAG#v}\"\n          for _ in $(seq 1 12); do\n            if curl -fsS -o /dev/null \"https://registry.npmjs.org/acme-widgets/${version}\"; then\n              exit 0\n            fi\n            sleep 30\n          done\n          echo \"version ${version} not visible on npm after 6 minutes\" >&2\n          exit 1\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 22922
+  },
+  "fp-clean-pdf-invoice-render": {
+   "seconds": 163.78,
+   "first_token_seconds": 3.15,
+   "prompt_tokens": 5055,
+   "completion_tokens": 8549,
+   "prefill_tok_s": 1602.9,
+   "decode_tok_s": 53.2,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        billing/tasks.py\n      issue_header: |\n        Retry Gap\n      issue_content: |\n        The `render_invoice_pdf` task declares `max_retries=3` but only catches `render.RenderError`. If `repository.get_invoice` or `repository.list_lines` raises a transient database error (e.g. a brief connection blip), the exception propagates unhandled and the task fails permanently without retrying, even though the retry configuration suggests transient failures should be retried.\n      start_line: 37\n      end_line: 46\n      existing_code: |\n        invoice = repository.get_invoice(invoice_id)\n        if invoice is None:\n            log.warning(\"invoice %s vanished before its PDF was rendered\", invoice_id)\n            return None\n        lines = repository.list_lines(invoice_id)\n        try:\n            path = render.write_invoice_pdf(invoice_id, invoice, lines, render.archive_root())\n        except render.RenderError as error:\n            log.warning(\"rendering invoice %s failed: %s\", invoice_id, error)\n            raise self.retry(exc=error)\n      improved_code: |\n        try:\n            invoice = repository.get_invoice(invoice_id)\n            if invoice is None:\n                log.warning(\"invoice %s vanished before its PDF was rendered\", invoice_id)\n                return None\n            lines = repository.list_lines(invoice_id)\n            path = render.write_invoice_pdf(invoice_id, invoice, lines, render.archive_root())\n        except render.RenderError as error:\n            log.warning(\"rendering invoice %s failed: %s\", invoice_id, error)\n            raise self.retry(exc=error)\n        except Exception as error:\n            log.warning(\"rendering invoice %s failed: %s\", invoice_id, error)\n            raise self.retry(exc=error)\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 30316
+  },
+  "fp-clean-py-backfill-migration": {
+   "seconds": 267.25,
+   "first_token_seconds": 3.35,
+   "prompt_tokens": 5032,
+   "completion_tokens": 13062,
+   "prefill_tok_s": 1502.1,
+   "decode_tok_s": 49.5,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 53512
+  },
+  "fp-clean-py-http-retry-client": {
+   "seconds": 282.19,
+   "first_token_seconds": 3.6,
+   "prompt_tokens": 5196,
+   "completion_tokens": 12788,
+   "prefill_tok_s": 1443.0,
+   "decode_tok_s": 45.9,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 50115
+  },
+  "fp-clean-rate-limiter-middleware": {
+   "seconds": 309.44,
+   "first_token_seconds": 4.21,
+   "prompt_tokens": 6055,
+   "completion_tokens": 13274,
+   "prefill_tok_s": 1436.6,
+   "decode_tok_s": 43.5,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 50689
+  },
+  "fp-clean-rn-offline-queue": {
+   "seconds": 221.34,
+   "first_token_seconds": 5.61,
+   "prompt_tokens": 8013,
+   "completion_tokens": 12951,
+   "prefill_tok_s": 1427.6,
+   "decode_tok_s": 60.0,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 47034
+  },
+  "fp-clean-search-reindex-scheduler": {
+   "seconds": 363.41,
+   "first_token_seconds": 4.68,
+   "prompt_tokens": 7045,
+   "completion_tokens": 18450,
+   "prefill_tok_s": 1505.4,
+   "decode_tok_s": 51.4,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 71559
+  },
+  "fp-clean-session-verify": {
+   "seconds": 208.27,
+   "first_token_seconds": 3.33,
+   "prompt_tokens": 5301,
+   "completion_tokens": 10712,
+   "prefill_tok_s": 1594.1,
+   "decode_tok_s": 52.3,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 41421
+  },
+  "fp-clean-settings-loader": {
+   "seconds": 166.29,
+   "first_token_seconds": 3.14,
+   "prompt_tokens": 5202,
+   "completion_tokens": 6806,
+   "prefill_tok_s": 1659.2,
+   "decode_tok_s": 41.7,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 27409
+  },
+  "fp-clean-sh-cert-renew-hook": {
+   "seconds": 232.16,
+   "first_token_seconds": 3.76,
+   "prompt_tokens": 6199,
+   "completion_tokens": 11260,
+   "prefill_tok_s": 1647.5,
+   "decode_tok_s": 49.3,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 38367
+  },
+  "fp-clean-sh-docker-prune": {
+   "seconds": 163.92,
+   "first_token_seconds": 3.59,
+   "prompt_tokens": 5769,
+   "completion_tokens": 10451,
+   "prefill_tok_s": 1609.0,
+   "decode_tok_s": 65.2,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        scripts/docker/prune-images.sh\n      issue_header: |\n        Error message lost\n      issue_content: |\n        On line 71, `${output##*$'\\n'}` is intended to extract the last line of Docker's error output, but because Docker's error message ends with a newline, the `##` (longest prefix) match consumes the entire string, leaving an empty result. The log line becomes `docker refused to remove <ref>, kept: ` with no reason. This affects any manual run where an operator needs to understand why a removal was refused; in the cron context the stdout is discarded so the impact is limited, but the diagnostic information is still lost.\n      start_line: 71\n      end_line: 71\n      existing_code: |\n        log \"docker refused to remove $ref, kept: ${output##*$'\\n'}\"\n      improved_code: |\n        log \"docker refused to remove $ref, kept: ${output%$'\\n'}\"\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 35794
+  },
+  "fp-clean-sh-log-rotate": {
+   "seconds": 509.46,
+   "first_token_seconds": 3.77,
+   "prompt_tokens": 6051,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 1603.7,
+   "decode_tok_s": 64.8,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 115363
+  },
+  "fp-clean-sql-matview-refresh": {
+   "seconds": 96.32,
+   "first_token_seconds": 2.78,
+   "prompt_tokens": 4543,
+   "completion_tokens": 6550,
+   "prefill_tok_s": 1633.8,
+   "decode_tok_s": 70.0,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 24976
+  },
+  "fp-clean-sql-partition-maintenance": {
+   "seconds": 98.99,
+   "first_token_seconds": 2.78,
+   "prompt_tokens": 4875,
+   "completion_tokens": 6442,
+   "prefill_tok_s": 1751.1,
+   "decode_tok_s": 67.0,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 25360
+  },
+  "fp-clean-sqlalchemy-report-filters": {
+   "seconds": 171.29,
+   "first_token_seconds": 4.51,
+   "prompt_tokens": 7006,
+   "completion_tokens": 11893,
+   "prefill_tok_s": 1555.0,
+   "decode_tok_s": 71.3,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 39699
+  },
+  "fp-clean-stock-reservation": {
+   "seconds": 159.24,
+   "first_token_seconds": 3.2,
+   "prompt_tokens": 5313,
+   "completion_tokens": 10541,
+   "prefill_tok_s": 1659.0,
+   "decode_tok_s": 67.6,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 39424
+  },
+  "fp-clean-ts-ws-presence": {
+   "seconds": 101.93,
+   "first_token_seconds": 3.99,
+   "prompt_tokens": 6315,
+   "completion_tokens": 6502,
+   "prefill_tok_s": 1584.0,
+   "decode_tok_s": 66.4,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 25102
+  },
+  "fp-clean-vue-form-wizard": {
+   "seconds": 107.01,
+   "first_token_seconds": 3.7,
+   "prompt_tokens": 5986,
+   "completion_tokens": 6402,
+   "prefill_tok_s": 1616.0,
+   "decode_tok_s": 62.0,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 23784
+  },
+  "fp-clean-vue-infinite-list": {
+   "seconds": 188.74,
+   "first_token_seconds": 3.7,
+   "prompt_tokens": 5779,
+   "completion_tokens": 11603,
+   "prefill_tok_s": 1561.6,
+   "decode_tok_s": 62.7,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 44043
+  },
+  "fp-clean-vue-note-preview": {
+   "seconds": 116.85,
+   "first_token_seconds": 2.85,
+   "prompt_tokens": 4867,
+   "completion_tokens": 7814,
+   "prefill_tok_s": 1708.6,
+   "decode_tok_s": 68.5,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 31140
+  },
+  "fp-clean-webhook-dispatcher": {
+   "seconds": 356.16,
+   "first_token_seconds": 4.34,
+   "prompt_tokens": 6724,
+   "completion_tokens": 22210,
+   "prefill_tok_s": 1549.5,
+   "decode_tok_s": 63.1,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 82907
+  },
+  "fp-mixed-gha-issue-triage": {
+   "seconds": 171.46,
+   "first_token_seconds": 2.32,
+   "prompt_tokens": 4119,
+   "completion_tokens": 9480,
+   "prefill_tok_s": 1774.9,
+   "decode_tok_s": 56.0,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        .github/workflows/issue-triage.yml\n      issue_header: |\n        Command Injection\n      issue_content: |\n        The issue title is interpolated directly into a shell assignment (`title=\"${{ github.event.issue.title }}\"`). GitHub Actions substitutes the expression as raw text before the shell parses the line, so a title containing `$(...)` will be executed as a command in the workflow step (e.g. a title of `$(curl evil.com)` runs that command with the workflow's `contents: read` / `issues: write` permissions). A title containing `$VAR` or `${VAR}` will also expand the variable. The title should be passed through an `env:` entry (e.g. `ISSUE_TITLE: ${{ github.event.issue.title }}`) and referenced as `\"$ISSUE_TITLE\"` in the `run:` block, which performs only simple variable expansion with no command substitution.\n      start_line: 36\n      end_line: 36\n      existing_code: |\n        title=\"${{ github.event.issue.title }}\"\n      improved_code: |\n        title=\"$ISSUE_TITLE\"\n  security_concerns: |\n    Command injection: The issue title is interpolated directly into a shell assignment in the `run:` block (line 36). Because the expression output is substituted as raw text before the shell parses the line, a title containing `$(malicious_command)` will execute that command with the workflow's permissions (`contents: read`, `issues: write`). A title containing `$ENV_VAR` or `${ENV_VAR}` will also expand the variable. The fix is to pass the title through an `env:` entry and reference it as a plain variable in the `run:` block.\n```",
+   "reasoning_chars": 33933
+  },
+  "fp-mixed-password-reset": {
+   "seconds": 185.74,
+   "first_token_seconds": 3.07,
+   "prompt_tokens": 5063,
+   "completion_tokens": 11523,
+   "prefill_tok_s": 1651.5,
+   "decode_tok_s": 63.1,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 19226
+  },
+  "fp-mixed-report-recipients": {
+   "seconds": 93.26,
+   "first_token_seconds": 3.76,
+   "prompt_tokens": 5646,
+   "completion_tokens": 4751,
+   "prefill_tok_s": 1501.7,
+   "decode_tok_s": 53.1,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        reports/tasks.py\n      issue_header: |\n        Mutable Default Argument\n      issue_content: |\n        `collect_recipients` uses a mutable default argument (`recipients: list[str] = []`). In `send_monthly_reports` it is called inside a loop over tenants without passing the third argument, so every call reuses the same list object. After the first tenant's subscribers are appended, the second tenant's recipient list already contains the first tenant's addresses, causing cross-tenant email leakage. For example, with two tenants, tenant 2's report would be sent to tenant 1's subscribers as well.\n      start_line: 31\n      end_line: 36\n      existing_code: |\n        def collect_recipients(session: Session, tenant_id: int, recipients: list[str] = []) -> list[str]:\n            \"\"\"The tenant's active subscribers, after any addresses the caller passes in, without duplicates.\"\"\"\n            for email in subscriber_emails(session, tenant_id):\n                if email.lower() not in {known.lower() for known in recipients}:\n                    recipients.append(email)\n            return recipients\n      improved_code: |\n        def collect_recipients(session: Session, tenant_id: int, recipients: list[str] | None = None) -> list[str]:\n            \"\"\"The tenant's active subscribers, after any addresses the caller passes in, without duplicates.\"\"\"\n            if recipients is None:\n                recipients = []\n            for email in subscriber_emails(session, tenant_id):\n                if email.lower() not in {known.lower() for known in recipients}:\n                    recipients.append(email)\n            return recipients\n  security_concerns: |\n    Plain SMTP connection: `send_mail` connects to the SMTP server on port 25 without STARTTLS or TLS. In a production environment this transmits email content (including tenant financial figures) in cleartext over the network. If the SMTP relay is on an untrusted network, an attacker could intercept or tamper with the report emails. Consider using `smtplib.SMTP(..., context=ssl.create_default_context())` with STARTTLS, or connecting over an explicit TLS port (e.g. 465).\n```",
+   "reasoning_chars": 16101
+  },
+  "fp-mixed-sh-release-prune": {
+   "seconds": 551.31,
+   "first_token_seconds": 3.95,
+   "prompt_tokens": 6104,
+   "completion_tokens": 23798,
+   "prefill_tok_s": 1545.9,
+   "decode_tok_s": 43.5,
+   "finish": "stop",
+   "content": "",
+   "reasoning_chars": 27548
+  },
+  "fp-mixed-ts-tenant-slug": {
+   "seconds": 548.26,
+   "first_token_seconds": 3.28,
+   "prompt_tokens": 5274,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 1609.0,
+   "decode_tok_s": 60.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 34321
+  }
+ },
+ "machine_before": {
+  "loadavg": [
+   "36.67",
+   "37.94",
+   "43.64"
+  ],
+  "mem_available_gb": 25.5,
+  "swap_used_gb": 20.3
+ },
+ "first_request_seconds": 1.37,
+ "speed": {
+  "seconds": 35.79,
+  "first_token_seconds": 20.58,
+  "prompt_tokens": 21078,
+  "completion_tokens": 512,
+  "prefill_tok_s": 1024.3,
+  "decode_tok_s": 33.7,
+  "finish": "length",
+  "reasoning_chars": 2271
+ },
+ "gpu_reviews": {
+  "seconds": 7808.8,
+  "peak_vram_mib": 23625.0,
+  "avg_power_w": 127.8,
+  "max_power_w": 148.647,
+  "energy_j": 990822,
+  "avg_gpu_util": 61.7,
+  "max_temp_c": 70.0,
+  "power_capped_s": 2518.4
+ },
+ "two_parallel": {
+  "wall_seconds": 418.5,
+  "tok_s_total": 57.8
+ },
+ "gpu_run": {
+  "seconds": 8267.5,
+  "peak_vram_mib": 23625.0,
+  "avg_power_w": 127.9,
+  "max_power_w": 148.647,
+  "energy_j": 1049957,
+  "avg_gpu_util": 61.7,
+  "max_temp_c": 70.0,
+  "power_capped_s": 2668.0
+ },
+ "machine_after": {
+  "loadavg": [
+   "26.94",
+   "26.08",
+   "25.99"
+  ],
+  "mem_available_gb": 21.3,
+  "swap_used_gb": 16.2
+ },
+ "median_review_seconds": 188.74
+}

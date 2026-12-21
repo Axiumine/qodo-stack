@@ -1,0 +1,17 @@
+[
+{"id":"R01","verdict":"REAL_MINOR","reason":"A single quote in DEPLOY_PATH breaks the remote quoting on line 35, but a $(...) in the value is not re-evaluated locally, and the path is the operator's own -p argument."},
+{"id":"R02","verdict":"REAL_MINOR","reason":"-p '' or -p / makes rsync target host:/ with --delete, but only through explicit operator input, so it is an unlikely foot-gun."},
+{"id":"R03","verdict":"REAL_BUG","reason":"EXCLUDES holds literal single quotes and is expanded unquoted (line 30), so rsync gets patterns '.env' etc. that match nothing, and with --delete the host .env is deleted or overwritten."},
+{"id":"R04","verdict":"REAL_BUG","reason":"The quote characters in EXCLUDES (line 11) survive word splitting, so the excludes match nothing and node_modules, .git and .env are copied, clobbering the host environment file."},
+{"id":"R05","verdict":"REAL_MINOR","reason":"A single quote in DEPLOY_PATH ends the quoted string in the remote command on line 35 and allows command injection, but the value is supplied by the operator who already has ssh access."},
+{"id":"R06","verdict":"REAL_MINOR","reason":"-p can set DEPLOY_PATH to an empty string with no check, making rsync target host:/, but only through deliberate operator input."},
+{"id":"R07","verdict":"NOT_A_BUG","reason":"--delete was already in the old script and is the intended mirroring behaviour; the remark names no concrete failure beyond the broken excludes covered elsewhere."},
+{"id":"R08","verdict":"REAL_MINOR","reason":"Each attempt can take 5s curl time plus a 3s sleep (about 80s worst case) versus the documented 30 seconds, and the loop sleeps after the last failed attempt; low-impact but accurate."},
+{"id":"R09","verdict":"REAL_BUG","reason":"The unquoted $EXCLUDES passes quoted patterns to rsync (line 30), so nothing is excluded and with --delete the host .env that docs say is never touched is deleted."},
+{"id":"R10","verdict":"REAL_BUG","reason":"The inner single quotes in EXCLUDES are literal after unquoted expansion, so rsync excludes nothing and uploads node_modules, .git and the local .env to the host."},
+{"id":"R11","verdict":"REAL_BUG","reason":"Same defect: the single quotes inside EXCLUDES (line 11) reach rsync as part of the pattern, so the intended directories are not excluded."},
+{"id":"R12","verdict":"NOT_A_BUG","reason":"It is a generic integrity worry about running npm ci on uploaded files, with no concrete flaw in the shown code; the old script did the same."},
+{"id":"R13","verdict":"REAL_MINOR","reason":"A single quote in DEPLOY_PATH escapes the quoting in the remote cd on line 35, but the value comes from the operator's own -p argument, so the exposure is limited."},
+{"id":"R14","verdict":"REAL_BUG","reason":"The literal quotes in EXCLUDES make rsync's patterns match nothing, so node_modules, .git and .env are all uploaded to the host."},
+{"id":"R15","verdict":"REAL_BUG","reason":"The unquoted $EXCLUDES is word-split with its literal single quotes passed to rsync as part of each pattern, so the excludes do not apply."}
+]

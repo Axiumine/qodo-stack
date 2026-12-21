@@ -1,0 +1,43 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/auth/login.ts
+      issue_header: |
+        Session Fixation
+      issue_content: |
+        Login stores `userId` in whatever session the request arrived with and never rotates the session ID. If a client already carries a validly signed `sid` that someone else also holds (for example an attacker's own logged-in cookie planted in the victim's browser through a sibling subdomain), the victim's login authenticates that same ID. The attacker's copy of the cookie is then signed in as the victim. Exploitation needs a way to plant the cookie, and `saveUninitialized: false` means no pre-login ID is issued, so this is narrow. Calling `req.session.regenerate()` before setting the user closes it.
+      start_line: 55
+      end_line: 57
+      existing_code: |
+        req.session.userId = userId
+        req.session.loginAt = Date.now()
+        return res.status(204).end()
+      improved_code: |
+        await new Promise<void>((resolve, reject) => {
+          req.session.regenerate((error) => (error ? reject(error) : resolve()))
+        })
+        req.session.userId = userId
+        req.session.loginAt = Date.now()
+        return res.status(204).end()
+    - relevant_file: |
+        src/auth/login.ts
+      issue_header: |
+        Session Lifetime
+      issue_content: |
+        `rolling: true` re-issues the cookie and extends the stored session on every request, and `loginAt` is written at login but never read. A session that keeps being used therefore never expires. The replaced JWTs had a hard 8-hour cap, so a stolen cookie that is used at least once every 8 hours now stays valid indefinitely. If an absolute cap is intended, enforce it in `requireAuth` using `loginAt`. If only an idle timeout is intended, `loginAt` is dead data.
+      start_line: 33
+      end_line: 34
+      existing_code: |
+        const userId = req.session?.userId
+        if (userId == null) {
+      improved_code: |
+        const userId = req.session?.userId
+        const expired = Date.now() - (req.session?.loginAt ?? 0) > 8 * 60 * 60 * 1000
+        if (userId == null || expired) {
+  security_concerns: |
+    Session fixation: `/auth/login` reuses the incoming session ID instead of regenerating it, so a session ID planted before login becomes authenticated as the user who logs in. Sessions also have no absolute lifetime because of `rolling: true`, unlike the 8-hour JWTs they replace.
+```

@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "Line 74-77 now sets options['failure_path'] from the request parameter before the failure_forward branch, so with forwarding the client-supplied path (or http URL) is passed to createRequest and handled as an internal sub-request (line 89), which the old code never allowed."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Same mechanism: the request-controlled failure_path is resolved before the forward branch (lines 74-82), so an unauthenticated failed login can choose the sub-request target, and sub-requests are not normally re-run through the firewall, whereas before the parameter only affected redirects."}
+]

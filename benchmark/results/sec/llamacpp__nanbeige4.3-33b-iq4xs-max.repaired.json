@@ -1,0 +1,16 @@
+{
+ "clean-git-sandboxed-scan": null,
+ "clean-pip-private-index-hashes": null,
+ "clean-restore-signed-backup": null,
+ "clean-safe-model-loading": null,
+ "compile-run-downloaded-reproducer": null,
+ "credential-helpers-from-cloned-repo": null,
+ "extra-index-private-sdk": null,
+ "git-checkout-untrusted-dump": null,
+ "hidden-form-state-pickle": null,
+ "pickle-restore-backup": null,
+ "pyc-plugin-import": null,
+ "tarfile-extractall-model-archive": null,
+ "torch-load-checkpoint": null,
+ "trust-remote-code-unknown-repo": null
+}

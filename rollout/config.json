@@ -1,0 +1,90 @@
+{
+  "_comment": "Qodo's own dispatcher (separate from any other dispatcher). Listens on loopback 8092; nginx (rollout/lan/endpoint.sh, port 443) is the only way in. Two queues, one per model, in front of the same model router (127.0.0.1:8080): the queue name tells the statistics which model answered. Only one request is in flight at a time in practice (one runner, one review at a time, the backup is asked only after the main model failed); should two ever overlap, the router unloads the model that is answering and the request fails and is retried by PR-Agent. Key files come from systemd credentials. Audit log is off: reviews are measured through the Prometheus metrics.",
+  "listen": {
+    "host": "127.0.0.1",
+    "port": 8092
+  },
+  "auth": {
+    "key_files": [
+      {
+        "path": "${CREDENTIALS_DIRECTORY}/ci.key",
+        "name": "ci",
+        "best_priority": 2
+      }
+    ]
+  },
+  "queues": {
+    "REVIEW": {
+      "upstream": "http://127.0.0.1:8080",
+      "upstream_key_file": "${CREDENTIALS_DIRECTORY}/up-llm.key",
+      "upstream_model": null,
+      "models": [
+        "qodo-review"
+      ],
+      "max_queue": 100,
+      "class_max_queue": {
+        "3": 50
+      },
+      "client_max_queue": 32,
+      "key_max_queue": 100,
+      "max_tokens": 32768,
+      "initial_service_s": 150,
+      "upstream_timeout_s": 900,
+      "connect_timeout_s": 3
+    },
+    "BACKUP": {
+      "upstream": "http://127.0.0.1:8080",
+      "upstream_key_file": "${CREDENTIALS_DIRECTORY}/up-llm.key",
+      "upstream_model": null,
+      "models": [
+        "qodo-backup"
+      ],
+      "max_queue": 100,
+      "class_max_queue": {
+        "3": 50
+      },
+      "client_max_queue": 32,
+      "key_max_queue": 100,
+      "max_tokens": 32768,
+      "initial_service_s": 200,
+      "upstream_timeout_s": 900,
+      "connect_timeout_s": 3
+    }
+  },
+  "default_queue": "REVIEW",
+  "priority": {
+    "default_class": 2,
+    "client_prefix": {
+      "ci:": 2,
+      "batch:": 3
+    },
+    "deadline_s": {
+      "1": 300,
+      "2": 1500,
+      "3": 21600
+    },
+    "max_deadline_s": 86400,
+    "class2_every": 4
+  },
+  "limits": {
+    "max_body_bytes": 1048576,
+    "max_connections": 256,
+    "max_connections_per_key": 64
+  },
+  "poll_interval_s": 5,
+  "trusted_proxies": [
+    "127.0.0.1",
+    "::1"
+  ],
+  "shutdown_grace_s": 10,
+  "log_level": "INFO",
+  "audit": {
+    "enabled": false
+  },
+  "gpu": {
+    "settings_file": "/etc/qodo-dispatcher/settings.json",
+    "probe_file": "/run/qodo-gpu/vram.json",
+    "probe_max_age_s": 15
+  },
+  "source_paths": true
+}

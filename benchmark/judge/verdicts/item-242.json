@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The code uses PostgreSQL placeholders and a typed datetime for created_at, so a driver that returns strings is an invented case."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "dict(row) at routes.py line 39 already requires mapping-like rows and would fail on a NamedTuple, so key access on the same rows works."}
+]

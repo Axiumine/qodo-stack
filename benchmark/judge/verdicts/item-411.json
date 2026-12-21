@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The longer visibility timeout is required because tasks are scheduled with an eta up to 12 hours ahead, and with early acknowledgement a task that has started is not redelivered anyway."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Treating a naive `created_at` as UTC at notify.py line 48 is an explicit choice, and nothing in the PR shows timestamps stored in another zone."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Each deferral is scheduled for the exact end of the quiet window, so an early run is only put back until that moment, and the 24-hour expiry limits the rest."}
+]

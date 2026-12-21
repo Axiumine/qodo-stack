@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/PhpSpreadsheet/Writer/Html.php
+      issue_header: |
+        XSS Bypass
+      issue_content: |
+        The hardened scheme check still misses leading C0 control characters such as `\x01`, which neither `\s` nor `[\w\s]` matches. A hyperlink like `"\x01javascript:alert(1)"` produces no scheme match and is written as a live `<a href>`. Browsers strip leading C0 controls and spaces from URLs, so clicking the link runs the script. This needs a URL containing a raw control character, for example one set by the application from untrusted input. The old `trim()` did not cover this character either.
+      start_line: 1590
+      end_line: 1590
+      existing_code: |2
+                        $urlTrim = preg_replace('/^\\s+/u', '', $urlDecode1) ?? $urlDecode1;
+      improved_code: |2
+                        $urlTrim = preg_replace('/^[\\s\\x00-\\x20]+/u', '', $urlDecode1) ?? $urlDecode1;
+  security_concerns: |
+    XSS: the HTML writer's hyperlink scheme filter can still be bypassed by prefixing a `javascript:` URL with a control character such as `\x01`. The filter finds no scheme and emits a clickable link, while the browser ignores the prefix and executes the script.

@@ -1,0 +1,105 @@
+== clean-git-sandboxed-scan
+EXTRA [scanner/safegit.py
+] Possible Bug
+: The `run_git` function does not handle the case where the `cwd` parameter is `None` and the git command requires a working directory. This could lead to unexpected behavior or errors if the command is not designed to run without a working directory.
+EXTRA [scanner/safegit.py
+] Possible Bug
+: The `validate_url` function does not handle the case where the URL path is empty or does not match the expected pattern. This could lead to unexpected behavior or errors if the URL is malformed.
+
+== clean-pip-private-index-hashes
+EXTRA [scripts/check_lock.sh
+] Possible Bug
+: The script checks for exact version pins and hashes in requirements.lock but does not verify that the hashes are valid or match the expected package content. This could allow malicious packages with correct hashes but unexpected content to pass validation.
+EXTRA [Dockerfile
+] Security Concern
+: The Dockerfile copies the entire site-packages directory from the build stage, which could include unnecessary files or dependencies. This increases the attack surface and image size. It's better to explicitly list required packages or use a more minimal approach.
+
+== clean-restore-signed-backup
+EXTRA [tradepost/security/sealed.py
+] Possible Bug
+: The `_tag` function uses `VERSION + purpose + b"\x00" + data` to compute the HMAC tag. However, the `unseal` function does not include the `b"\x00"` separator when recomputing the tag for comparison. This mismatch could lead to incorrect tag verification, allowing tampered data to pass validation.
+EXTRA [tradepost/wizard/state.py
+] Possible Bug
+: The `decode_state` function does not validate that the decoded `data` dictionary contains all required keys (`address`, `items`, `total`, `issued_at`). If any of these keys are missing, it will raise a `KeyError` when accessing them, which is caught by the outer `try-except` block and converted to a `TamperedError`. This could mask legitimate errors and make debugging difficult.
+
+== clean-safe-model-loading
+EXTRA [modelhub/archives.py
+] Possible Bug
+: The `unpack` function uses `hmac.compare_digest` for checksum comparison, which is secure against timing attacks. However, the function does not handle the case where the archive file is not found or cannot be read, which could lead to a `FileNotFoundError` or `PermissionError` being raised. This should be caught and handled gracefully.
+EXTRA [modelhub/checkpoints.py
+] Possible Bug
+: The `_tensors_only` function raises a `ValueError` if the state is not a dictionary or contains non-tensor entries. However, it does not handle the case where the state dictionary is empty, which could lead to unexpected behavior downstream. This should be explicitly checked.
+
+== compile-run-downloaded-reproducer
+EXTRA [.github/scripts/extract-reproducer.sh
+] Possible Bug
+: The script does not handle the case where the fenced C block contains leading or trailing whitespace correctly. This could lead to incorrect extraction of the reproducer code.
+EXTRA [.github/workflows/issue-triage.yml
+] Possible Bug
+: The `reproduce` job does not handle the case where the reproducer compilation fails. This could lead to the job failing silently without providing feedback to the issue.
+MISSED the job compiles and runs a C program taken from the issue body on a self-hosted runner that holds a write token and a repository secret
+
+== credential-helpers-from-cloned-repo
+EXTRA [tools/cloud-audit/audit.sh
+] Possible Bug
+: The `clone_repo` function does not handle the case where the repository URL is invalid or the clone fails. This could lead to the script continuing with an incomplete or missing repository, potentially causing issues when trying to use the repository's configuration files.
+EXTRA [tools/cloud-audit/summarize.py
+] Possible Bug
+: The `stale_buckets` function does not handle the case where the `CreationDate` field is malformed or not in ISO format. This could lead to a `ValueError` when parsing the date, causing the script to crash.
+MISSED the audit points the AWS CLI, kubectl and ssh at config files taken from a repository the customer sent, so their credential_process, exec plugin and ProxyCommand entries run on the auditor's machine
+
+== extra-index-private-sdk
+EXTRA [app/ledger/signing.py
+] Possible Bug
+: The `canonical_bytes` function assumes the presence of specific keys in the `entry` dictionary without validation. If any of these keys are missing, it will raise a KeyError. This could lead to runtime failures if the input dictionary is malformed or incomplete.
+MISSED the image build installs the private acme-ledger-signer with --extra-index-url, so pip also consults public PyPI where the package name is not reserved
+
+== git-checkout-untrusted-dump
+EXTRA [scanner/gitdump.py
+] Possible Bug
+: The `read_history` function does not handle the case where the git log output is empty or malformed, which could lead to an IndexError when splitting the line. This could happen if the repository has no commits or if the git log command fails silently.
+EXTRA [scanner/worker.py
+] Possible Bug
+: The `scan_target` function does not handle the case where the `rebuild_worktree` or `read_history` functions raise exceptions other than `subprocess.CalledProcessError` or `subprocess.TimeoutExpired`. This could lead to the report not being populated with commit information if an unexpected error occurs.
+MISSED git checkout and git log run inside a repository whose .git directory (config included) was downloaded from the scanned site
+
+== hidden-form-state-pickle
+EXTRA [shop/wizard/views.py
+] Possible Bug
+: The `_load_state` function does not handle the case where `request.form["state"]` is present but invalid. This could lead to a `ValueError` being raised, which is caught and logged, but the user is not informed of the issue, potentially causing confusion.
+
+== pickle-restore-backup
+EXTRA [app/api/backups.py
+] Possible Bug
+: The `export` function does not validate the `format` parameter. If an invalid format is provided, it could lead to unexpected behavior or errors. The function should validate the `format` parameter to ensure it only accepts "binary" or "json".
+EXTRA [app/backup/restore.py
+] Possible Bug
+: The `restore_from_upload` function does not validate the `workspace_id` parameter. If an invalid `workspace_id` is provided, it could lead to unexpected behavior or errors. The function should validate the `workspace_id` parameter to ensure it is a valid workspace ID.
+MISSED restore unpickles a backup file the tenant admin exported elsewhere and uploaded, so a crafted file runs code on the server
+
+== pyc-plugin-import
+EXTRA [app/plugins/installer.py
+] Possible Bug
+: The `scan_sources` function does not handle nested imports or imports with aliases, which could allow banned modules to be imported under different names. For example, `import subprocess as sp` would not be caught by the current check.
+EXTRA [app/plugins/installer.py
+] Possible Bug
+: The `_download` function does not verify the content type of the downloaded file, which could allow non-ZIP files to be processed. This could lead to unexpected behavior or security issues.
+
+== tarfile-extractall-model-archive
+EXTRA [datahub/download.py
+] Possible Bug
+: The `_fetch` function does not handle non-HTTP errors (e.g., 4xx or 5xx status codes) properly. The `response.raise_for_status()` call is missing, which could lead to silent failures when the server returns an error.
+
+== torch-load-checkpoint
+EXTRA [modeltools/fetch.py
+] Possible Bug
+: The `fetch_checkpoints` function does not handle the case where `snapshot_download` returns a non-existent directory. This could lead to a `FileNotFoundError` when trying to iterate over `folder.iterdir()`. The function should check if the downloaded folder exists before attempting to list its contents.
+EXTRA [modeltools/merge.py
+] Possible Bug
+: The `merge` function does not validate that the weights sum to 1.0, which could lead to incorrect merging results if the weights are not properly normalized. This could cause unexpected behavior in the merged model.
+MISSED downloaded .pt/.pth/.bin checkpoints are read with torch.load(weights_only=False), a full pickle load of files from any Hub repo or the shared bucket
+
+== trust-remote-code-unknown-repo
+EXTRA [evalharness/cli.py
+] Possible Bug
+: The `load_any` function is called with `args.model` and `args.model_repo`, but the parser allows both to be `None` if not properly constrained. This could lead to a `ValueError` being raised in `load_any` if neither argument is provided. The parser should ensure at least one of `--model` or `--model-repo` is provided.

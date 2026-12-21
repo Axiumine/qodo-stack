@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        ext/jsbn2.js
+      issue_header: |
+        Regression
+      issue_content: |
+        `bnModInverse` no longer reduces `this` modulo `m` before running the binary extended-GCD loop. The algorithm assumes `0 <= this < m`, so the removed `var x = this.mod(m)` step was a needed guard. `v = this.clone()` is now used directly, and the `a.addTo(this,a)` and `c.addTo(this,c)` updates use the unreduced value too. When `this >= m`, the Bezout coefficient `d` can fall outside `[-m, m)`, and the single final `d.subtract(m)` / `d.add(m)` correction does not bring it into range, so a wrong inverse is returned. When `this` is negative (e.g. `new BigInteger("-3").modInverse(new BigInteger("7"))`), `v` stays negative, `u.compareTo(v) >= 0` is always true, and `u` cycles (1 -> 4 -> 2 -> 1) without reaching zero, so the call never returns. The removed `x.signum() == 0` check also no longer short-circuits when `this` is a nonzero multiple of `m`. To fix this, restore `var x = this.mod(m)` (after the `m.signum() == 0` check, which must stay first because `mod(0)` throws). Then use `x` in the zero/even check, in `v = x.clone()`, and in both `addTo` calls.
+      start_line: 512
+      end_line: 513
+  security_concerns: |
+    No
+```

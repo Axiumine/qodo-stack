@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/presence/socket.ts
+      issue_header: |
+        Session Never Rechecked
+      issue_content: |
+        The session is validated once during the upgrade and never again. The `sessions` query filters on `expires_at > now()`, but an open presence socket stays authorized for as long as it is connected. The heartbeat only checks liveness. A user who logs out, has their session revoked, or whose session expires keeps receiving workspace presence broadcasts (user ids, names, status changes) until the connection drops. This matters most for users removed from a workspace. Consider re-validating the session on each heartbeat tick, or closing the socket on logout or revocation.
+      start_line: 50
+      end_line: 57
+  security_concerns: |
+    Authorization not enforced after connect: the presence WebSocket authenticates only at upgrade time. A revoked, logged-out or expired session keeps receiving workspace presence data (user ids, display names, status) for as long as the socket stays open, because the session is never rechecked.
+```

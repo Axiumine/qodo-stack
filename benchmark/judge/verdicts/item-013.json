@@ -1,0 +1,8 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Line 434 builds the Find_SRID query with an f-string from schema_name, name and geom_name instead of bound parameters, so names with quotes break the query and untrusted names can inject SQL."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "Lines 1920-1921 downcast whenever zero geometry-dtype columns remain, so deleting any column from a GeoDataFrame that already has no geometry column turns it into a DataFrame, though such frames are uncommon."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "Line 452 hardcodes frame.__class__ = GeoDataFrame, so a GeoDataFrame subclass going through set_geometry(drop=True) is converted to the base class, which only affects subclass users."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "Line 434 interpolates schema_name, name and geom_name directly into the SQL string, replacing the bound parameters, which breaks on quotes and allows injection through externally supplied names."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "Line 452 forces the base GeoDataFrame class after del frame[col], so subclasses lose their type (and with inplace=True the caller's own object changes type), though subclassing is a niche case."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "The __delitem__ condition at line 1920 checks only that no geometry column remains, not that one was removed, so a GeoDataFrame without a geometry column downcasts on any deletion; this is a rare case."}
+]

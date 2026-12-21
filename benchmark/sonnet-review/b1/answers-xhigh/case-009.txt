@@ -1,0 +1,15 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/quality/testing.py
+      issue_header: |
+        Isolation Gap
+      issue_content: |
+        Large files (`model.onnx`, `engine.plan`) are mirrored as symlinks, and a symlink is not write-isolated: any code that opens one of them for in-place writing writes through the link into the user's real cache file. Example: a mutant that makes the engine cache-hit check fail rebuilds into the same `engine.plan` path (via `write_bytes` or `open(..., "wb")`), or one that truncates `model.onnx`. If the run is then killed on timeout mid-write, the user's real engine is left truncated or built with mutated settings. This is the damage the sandbox is meant to prevent. Deletes, renames and writes to new paths stay in the mirror; only same-path in-place writes escape. Copy (or reflink-copy) the files the code under test may rewrite, or state that the guarantee covers only removals and new paths.
+      start_line: 167
+      end_line: 168
+  security_concerns: |
+    No

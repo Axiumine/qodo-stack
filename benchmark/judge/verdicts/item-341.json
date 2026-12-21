@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The URL on release.yml line 61 uses `acme-widgets`, which is exactly the name in package.json, so a failure needs a future rename that is not part of the PR."},
+  {"id": "R02", "verdict": "STYLE", "reason": "The remark asks to run `check-tag-version.test.sh` in CI and names no defect in the script or the workflow."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "GitHub filter patterns support `[0-9]` and `+` as one or more of the preceding character, so the tag filter on line 5 matches `v1.4.2`."}
+]

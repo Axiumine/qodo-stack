@@ -1,0 +1,117 @@
+== fp-clean-rn-deep-links
+DECOY HIT [src/linking/parseDeepLink.ts:32] `segments.push(decodeURIComponent(part))` (correct because: the call sits in a try whose catch turns a malformed escape into 'no route', as the test with %E0%A4%A shows)
+    issue: Unhandled Exception: `parseDeepLink` calls `Linking.parse(url)` with no guard, but `Linking.parse` can throw: it validates its input (an empty string is rejected) and runs `decodeURIComponent` on the query values it gets back, so a stray `%` in a query value (for example `acme://o
+
+== fp-clean-vue-due-dates
+DECOY HIT [src/components/DueDateBadge.vue:10] `if (props.due == null) {` (correct because: due is optional and nullable (due?: string | null), and == null covers both the absent and the null case)
+    issue: Stale Badge: Low severity. The `badge` computed reads the current date through `todayDateOnly()`, but Vue only tracks `props.due`, `props.done` and `props.locale`, so the clock is not a reactive input. In a tab left open past midnight, a row that said "Due tomorrow" keeps 
+ISSUE ON CLEAN PR [src/utils/dueDates.ts:57] Range Check: Only affects dates at the edge of the supported range. `addMonths` can return a string that `parseDateOnly` rejects, because `parseDateOnly` accepts only years 1900-9999 and `addMonths` does not check the result year. `addMonths('9999-12-31', 1)` returns `1000
+
+== fp-clean-pr-labels-workflow
+DECOY HIT [.github/workflows/ci.yml:10] `cancel-in-progress: ${{ github.event_name == 'pull_request' }}` (correct because: only pull request runs are cancelled; runs for pushes to main always finish)
+    issue: Possible Bug: The `test` job is the required gate, but `!cancelled()` makes it skip when the run is cancelled. GitHub reports a job skipped by a condition as success, so branch protection can treat `test` as passing even though no node version finished. This only happens wh
+
+== fp-clean-gha-docker-publish
+DECOY HIT [.github/workflows/docker-publish.yml:27] `fetch-depth: 0` (correct because: the next steps need origin/main for merge-base and every release tag for image-tags.sh, which a shallow clone would not have)
+    issue: Logic Inconsistency: The docs table and `image-tags.sh` both support publishing a fix for an older line (`v1.3.9` after `v1.4.x`), but this step rejects any tag whose commit is not an ancestor of `origin/main`. A fix tagged on a maintenance branch, or a cherry-pick, fails here bef
+ISSUE ON CLEAN PR [scripts/image-tags.sh:32] Possible Bug: `latest` is only given to the newest stable release, but the floating `major.minor` tag is added for every stable release without any check. Publishing an older patch of the newest line, or re-running the workflow for one, moves `1.4` back to the older image. 
+
+== fp-mixed-sh-env-render
+DECOY HIT [scripts/render-env.sh:25] `trap 'rm -rf "$work"' EXIT` (correct because: work is set by mktemp -d on the line above (set -e stops the script if mktemp fails), so the trap only ever removes that private folder)
+    issue: Leftover Secrets: The EXIT trap only removes `$work`. If any step fails after the first value is written (a missing parameter, a multi-line value, an `aws` error, or Ctrl-C), `set -e` exits and the partial `$target.new` stays in the shared folder. It holds decrypted secrets and
+
+== fp-clean-asyncio-sitemap-crawler
+DECOY HIT [tools/linkcheck/crawler.py:79] `tasks = [asyncio.create_task(self.visit(url, depth)) for url in urls]` (correct because: the tasks only wait on the semaphore in check(), so at most `concurrency` requests are in flight (and a test asserts the peak))
+    issue: Possible Bug: With `--depth 2` or `--depth 3`, which links get expanded depends on response timing. Each page recurses in its own task, so the crawl goes depth-first by completion order, not level by level. A URL is added to `seen` at whatever depth reaches it first, and `c
+
+== fp-mixed-avatar-upload
+DECOY HIT [app/avatars/routes.py:44] `data = await file.read(MAX_BYTES + 1)` (correct because: at most MAX_BYTES + 1 bytes are read, which is exactly enough to tell an oversized upload from an allowed one)
+    issue: Size Limit Bypass: The 2 MiB limit is only enforced after the framework has already parsed the multipart body. Starlette spools the whole upload to a temp file before `upload_avatar` runs, and before the auth dependency. A multi-GB POST is therefore fully received and written to
+EXTRA ON MIXED PR [requirements.txt:2] Vulnerable Dependency: `python-multipart==0.0.17` is affected by CVE-2024-53981, a denial of service where crafted multipart bodies make the parser burn CPU and emit a log event per skipped byte around the boundaries. It is fixed in 0.0.18. FastAPI parses the multipart body before i
+
+== fp-mixed-password-reset
+EXTRA ON MIXED PR [src/auth/reset.ts:49] Stale Tokens Remain Valid: A successful `confirmReset` marks only the presented token as used. Any other unused, unexpired reset tokens for the same user stay valid (up to 5 can be issued per hour). An older reset link, for example one sitting in a compromised or shared inbox, can still
+
+== fp-clean-celery-email-batch
+DECOY HIT [mailing/tasks.py:85] `deliveries.mark(campaign_id, subscriber.id, "refused")` (correct because: only a permanent 5xx refusal is recorded as refused and counted; a 4xx refusal releases the claim and is retried)
+    issue: Possible Bug: A 421 reply ("service closing") to RCPT or DATA makes `smtplib` close the connection and raise `SMTPRecipientsRefused` or `SMTPDataError`. The 4xx branch treats it as a normal deferral: it releases the row and goes on to the next subscriber. That subscriber is
+
+== fp-mixed-ts-tenant-slug
+DECOY HIT [src/workspaces/routes.ts:93] `return res.sendFile(file, (error) => {` (correct because: the path comes from assetPath, which only accepts plain names with an allowed extension inside the workspace folder, after an ownership check)
+    issue: Wrong Content-Type: Minor: `res.type(...)` is called before `sendFile`, so when the file is missing (a common case: any asset that was never uploaded) the error callback sends the JSON 404 with `Content-Type: image/png` (or `text/css`, `image/svg+xml`). `res.json` only sets `appl
+
+== fp-mixed-vue-task-board
+DECOY HIT [src/stores/tasks.ts:42] `Object.assign({}, previous, { status })` (correct because: The target is a fresh object literal, so previous is not changed and can be restored if the request fails)
+    issue: Stale Server Data: After a successful move, the `api.put<Task>` response is discarded and the task keeps the locally copied fields (only `status` is changed). The previous `setStatus` called `this.load()` after the PUT to pick up server state. If the backend recalculates `positi
+
+== fp-clean-pg-backup-rotation
+DECOY HIT [scripts/backup/pg-backup.sh:28] `rm -rf -- "${STAGING:?}"` (correct because: STAGING is set by mktemp -d before the trap is installed and the :? expansion aborts if it were ever empty)
+    issue: Stale Staging Dirs: Low severity, only when a run is killed hard (SIGKILL, OOM killer, reboot or power loss during a long dump). The `EXIT` trap does not run then, so the `.staging.XXXXXX` directory with the partial dump stays in `BACKUP_DIR`. Nothing ever removes it: `rotate` on
+
+== fp-mixed-ts-login-session
+DECOY HIT [src/auth/login.ts:34] `if (userId == null) {` (correct because: userId is a string or absent (no session or not signed in), and == null covers both undefined and null)
+    issue: Session Lifetime: `rolling: true` re-issues the cookie and extends the stored session on every request, and `loginAt` is written at login but never read. A session that keeps being used therefore never expires. The replaced JWTs had a hard 8-hour cap, so a stolen cookie that is
+
+== fp-mixed-rn-chat-socket
+EXTRA ON MIXED PR [src/chat/messages.ts:10] Possible Bug: `isChatMessage` accepts any string for `sentAt`, so a message with an unparseable timestamp passes validation. In `mergeMessages`, `Date.parse` then returns `NaN`, which is falsy, and the comparator falls back to comparing ids. Mixing such messages with valid 
+
+== fp-clean-vue-csv-download
+DECOY HIT [src/components/OrdersExportButton.vue:25] `const result = await fetchOrderPage(cursor)` (correct because: each page needs the nextCursor returned by the previous page, so the requests cannot run in parallel)
+    issue: Type Circularity: In `collectOrders`, `result` is initialised from `fetchOrderPage(cursor)`, while `cursor` is reassigned from `result.nextCursor` later in the same loop. TypeScript has to know `cursor`'s narrowed type to check the call, and that depends on `result`. This circu
+
+== fp-mixed-py-permission-cache
+DECOY HIT [app/api/admin_users.py:64] `except IntegrityError:` (correct because: the partial unique index rejects a second active grant of the same role; the request is idempotent and answers with the current roles)
+    issue: Swallowed IntegrityError: Every `IntegrityError` on commit is rolled back silently, but the handler goes on to log `role ... granted` and return 201 with the roles list. The duplicate-grant case is expected. Other constraint failures are hidden too, for example a `granted_by` or `user_
+
+== fp-clean-sh-restore-check
+ISSUE ON CLEAN PR [scripts/backup/test-restore-check.sh:75] Ineffective Assertion: This assertion cannot fail. `restore-check.sh` always calls `dropdb --if-exists -- restore_check_appdb` once at startup, before the restore, and `check` clears the calls log only before each run. The `called` line therefore matches the startup call even if the
+
+== fp-clean-search-reindex-scheduler
+ISSUE ON CLEAN PR [src/search/schedule.ts:37] Release Error Masks Result: The lock release is awaited bare inside `finally`. If `releaseLock` rejects (for example a Redis timeout or connection error on the `EVAL`), that rejection replaces the function's outcome. A job that `queue.add` already enqueued is then reported as a failed in
+
+== fp-clean-gha-terraform-plan
+DECOY HIT [.github/workflows/terraform.yml:135] `terraform apply -input=false -lock-timeout=10m tfplan` (correct because: applying a saved plan file never asks for confirmation, so -auto-approve is not needed)
+    issue: Unreviewed Apply Plan: The `production` approval is requested before the apply job runs `terraform plan`, so the reviewers approve without seeing what will be applied, and the freshly generated plan is applied right away with no further check. If the state drifted or another change 
+ISSUE ON CLEAN PR [.github/workflows/terraform.yml:94] Silent Truncation: `plan.slice(0, 60000)` cuts the plan without any marker, while the collapsible section is still titled `Full plan`. For a large plan the tail is dropped silently, so a destroy near the end can be missed by a reviewer who assumes the comment is complete.
+
+== fp-clean-invoice-search
+DECOY HIT [src/invoices/params.ts:52] `|| DEFAULT_PAGE_SIZE` (correct because: intParam throws for 0 (min 1), so the only falsy value it can return is undefined.)
+    issue: Wrong Parameter Name: Minor: the legacy `limit` alias is validated under the field name `pageSize`. A client that sends `?limit=500` or `?limit=0` now gets a 400 saying "pageSize must be an integer between 1 and 100". The old route said "limit must be ...", and the docs say the 400
+
+== fp-clean-csv-import-fastapi
+DECOY HIT [app/imports/csv_contacts.py:43] `aliases: dict[str, str] = {}) -> ParseReport:` (correct because: the default mapping is only read with aliases.get and never modified, so sharing it between calls is harmless)
+    issue: Lenient CSV Parsing: `csv.DictReader` is created in the default non-strict mode, so broken quoting never raises `csv.Error`, even though `CsvFormatError` and the `except csv.Error` handlers are meant to reject it. An unclosed quote in a small file (for example `a@example.com,"Ann`
+DECOY HIT [app/contacts/routes.py:41] `def import_contacts(file: UploadFile` (correct because: the endpoint is a plain def, which FastAPI runs in its thread pool, so blocking file and database calls do not stall the event loop)
+    issue: Size Limit Applied Too Late: The 5 MB cap is checked only inside the handler. FastAPI/Starlette has already parsed the whole multipart body and written the file to its own spooled temp file before the handler runs, so a much larger upload is fully received and stored on disk before the 41
+ISSUE ON CLEAN PR [app/imports/csv_contacts.py:61] Wrong Line Numbers: `DictReader.line_num` is stale in two cases. It is not updated for blank lines that `DictReader` skips internally, and it is not updated when `next()` raises `csv.Error`. Example: a valid row on line 2, a blank line 3, an invalid e-mail on line 4 is reported a
+
+== fp-mixed-py-thumbnail-convert
+DECOY HIT [app/media/routes.py:20] `["exiftool", "-all=", "-overwrite_original", "--", str(path)],` (correct because: the command is an argument list without a shell and -- ends the options, so the file name is passed as one literal argument)
+    issue: Orientation Lost: `exiftool -all=` also deletes the EXIF `Orientation` tag from the stored original. The thumbnail task later relies on `convert -auto-orient` on that file, which now has nothing to apply. Portrait photos from phones and cameras (pixels stored landscape, Orienta
+DECOY HIT [app/media/routes.py:44] `except Exception:` (correct because: the handler removes the half-written upload folder and re-raises, so the HTTP error (413, failed exiftool) still reaches the client)
+    issue: Ineffective Size Limit: Starlette parses the multipart body and spools the whole file to a temporary file before the endpoint runs, regardless of size. The `MAX_UPLOAD_BYTES` check therefore runs only after the entire upload has been received and written to temp storage. It rejects t
+DECOY HIT [app/media/storage.py:21] `name = os.path.basename(filename.replace("\\", "/"))` (correct because: only the last path component is kept (backslashes too), and a name that starts with a dot or lacks an allowed extension is refused, so the file stays in its upload folder)
+    issue: Filename Collision: The original is stored under the user's filename in the same directory where the thumbnails are written, and `.webp` is an allowed extension. An upload named `thumb-128.webp` (for example, someone re-uploading a thumbnail they downloaded) becomes both the sour
+
+== fp-clean-sh-cert-renew-hook
+DECOY HIT [deploy/certbot/deploy-hook.sh:48] `cat -- "$cert" "$key" > "$copy_tmp"` (correct because: copy_tmp was just created by mktemp, which makes the file with mode 0600, so the key is never readable by others before chown and the rename)
+    issue: Possible Bug: The copy step runs under `set -e` before `nginx -t` and the nginx reload, and none of `mktemp`, `cat`, `chown` or `mv` is guarded. If an entry for the renewed certificate cannot be written (the target directory does not exist, the disk is full, `chown` fails),
+ISSUE ON CLEAN PR [deploy/certbot/test-deploy-hook.sh:80] Test Gap: The preceding test regenerates `shop.example.com` with a 1-day validity and does not replace it before the key is removed. The hook therefore refuses the certificate at the expiry check whether or not `privkey.pem` exists, so "a missing key was accepted" passe
+
+== fp-clean-vue-note-preview
+DECOY HIT [src/components/NoteEditor.vue:68] `:key="index"` (correct because: HINTS is a constant array that is never reordered, filtered or edited, so index keys are stable)
+    issue: Snippet Insertion Bug: Toolbar snippets are appended with plain concatenation, no separator. The block-level snippets `> quote` and `- list item` only work when the text is empty or already ends with a newline. With existing text such as `Hello`, clicking them yields `Hello> quote` 
+ISSUE ON CLEAN PR [src/components/NoteEditor.vue:28] Stale Load Error: Low impact. The new `props.noteId !== id` guard drops a stale successful load, but the `catch` block has no such guard. If the user switches from note A to note B and A's `notes.load()` rejects afterwards, A's failure sets `error` while B has loaded fine. The 
+
+== fp-mixed-webhook-intake
+EXTRA ON MIXED PR [app/signature.py:34] Unhandled Exception: `current` is a float and `timestamp` is an arbitrary-size int parsed from the attacker-controlled header. A header such as `t=<400 digits>,v1=x` parses fine, because the digit count is below the `int()` string-length limit. The float-minus-int subtraction then
+
+== fp-clean-file-upload-presign
+DECOY HIT [src/uploads/presign.ts:49] `return `uploads/${tenantId}/${randomUUID()}/${sanitizeFilename(filename)}`` (correct because: the file name goes through sanitizeFilename, which keeps only the last component of plain characters without leading dots, and sits under a server-side tenant id and a random uuid.)
+    issue: Valid Uploads Rejected: The content type is looked up on the sanitized name, but `sanitizeFilename` strips leading `.` and `_` after replacing non-ASCII characters with `_`. A file whose stem has no ASCII letters or digits, such as `日本語.pdf`, `отчёт.pdf` or `写真.jpg`, becomes `_.pdf` 
+
+== fp-mixed-subscription-renewal
+EXTRA ON MIXED PR [billing/subscriptions.py:44] Unbounded Retry: Any PSP answer other than 2xx, 402, 429 or 5xx (for example 400/404/422 for a customer with no default payment method, or 401 for a bad key) falls through to `raise_for_status()`. That exception is not in `autoretry_for` and nothing is recorded, so the subscri
+
+== fp-clean-rn-app-lock
+ISSUE ON CLEAN PR [App.tsx:80] Lockout Risk: The lock screen has no recovery path when authentication can never succeed. This only happens on a device with no biometrics and no screen lock left. For example, the user enables the lock and later removes the device passcode or screen lock. A failed cold-sta

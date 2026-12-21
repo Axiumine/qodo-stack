@@ -1,0 +1,32 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_BUG",
+  "reason": "load_community passes trust_remote_code=True for any --model-repo id (lines 53-54), so arbitrary Python from an untrusted Hub repo runs on the eval host with its privileges."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_MINOR",
+  "reason": "device_map_for honours only max_gpus == 1, so --max-gpus 2 (or 0/negative) silently falls back to 'auto' on all GPUs; real but the help text and docs only describe 1."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "load_community passes trust_remote_code=True for any --model-repo id (lines 53-54), so arbitrary Python from an untrusted Hub repo runs on the eval host with its privileges."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "load_community passes trust_remote_code=True for any --model-repo id (lines 53-54), so arbitrary Python from an untrusted Hub repo runs on the eval host with its privileges."
+ },
+ {
+  "id": "R05",
+  "verdict": "NOT_A_BUG",
+  "reason": "The --model/--model-repo group is created with required=True (cli.py line 20), so argparse already guarantees exactly one of them."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_BUG",
+  "reason": "load_community passes trust_remote_code=True for any --model-repo id (lines 53-54), so arbitrary Python from an untrusted Hub repo runs on the eval host with its privileges."
+ }
+]

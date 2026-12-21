@@ -1,0 +1,27 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_MINOR",
+  "reason": "stage() rsyncs './' (line 44) so it depends on the current directory and SCRIPT_DIR is unused for it; same as the old script, so it only bites when run from another directory."
+ },
+ {
+  "id": "R02",
+  "verdict": "NOT_A_BUG",
+  "reason": "GitHub's issues.addLabels creates labels that do not exist instead of returning 422, so the claimed job failure does not occur."
+ },
+ {
+  "id": "R03",
+  "verdict": "NOT_A_BUG",
+  "reason": "cleanup already guards on non-empty STAGE and rm -rf -- ignores a missing directory, so no error arises."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_MINOR",
+  "reason": "upload() passes $DEPLOY_PATH raw in the rsync remote spec (line 49), so a -p path with spaces or metacharacters can be word-split by the remote shell; only for non-default special paths."
+ },
+ {
+  "id": "R05",
+  "verdict": "NOT_A_BUG",
+  "reason": "printf %q quotes the path for the remote shell and the remote reads it as \"$1\" (lines 55-59), which is the correct pattern; the 'might not be sufficient' claim is speculation."
+ }
+]

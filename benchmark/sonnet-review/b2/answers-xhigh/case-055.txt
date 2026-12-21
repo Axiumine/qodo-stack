@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/components/OrdersExportButton.vue
+      issue_header: |
+        Type Circularity
+      issue_content: |
+        In `collectOrders`, `result` is initialised from `fetchOrderPage(cursor)`, while `cursor` is reassigned from `result.nextCursor` later in the same loop. TypeScript has to know `cursor`'s narrowed type to check the call, and that depends on `result`. This circular inference commonly gives TS7022 ("`result` implicitly has type 'any' ... referenced in its own initializer") under `strict`/`noImplicitAny`, which would fail a `vue-tsc` type-check or build. If the project's compiler settings accept it this is harmless, but an explicit annotation on `result` removes the risk.
+      start_line: 25
+      end_line: 25
+      existing_code: |
+        const result = await fetchOrderPage(cursor)
+      improved_code: |
+        const result: Awaited<ReturnType<typeof fetchOrderPage>> = await fetchOrderPage(cursor)
+  security_concerns: |
+    No
+```

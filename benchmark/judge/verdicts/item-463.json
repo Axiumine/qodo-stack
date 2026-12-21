@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`mapfile < <(find ... | sort)` at pg-backup.sh lines 48-49 drops the exit status of find, so a failed listing skips the rotation and the run still counts as successful."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Only the EXIT trap at line 28 removes the staging directory, so a SIGKILL or a power loss leaves a partial dump that `rotate` never matches."}
+]

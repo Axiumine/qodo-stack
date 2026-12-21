@@ -1,0 +1,40 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        wolfssl/__init__.py
+      issue_header: |
+        Weakened CERT_REQUIRED
+      issue_content: |
+        `CERT_REQUIRED` used to be `VERIFY_PEER | VERIFY_FAIL_IF_NO_PEER_CERT` (3). It is now 1, which is only `VERIFY_PEER`. If this value is passed to `wolfSSL_CTX_set_verify`, a server using `CERT_REQUIRED` no longer rejects clients that send no certificate. That silently weakens client authentication. The PR gives no reason for the change.
+      start_line: 58
+      end_line: 61
+      existing_code: |
+        CERT_NONE = 0
+        CERT_REQUIRED = 1
+
+        _VERIFY_MODE_LIST = [CERT_NONE, CERT_REQUIRED]
+      improved_code: |
+        _SSL_VERIFY_NONE = 0
+        _SSL_VERIFY_PEER = 1
+        _SSL_VERIFY_FAIL_IF_NO_PEER_CERT = 2
+
+        CERT_NONE = _SSL_VERIFY_NONE
+        CERT_OPTIONAL = _SSL_VERIFY_PEER
+        CERT_REQUIRED = (_SSL_VERIFY_PEER | _SSL_VERIFY_FAIL_IF_NO_PEER_CERT)
+
+        _VERIFY_MODE_LIST = [CERT_NONE, CERT_OPTIONAL, CERT_REQUIRED]
+    - relevant_file: |
+        wolfssl/__init__.py
+      issue_header: |
+        Removed Public API
+      issue_content: |
+        The public `CERT_OPTIONAL` constant and the `_SSL_VERIFY_*` constants are removed, and `CERT_OPTIONAL` is dropped from `_VERIFY_MODE_LIST`. Code that sets `verify_mode = CERT_OPTIONAL` now raises `AttributeError`. Code that passes the old value 2 or 3 now fails the `_VERIFY_MODE_LIST` validation. Any internal use of the `_SSL_VERIFY_*` names elsewhere in the package would also break at import or call time.
+      start_line: 58
+      end_line: 61
+  security_concerns: |
+    Authentication weakening: `CERT_REQUIRED` changes from `VERIFY_PEER | VERIFY_FAIL_IF_NO_PEER_CERT` (3) to `VERIFY_PEER` (1). A server configured with `CERT_REQUIRED` would then accept connections from clients that present no certificate, so mutual TLS is not enforced.
+```

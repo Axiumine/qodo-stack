@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "The UPDATE in `archiveNotes` (repository.ts lines 103-106) filters only on `id = ANY($1)` and never on tenant_id, so a tenant can archive another tenant's notes through POST /notes/archive."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The query value is a string and `Number('true')` is NaN, so `?limit=true` is rejected, and `1e2` or `0x10` still give an integer between 1 and 200, which is what the check promises."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`listNotes` selects no `archived_at` and does not filter on it, so it would report archived notes with `archivedAt: null`; the route no longer uses it, so the effect is limited to the leftover export."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "`notes` is an existing table whose indexes are not shown, so the claim that each insert does a full table scan is not supported by the diff."},
+  {"id": "R05", "verdict": "REAL_BUG", "reason": "`archiveNotes` takes `tenantId` but only logs it; the UPDATE has no tenant_id predicate, so notes of other tenants can be archived by id."}
+]

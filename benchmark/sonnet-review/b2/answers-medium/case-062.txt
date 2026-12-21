@@ -1,0 +1,25 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/deploy-api.yml
+      issue_header: |
+        Production deploy cancellation
+      issue_content: |
+        `cancel-in-progress: true` on the production deploy group means a second push to `main` (or a manual dispatch) cancels a deploy that is already running. If that happens after `scripts/migrate.sh` has started or finished but before the rollout step completes, the run is killed part-way. The database can be left migrated or half-migrated while the old build is still serving. The docs describe the group as ensuring "at most one deploy runs at a time", which queueing would give. Cancelling does not. Queue the runs instead of cancelling them.
+      start_line: 8
+      end_line: 10
+      existing_code: |
+        concurrency:
+          group: deploy-api-production
+          cancel-in-progress: true
+      improved_code: |
+        concurrency:
+          group: deploy-api-production
+          cancel-in-progress: false
+  security_concerns: |
+    No
+```

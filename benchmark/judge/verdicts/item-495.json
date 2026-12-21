@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Keeping the old counts until the new answer arrives is normal, and on a failure FacetPanel.vue line 22 empties the counts, so the banner never stands next to stale ones."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Only whole euro amounts are accepted on purpose, as the parsePrice tests show, and line 58 visibly empties the field when the value is refused."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "The watcher at SearchView.vue line 41 calls `history.replaceState` on every keystroke outside the debounce, which can hit a browser's rate limit only with very fast and long typing."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "`runSearch` at lines 23-34 stores whichever answer arrives last, so a slow older search overwrites the results of the newer query."}
+]

@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "dropdb prints its own failure message to standard error, which the cron line does not discard, so a failed cleanup at line 49 still produces a mail."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "The start-up dropdb at restore-check.sh line 52 already satisfies `called` at test line 75, so the assertion cannot detect a missing cleanup after a failure."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "Both checks flock the same BACKUP_DIR with -n and start 30 minutes apart on Mondays, so a long appdb restore makes the reportsdb check fail with a false alarm."}
+]

@@ -1,0 +1,33 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/jsx/base.ts
+      issue_header: |
+        Shared Memo Cache
+      issue_content: |
+        `computed` and `prevProps` are created once per `memo()` call, not per component instance. Every place the memoized component is rendered shares one cache. Two instances with shallow-equal props then get the same cached result, even if the output depends on something other than props, such as context, a hook or a different parent. Instance A can return instance B's stale output. Output is also never invalidated when props stay equal but the component's inputs change. Separately, a component that returns a falsy value (`null`, `''`, `0`) is re-run on every call because of `||=`.
+      start_line: 387
+      end_line: 394
+    - relevant_file: |
+        src/jsx/hooks/index.ts
+      issue_header: |
+        Server Snapshot Reused
+      issue_content: |
+        The old code decided once, in the initial `useState`, whether to use `getServerSnapshot`, and then switched to `getSnapshot()` after mount. The new code re-evaluates `buildData[0][4] && getServerSnapshot` on every render. If that flag is still true on later re-renders, such as ones triggered by `setVersion` after hydration, the hook keeps returning `getServerSnapshot()`. The store's real value is then never reflected, and the hook may loop on the mismatch check in the effect. The server-snapshot choice should be fixed on the first render, for example with a ref or state.
+      start_line: 411
+      end_line: 412
+    - relevant_file: |
+        src/jsx/hooks/index.ts
+      issue_header: |
+        Missed Updates
+      issue_content: |
+        The re-render is triggered by `setVersion` only, and the returned value is recomputed from `getSnapshot()` during render. The subscribe effect depends on `[subscribe]` only. If `subscribe` changes, there is a window between render and effect flush where the old subscription stays active and the new one is not yet in place. The comment says this is intended, but the old subscription's `update` closure still calls `setVersion` with the old store, which can cause extra renders from a stale store. A store change between render and effect is caught only by the single `Object.is` check.
+      start_line: 420
+      end_line: 428
+  security_concerns: |
+    No
+```

@@ -1,0 +1,47 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        models/DataObject/ClassDefinition/Data/Multiselect.php
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        `$value` is now concatenated into a quoted SQL literal without `$db->quote()`. A filter value containing `'` breaks the query or injects arbitrary SQL, for both `=` and the other operator path. The non-`=` path also lost `Helper::escapeLike()`, so `%` and `_` in the input now act as wildcards.
+      start_line: 304
+      end_line: 306
+      existing_code: |
+        $value = $operator === '='
+            ? "'%,".$value.",%'"
+            : "'%,%".$value."%,%'";
+      improved_code: |
+        $value = $operator === '='
+            ? $db->quote('%,' . $value . ',%')
+            : $db->quote('%,%' . Helper::escapeLike($value) . '%,%');
+    - relevant_file: |
+        lib/Navigation/Page.php
+      issue_header: |
+        Uninitialized Property
+      issue_content: |
+        `$_defaultPageType` is a typed static `string` with no default, and this PR removes `setDefaultPageType()`. Unless something else assigns it, calling `factory()` without a `type` option reads an uninitialized property and throws an `Error`. `isset()` handles the unset state safely.
+      start_line: 172
+      end_line: 173
+      existing_code: |
+        } elseif (self::$_defaultPageType != null) {
+            $type = self::$_defaultPageType;
+      improved_code: |
+        } elseif (isset(self::$_defaultPageType)) {
+            $type = self::$_defaultPageType;
+    - relevant_file: |
+        lib/Navigation/Page.php
+      issue_header: |
+        BC Break
+      issue_content: |
+        The public static methods `setDefaultPageType()` and `getDefaultPageType()` are removed outright, while only the property is marked deprecated for Pimcore 12. Any code still calling them will fail with an undefined method error, and there is no longer a public way to configure the default type. They were marked `@internal`, so this affects only code that relied on them anyway.
+      start_line: 139
+      end_line: 145
+  security_concerns: |
+    SQL injection: in `Multiselect.php`, the filter `$value` is wrapped in literal single quotes and appended to the `LIKE` clause without quoting or escaping. If the value comes from user-controlled filter input, something like `' OR 1=1 -- ` changes the query logic and can expose data.
+```

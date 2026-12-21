@@ -1,0 +1,32 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/payments/refunds.ts
+      issue_header: |
+        Missing Cap
+      issue_content: |
+        The documented rule that all refunds of one payment together never exceed the captured amount is not enforced. `captured_cents` is selected from the locked payment row but never used. Only the per-request limit, the approval threshold and the per-actor daily limit are checked. A payment captured for 1,000.00 can be refunded 2,500 cents at a time with new `Idempotency-Key` values, and the sum can exceed the captured amount. Each refund also credits `accounts.credit_cents`, so this creates account credit that was never paid. Several actors, or the same actor on several days, can do this too. The payment row is already locked `FOR UPDATE`, so the cumulative check can be done safely here. The tests do not cover this rule.
+      start_line: 93
+      end_line: 95
+      existing_code: |
+        if (!withinRefundWindow(payment.captured_at)) {
+          throw new RefundError('window_closed')
+        }
+      improved_code: |
+        if (!withinRefundWindow(payment.captured_at)) {
+          throw new RefundError('window_closed')
+        }
+        const { rows: refunded } = await client.query(
+          'SELECT COALESCE(SUM(amount_cents), 0) AS total FROM refunds WHERE payment_id = $1',
+          [paymentId],
+        )
+        if (Number(refunded[0].total) + amountCents > Number(payment.captured_cents)) {
+          throw new RefundError('over_captured_amount')
+        }
+  security_concerns: |
+    No
+```

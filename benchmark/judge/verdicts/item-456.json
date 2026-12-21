@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The comment step at issue-triage.yml lines 81-95 has no `if`, so a failing push in the publish step leaves the issue without a comment and with `needs-repro`."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The awk program at extract-reproducer.sh lines 12-16 prints until the end of the body when the fence is never closed, so prose reaches the compiler and the job fails without a comment."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "`TRIAGE_BOT_TOKEN` is set for the whole job at lines 48-49, so the program compiled from the issue body and run at line 66 can read the token and send it away."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "When triage runs a second time for an issue, the branch `triage/<number>` already exists and the plain push at line 80 is rejected, so no new log or comment appears."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "The binary is compiled on the same runner, whose sanitizer runtimes are documented as installed, and a timeout is a hang, which the crash template covers; the comment also states the exit status."}
+]

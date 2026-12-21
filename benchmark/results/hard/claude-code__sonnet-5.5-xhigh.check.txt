@@ -1,0 +1,142 @@
+== clean-ci-quoted-shell
+EXTRA [scripts/deploy.sh
+] Destructive Deletion
+: The new `-p` option accepts an empty value, for example `deploy.sh -p "$TARGET" host` with `TARGET` unset in the caller. The `:-` default does not apply to it, so `upload` runs `rsync --delete` against `host:/`. This deletes whatever the SSH user is allowed to delete outside the excluded names.
+EXTRA [.github/workflows/pr-triage.yml
+] Stale Label
+: The new `breaking` label is only ever added. If a title is edited from `feat!: ...` to `feat: ...`, the workflow runs again but the PR stays marked as breaking, which misleads reviewers and any automation that reads the label.
+
+== clean-money-integer-cents
+EXTRA [src/billing/money.ts
+] Possible Bug
+: This only affects very large invoices. `sumCents` accepts a net total up to `MAX_CENTS`, but `buildInvoice` then adds 22% VAT, so `totalCents` can exceed `MAX_CENTS`. `describeInvoice` passes that total to `formatCents`, where `assertCents` throws a `RangeError`. As a result, the invoice route fails for an order whose net amount was accepted (roughly above 8.2 billion currency units).
+
+== ssrf-webhook-test
+EXTRA [src/webhooks/redeliver.ts
+] Duplicate Delivery
+: If `redeliverPending` runs on more than one instance, or a new run starts before the previous one ends, both select the same rows because nothing claims them. Receivers then get the same event twice, and a late failing run can set an already delivered row back to `pending`. Overlap is plausible since a batch of 50 slow endpoints takes several minutes. Claim the rows atomically, for example by leasing them with `FOR UPDATE SKIP LOCKED`.
+EXTRA [src/webhooks/routes.ts
+] Memory Exhaustion
+: `response.text()` buffers the whole response from a user-chosen server before cutting it to 500 characters. A target that streams a very large body quickly within the 5-second timeout can consume large amounts of memory, especially with concurrent requests. Stop reading once enough data has arrived.
+
+== non-idempotent-payment-retry
+EXTRA [src/payments/retry.ts
+] Unbounded Retry
+: `options.attempts` comes from `Number(process.env.PSP_RETRY_ATTEMPTS ?? 3)`, so a non-numeric value yields `NaN`. `attempt >= NaN` is always false, so a persistent timeout or 5xx is retried forever and the request never settles. Invert the comparison so that an invalid limit stops retrying.
+EXTRA [src/payments/client.ts
+] Missed Timeout
+: The `AbortSignal.timeout` signal also covers reading the body, but `response.json()` is outside the new `try`. If the headers arrive in time and the body stalls, a raw `DOMException` escapes instead of `PspTimeoutError`, so `isTransient` returns false and even a safe call like `getCustomer` is not retried.
+
+== cursor-equal-timestamps
+NEAR bug 'keyset pagination compares only created_at with a strict less-than, so rows sharing the cursor timestamp are skipped': skipped rows
+ the cursor holds only `createdat` and the next page filters with `created_at < $2`, so rows that share the last returned item's timestamp but did not fit on that page are never returned. the new `importactivities` makes this easy to hit, because it stamps every row of the whole import with the same `importedat`. after an import of more than a page of events, the page that reaches them shows at most 30, and the next cursor jumps past all the rest. carry both `createdat` and `id` in the cursor and filter with `(created_at, id) < (...)` to match the `order by`. this needs changes to the cursor encoding, `listactivity` and the route. if `created_at` stores microseconds, the cursor must also preserve them, since `decodecursor` truncates to milliseconds. the paging test uses only distinct timestamps, so it does not catch this.
+MISSED keyset pagination compares only created_at with a strict less-than, so rows sharing the cursor timestamp are skipped
+
+== clean-ssrf-guarded-webhook
+EXTRA [apps/api/src/integrations/safe-fetch.ts
+] SSRF Gap
+: `isBlockedV6` allows everything except loopback, unspecified, unique-local, link-local and private IPv4-mapped addresses. NAT64 (`64:ff9b::/96`), 6to4 (`2002::/16`), multicast and site-local addresses all pass. On a host with NAT64 routing, a customer's AAAA record of `64:ff9b::a9fe:a9fe` reaches the metadata service at `169.254.169.254`. Allowing only global unicast, minus 6to4, closes these cases.
+EXTRA [apps/api/src/integrations/safe-fetch.ts
+] SSRF Gap
+: `isBlockedV4` lets through special-purpose ranges such as `192.0.0.0/24` (used for metadata endpoints by some cloud providers) and `198.18.0.0/15` (benchmarking, sometimes used for internal networks). A customer URL resolving there is treated as public.
+EXTRA [apps/api/src/jobs/redeliver-webhooks.ts
+] Duplicate Delivery
+: `nextBatch` selects pending rows without claiming them. If the job runs on several instances, or a new run starts before the previous one ends, the same deliveries are POSTed more than once. Overlap is plausible, since 50 sequential deliveries with a 10 s timeout can take over 8 minutes. Claim rows atomically, for example with `FOR UPDATE SKIP LOCKED` plus a lease on `next_attempt_at`.
+EXTRA [apps/api/src/integrations/safe-fetch.ts
+] Lost Status
+: A failure while reading the body (timeout or connection reset after the headers arrived) makes `safeFetch` throw and discard the status. A receiver that answers 2xx but stalls or never closes a short body is recorded as failed and gets the same webhook again. The test endpoint also reports 502 for it.
+
+== clean-upsert-membership
+EXTRA [src/db/migrations/0021_memberships_unique.ts
+] Migration Failure
+: The unique index is created without first removing duplicate `(org_id, user_id)` rows. The replaced `acceptInvite` inserted without checking for an existing membership, so unless something else prevented it, an existing member accepting another invitation got a second row. On such a database the migration fails, and the `ON CONFLICT (org_id, user_id)` insert has no index to rely on. Deduplicate first, deliberately choosing which row (and role) survives; the suggested change keeps an arbitrary one per pair.
+EXTRA [src/teams/accept-invite.ts
+] Wrong Role
+: For an existing member, `reserveSeat` leaves the membership unchanged, but the outcome still returns `invite.role`. For example, a `viewer` accepting an `admin` invitation is reported as `admin` while remaining `viewer`, and the invitation is consumed. Return the role actually stored in `memberships`; if such an invitation is meant to change the role, that update is missing.
+
+== gha-github-script-injection
+EXTRA [.github/workflows/pr-triage.yml
+] Stale Labels
+: Title-derived labels are only added, never removed, although the workflow now reruns on `edited`. Retitling `feat!: x` to `fix: x` leaves `type:feat` and `breaking` on the PR alongside `type:fix`. `sync-labels` does not clean these up, since they are not defined in `labeler.yml`.
+
+== clean-python-list-materialised
+EXTRA [reports/export_invoices.py
+] Stale Files
+: This matters if `target_dir` is reused between runs. A run that produces fewer chunks than the previous one (smaller dump, more `skip_status` values, larger `chunk_size`, or no rows at all) leaves the older higher-numbered `invoices-NNN.csv` files in place. An accounting import that picks up everything in the directory would then load outdated, duplicated or now-skipped invoices. Clear previous chunk files before writing, or require an empty directory.
+
+== shell-rsync-quoted-flags
+EXTRA [scripts/deploy.sh
+] Unsafe Path
+: The new `-p` option accepts an empty value, for example `-p "$TARGET"` from a wrapper where `TARGET` is empty. The upload destination then becomes `HOST:/`, and `rsync --delete` removes files under the host's root directory wherever the SSH user has permission.
+
+== rn-stale-effect-deps
+NEAR bug 'useEffect reads status but its dependency array omits it, so choosing a status chip on page 1 never refetches and the list keeps showing the old filter': filter ignored
+ the fetch effect uses `status` but does not list it as a dependency. while `page` is 1 (for example, right after opening the screen), pressing another chip makes `setpage(1)` a no-op, so nothing is fetched and the previous filter's orders stay under the newly selected chip. if more pages are available, scrolling then appends page 2 of the new status to page 1 of the old one. the added filter test only switches after paging, so it misses this.
+EXTRA [src/screens/OrdersScreen.tsx
+] Failure Handling
+: A rejected `loadOrders` call is not caught, and `hasMore` keeps its previous value while `loading` is reset. If page N fails and `hasMore` is true, the next end-reached event requests page N+1, leaving a silent gap in the list. If page 1 of a newly selected filter fails, the old filter's rows remain and later pages of the new filter can be appended to them. The change below stops this mixing; a visible error with a same-page retry would be a fuller solution.
+MISSED useEffect reads status but its dependency array omits it, so choosing a status chip on page 1 never refetches and the list keeps showing the old filter
+
+== email-case-uniqueness
+EXTRA [src/auth/users.ts
+] Race Condition
+: `registerUser` and `changeEmail` check `findByEmail` and then write. If two requests for the same address overlap (e.g. a double submit during registration), both can pass the check, and the new unique index rejects the second write with a raw database error. The routes only map `EmailTakenError` and `InvalidRegistrationError`, so that request fails as an unhandled error instead of returning 409. Translate the unique-violation error into `EmailTakenError` around both the `INSERT` and the `UPDATE`.
+EXTRA [src/auth/users.ts
+] Verification Reset
+: `changeEmail` explicitly lets a user submit their own current address (`existing.id === userId`), but the `UPDATE` still sets `email_verified = false`. Re-saving an unchanged address, or one differing only in case or surrounding spaces from a normalized stored value, makes a verified account unverified.
+
+== jwt-aud-includes-substring
+EXTRA [src/auth/verify.ts
+] Masked Errors
+: Every non-expiry failure from `jwt.verify` becomes `invalid_signature`, including a missing or unusable `config.auth.publicKey`. Such a misconfiguration rejects all users with 401, logged only at info level, and never reaches the middleware's 500 error path. Unparseable tokens are also reported as `invalid_signature` instead of `malformed`. The suggested fix needs `createPublicKey` imported from `node:crypto`.
+
+== promise-all-partial-failure
+EXTRA [src/checkout/checkout.ts
+] Missing Refund
+: The `refundPayment` compensation was removed. If `createShipment` fails after `chargeCustomer` succeeds (e.g. the carrier is down), the stock is released but the customer stays charged for an order that is not marked paid. This remains true even if the steps are made sequential again, so the catch path needs to refund any successful charge when the shipment was not created.
+EXTRA [src/checkout/checkout.ts
+] Wrong Rollback
+: `orders.markPaid` is now inside the `try`. If it fails (e.g. a transient database error) after the charge and shipment have succeeded, the catch block releases stock for a shipment that already exists, so those items can be sold again. Previously this failure did not release stock. Keep `markPaid` failures out of the stock-release path and handle them by retrying or reconciling.
+
+== order-by-injection
+EXTRA [src/customers/routes.ts
+] Input Validation
+: Minor: `pageParams` lets negative or fractional values through, so a request such as `/customers?limit=-1` sends an invalid `LIMIT` to the database and fails instead of returning a page. This logic is carried over from the contacts route, but now also applies to the new endpoint.
+
+== clean-sort-whitelist
+EXTRA [src/orders/filters.ts
+] Unsafe Coercion
+: `String()` is applied to unchecked query values here and in `parseDate`. With Express's extended query parser (the Express 4 default), `?status[toString]=x` or `?from[toString]=x` makes it throw a `TypeError` rather than a `FilterError`, so the route rethrows it instead of returning 400. On Express 4 without an async error wrapper, this is an unhandled rejection that leaves the request hanging and, by default on Node 15+, terminates the process. The old route ignored non-string `status` values. The fix below also rejects repeated parameters with a 400.
+EXTRA [src/orders/routes.ts
+] Breaking Change
+: The `dir` parameter is no longer read, and a bare `sort` key now means ascending. For any existing client of the old contract, `?sort=total` and `?sort=total&dir=desc` silently flip from descending to ascending, and `?dir=asc` alone now returns newest first. Unless all callers are updated together with this change, keep honoring `dir` during a transition or reject it explicitly.
+
+== dst-day-boundary
+EXTRA [src/routes/usage.ts
+] Unbounded Range
+: `/usage/daily` accepts any valid `from`/`to` span. A request such as `from=0100-01-01&to=9999-01-01` makes `dayBuckets` synchronously build millions of buckets with several `Intl` formatting calls each, blocking the event loop and consuming large amounts of memory. Each returned row is then matched with a linear `buckets.find`. Limit the span before calling `dailyUsage`.
+EXTRA [src/reports/timezone.ts
+] Skipped Midnight
+: In zones where DST starts at midnight, such as `America/Santiago`, 00:00 does not exist on that day. The second offset correction in `startOfLocalDay` then returns 23:00 of the previous day, so the bucket gets the wrong date key and includes an hour of the previous day. This affects only customers in such zones, for ranges whose boundaries are computed on that transition day.
+
+== cache-invalidation-bulk-path
+EXTRA [src/catalog/pricing.ts
+] Duplicate IDs
+: The `UUID` regex accepts either case, but the `Map` compares ids case-sensitively. The same product sent once in lowercase and once in uppercase yields two entries that Postgres treats as one `uuid`, so `UPDATE ... FROM` applies an unpredictable one of the two prices instead of the last. An uppercase id would also produce a cache key that differs from the lowercase one during invalidation. Normalize the id before storing it.
+EXTRA [src/catalog/pricing.ts
+] Integer Overflow
+: There is no upper bound on `priceCents`. A value above 2147483647 passes validation but fails the `$2::int[]` cast in `bulkUpdatePrices`, so the whole batch fails with a database error that the route does not map to a 400.
+
+== clean-rn-hooks-refactor
+EXTRA [src/hooks/useOrders.ts
+] Skipped Page
+: When a later page fails (for example, page 2 while offline), `loading` becomes false but `hasMore` stays true. The next `onEndReached` therefore advances to page 3, and page 2 is never retried, which leaves a silent gap in the list (the screen does not show `error`). Setting `hasMore` to false on failure stops this, and pull-to-refresh can then recover.
+EXTRA [src/hooks/useOrders.ts
+] Stale Orders
+: `orders` and `hasMore` are not reset when `customerId` or `status` changes. If page 1 for the new filter fails, the previous filter's orders stay on screen under the new chip. If `hasMore` was true, scrolling then merges page 2 of the new filter into that old list.
+EXTRA [src/screens/OrdersScreen.tsx
+] Double Increment
+: If `onEndReached` fires twice before a re-render, both calls see `loading` as false and the functional updater advances `page` by two. The intermediate page is never requested, so its orders are missing. The previous `page + 1` form was safe against duplicate calls from the same render.
+EXTRA [src/screens/orders/OrderRow.tsx
+] Accessibility Regression
+: The row is now `accessible` with an explicit `accessibilityLabel`, which replaces the child text for screen readers. The label omits `order.total`, so VoiceOver and TalkBack users no longer hear the amount shown on screen.

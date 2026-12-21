@@ -1,0 +1,145 @@
+== clean-git-sandboxed-scan
+UNREADABLE length
+
+== clean-pip-private-index-hashes
+UNREADABLE length
+
+== clean-restore-signed-backup
+EXTRA [tradepost/backup/snapshots.py
+] Insecure Deserialization
+: `load_snapshot` runs `pickle.loads` on the payload of any blob that starts with the `TPS1` tag. The HMAC only limits exploitation to someone who can produce a correctly tagged blob, i.e. anyone who obtains `TRADEPOST_SEALING_KEY` (or a future key-handling bug that leaks or reuses it), which then gives full RCE on restore. The `isinstance(snapshot, Snapshot)` check happens after the pickle has already executed arbitrary code, so it is not a mitigation. Backup files are long-lived artifacts that often end up in object storage or offsite copies with weaker access control than the application key. Prefer a data-only format inside the sealed envelope (JSON/msgpack), or at minimum unpickle through a subclassed `pickle.Unpickler` whose `find_class` only resolves `tradepost.backup.snapshots.Snapshot` and builtin containers.
+EXTRA [tradepost/security/sealed.py
+] Misleading Failure
+: `_key()` calls `len(key)` before validating the type. When `TRADEPOST_SEALING_KEY` is unset and `settings.sealing_key` resolves to `None`, this raises `TypeError: object of type 'NoneType' has no len()` instead of the intended, actionable `RuntimeError`. The same happens when the setting is loaded from the environment as `str`: `len()` succeeds, then `hmac.new` fails with `TypeError: key: expected bytes or bytearray, but got 'str'` deep inside the crypto call, on every seal/unseal path (backups and checkout).
+EXTRA [tradepost/backup/retention.py
+]   Unvalidated YAML Shape
+issue_content: 
+
+== clean-safe-model-loading
+UNREADABLE length
+
+== compile-run-downloaded-reproducer
+EXTRA [.github/workflows/issue-triage.yml
+] Secret Exposure
+: `TRIAGE_BOT_TOKEN` is declared in the job-level `env:`, so it is exported to every step, including
+"Build the reproducer" and "Run the reproducer". The untrusted reproducer binary can simply read the
+environment (or `/proc/self/environ`) and exfiltrate a token that has `contents: write` on the
+repository. Scope the token to the single step that needs it.
+EXTRA [.github/workflows/issue-triage.yml
+] Token In URL
+: Embedding `TRIAGE_BOT_TOKEN` in the push URL puts the secret in the process command line, where it is
+visible to any other process on the runner (including the reproducer started earlier in the same job)
+via `ps`/`/proc/<pid>/cmdline`, and git can echo the URL in error output that lands in the job log.
+Pass the credential out of band instead, e.g. through a credential helper or `GH_TOKEN`-based auth.
+EXTRA [.github/workflows/issue-triage.yml
+] Possible Bug
+: `git checkout -b triage/<issue>` fails if that branch already exists locally or on the remote, which
+happens the second time `needs-repro` is applied to the same issue. The step then aborts, so no crash
+log is published and the "Comment the result" step never runs, leaving the issue stuck on
+`needs-repro` with no feedback. Use `checkout -B` and a `--force-with-lease` push (or a unique branch
+name) so re-triaging an issue works.
+EXTRA [.github/workflows/issue-triage.yml
+] Missing Failure Path
+: The comment step only runs when every earlier step succeeded. If the extractor finds no reproducer
+(`extract-reproducer.sh` exits 1), or `make static` / the sanitizer compile fails, the job stops and
+the reporter gets nothing while `needs-repro` stays on the issue forever. Add `if: always()` (and
+`!cancelled()`) to the comment step and report the build/extraction failure as its own outcome, or
+clear `needs-repro` in a final step that always runs.
+
+== credential-helpers-from-cloned-repo
+EXTRA [tools/cloud-audit/audit.sh
+] Untrusted Kubeconfig
+: `use_repo_config` exports `KUBECONFIG` pointing at a file from the customer repository. A kubeconfig may declare `users[*].exec` credential plugins, and `kubectl get namespaces` executes that command on the local host, so a crafted `k8s/kubeconfig.yaml` yields arbitrary command execution during `list_namespaces`. The same file also silently redirects the audit at an attacker-chosen cluster. The kubeconfig should be validated (no `exec`/`auth-provider` stanzas) or the cluster endpoint confirmed before use.
+EXTRA [tools/cloud-audit/audit.sh
+] Profile Mismatch
+: When `-r` is used, `AWS_CONFIG_FILE` is replaced with the customer's `aws/config`, but `list_buckets` still passes `--profile "$PROFILE"` whose default is `security-audit`. Unless the customer's config happens to define a profile with that exact name, `aws s3api list-buckets` fails with "The config profile (security-audit) could not be found", so the documented `-r` flow does not work end to end. Either resolve the profile from the repo config or fail early with a clear message when the profile is missing.
+EXTRA [tools/cloud-audit/summarize.py
+] Summary Crash
+: `stale_buckets` parses `CreationDate` without guarding against unexpected values. A naive timestamp (no offset) makes `now - datetime.fromisoformat(...)` raise `TypeError`, a malformed string raises `ValueError`, and an entry without a `Name` raises `KeyError`. Any of these aborts the whole run after `buckets.json` and `namespaces.json` were already written, so no `summary.json` is produced. Skip unparseable entries instead.
+
+== extra-index-private-sdk
+UNREADABLE length
+
+== git-checkout-untrusted-dump
+EXTRA [scanner/gitdump.py
+] Possible Bug
+: `read_history` assumes every line of `git log` output splits into exactly five fields. Commit metadata comes
+from the downloaded repository, so a crafted commit whose author name contains a newline produces a line with
+fewer fields and `line.split("\x1f", 4)` raises `ValueError: not enough values to unpack`. Additionally
+`text=True` decodes with the locale encoding, so a subject containing invalid UTF-8 raises
+`UnicodeDecodeError`. Neither is caught by the worker, so one hostile repository aborts the whole scan run.
+EXTRA [scanner/worker.py
+] Uncaught Error
+: The handler around `rebuild_worktree`/`read_history` only covers `CalledProcessError` and `TimeoutExpired`.
+If `git` is not installed on the scanning host, `subprocess.run` raises `FileNotFoundError` (an `OSError`),
+which propagates out of `scan_target` and, through `f.result()` in `run()`, fails the entire batch instead of
+degrading to a report without history. The same applies to the parse/decode errors raised by `read_history`.
+
+== hidden-form-state-pickle
+EXTRA [shop/wizard/views.py
+] Untrusted Pricing
+: `confirm` only re-checks `subtotal` against the cart; `shipping_cost` (and `address`) are taken from the client-supplied state. A user can POST directly to `/checkout/confirm` with the state produced by the address step — that state has `shipping={}` and `shipping_cost=Decimal("0.00")` — and place an order with free shipping, or edit the state to force any shipping price. Recompute the shipping cost server-side from the stored method/country before calling `place_order`.
+EXTRA [shop/wizard/forms.py
+] Validator No-op
+: `InputRequired` on a `BooleanField` never fires for an unchecked checkbox: WTForms leaves `raw_data` empty when the field is absent from the form data, and `InputRequired` raises `StopValidation` in that case, so validation passes silently. An order can therefore be placed without accepting the terms of sale. Use `DataRequired` (or `Optional` plus an explicit check) so an unchecked box actually fails validation.
+EXTRA [shop/wizard/views.py
+] Unhandled Errors
+: `_load_state` only catches `KeyError` and `ValueError`. Malformed or non-ASCII `state` values can raise other exceptions from `decode_state` (e.g. `_pickle.UnpicklingError`, `AttributeError`, `ImportError`, `TypeError`), which turn a bad request into a 500 error page instead of the intended 400. Since the input is entirely untrusted, catch the parse failure broadly here.
+
+== pickle-restore-backup
+EXTRA [app/backup/restore.py
+] None: `restore_from_upload` only checks that the object key lives under the workspace's import prefix; it never compares `snapshot.workspace_id` with the `workspace_id` being restored. An admin who exports workspace A and uploads it under workspace B's prefix will wipe B's documents and insert A's rows (with A's project/document ids), silently corrupting or cross-contaminating tenant data. The snapshot's own workspace id should be validated before applying it.
+EXTRA [app/backup/storage.py
+] None: The retry loop treats every `ClientError` as transient, so a permanent failure such as `NoSuchKey` or `AccessDenied` is retried three times, and `time.sleep(2**attempt)` also runs after the final attempt. A restore of a missing or non-readable key therefore blocks the request for ~14 seconds before raising, and this happens inside a synchronous FastAPI handler that occupies a threadpool worker. Only retry retryable errors and skip the sleep on the last attempt.
+EXTRA [app/api/backups.py
+] None: The restore endpoint only translates `ValueError` into a 400. `fetch_backup`/`_read` raise `BackupTooLarge`, which derives from `RuntimeError`, so an uploaded backup over `MAX_BYTES` (512 MB) surfaces as an unhandled 500 with no useful message to the caller. Catch it explicitly and return a 413/400.
+
+== pyc-plugin-import
+EXTRA [app/plugins/installer.py
+] Zip Bomb
+: `MAX_ARCHIVE` only bounds the compressed download; `extractall` writes whatever the archive expands to. A ~20 MB archive with a high compression ratio (or thousands of entries) can fill the disk / exhaust inodes on the plugin volume, and the failure happens inside the admin install request. Check the summed `file_size` of the infolist (and ideally the entry count) before extracting.
+EXTRA [app/plugins/installer.py
+] Stale Staging
+: `.staging` is only removed on the scan-failure path. If `read_manifest` raises (missing `plugin.json`, invalid name/entrypoint) or `scan_sources` raises, the directory is left behind inside `plugin_dir`. Both `list_installed()` and `load_installed()` select directories purely by the presence of `plugin.json`, so the leftover staging tree is then reported as an installed plugin and imported at startup. Wrap the manifest/scan steps so staging is always cleaned up, and/or skip dot-directories when enumerating plugins.
+EXTRA [app/plugins/installer.py
+] Scan Bypass
+: The AST blocklist is not a security boundary and should not be presented as one. `from os import system` passes the scan: the `ImportFrom` branch only records the top-level module (`os`, which is not in `BANNED_MODULES`) and the resulting call `_dotted()` resolves to `system`, which is not in `BANNED_CALLS`. The same applies to `getattr(builtins, "eval")`, `importlib.import_module("subprocess")`, `open()`, and any `__import__` reached indirectly. Since plugin code runs in-process with full app privileges, treat the scan as a lint signal only and rely on signing/allowlisting or an isolated process for real containment.
+EXTRA [app/plugins/installer.py
+] Unhandled Decode
+: Only `SyntaxError` is caught while reading plugin sources. A plugin file that is not valid UTF-8 (e.g. latin-1 comments) raises `UnicodeDecodeError`, which escapes `scan_sources`, propagates out of `install_from_url` as an unhandled 500 from the install endpoint, and leaves `.staging` on disk.
+EXTRA [app/plugins/loader.py
+] Startup Failure
+: `load_installed` has no error handling around `read_manifest`, `import_module` or `register`. A single broken plugin (bad manifest, import error, exception in `register`, or a module name that collides with an already-imported module in `sys.modules`) aborts the loop and fails application startup, with no way to remove the plugin through the admin API. Isolate each plugin so a failure is logged and skipped.
+EXTRA [app/plugins/manifest.py
+] Unused Field
+: `min_app_version` is parsed, exposed through `GET /admin/plugins`, but never compared against the running application version anywhere in the install or load path. Plugins built for an incompatible app version are installed and imported anyway, which is exactly the case the field is meant to prevent. Enforce it in `install_from_url` (reject) or at least in `load_installed` (skip with a warning).
+
+== tarfile-extractall-model-archive
+EXTRA [datahub/jobs.py
+] Re-import Bug
+: `shutil.move` moves the source *into* an existing directory instead of replacing it. Re-running an import for a dataset name that already exists (a normal retry or re-publish scenario) creates `DATA_ROOT/<name>/data/...` nested inside the previous dataset, and `registry.register` then points at a directory whose layout no longer matches what `unpack` produced. Either reject an existing target or remove/replace it explicitly before moving.
+EXTRA [datahub/download.py
+] Retry Delay
+: The backoff sleep also runs after the final failed attempt, so a permanently unreachable host costs an extra `BACKOFF_SECONDS**RETRIES` (16s) of blocking before the `RuntimeError` is raised. In a request-handling path this needlessly holds a worker/thread. Skip the sleep on the last attempt.
+EXTRA [datahub/download.py
+] Scheme Check Bypass
+: The `https`-only guard validates the initial URL, but `requests.get` follows redirects by default. An https endpoint that answers with a 302 to an `http://` (or other) URL will be fetched over plaintext, defeating the check and exposing the archive to interception. Disable redirects or verify the scheme of the final response URL.
+
+== torch-load-checkpoint
+EXTRA [modeltools/merge.py
+] Possible Bug
+: The training-checkpoint branch assumes the loaded object is a dict containing `train_config`, `step`, `model`, and that `train_config` exposes `learning_rate`. A checkpoint saved with a different layout (e.g. `train_config` present but `step`/`model` missing, or a config object without `learning_rate`) raises a bare `KeyError`/`AttributeError` from a logging statement, and a non-dict payload (e.g. a saved module) makes `"train_config" in state` raise `TypeError`. Guard the structure and fail with a message naming the file.
+EXTRA [modeltools/fetch.py
+] Silent File Loss
+: `allow_patterns` is matched with fnmatch, where `*` also crosses `/`, so files such as `checkpoints/step-100.pt` are downloaded, but `folder.iterdir()` is non-recursive and never sees them. Those checkpoints are silently dropped from the merge, and if the repo only has nested files the call raises "no checkpoint files" even though the download succeeded. `iterdir()` also yields directories, so a directory named e.g. `model.bin` passes the suffix filter and later fails inside the loader.
+
+== trust-remote-code-unknown-repo
+EXTRA [evalharness/devices.py
+] max_gpus Ignored
+: `device_map_for` only special-cases `max_gpus == 1`; any other value (e.g. `--max-gpus 2`, or a negative/zero value) falls through to `"auto"`, which spreads the model over every visible GPU. A user asking to limit the run to two cards silently gets all of them, which is the opposite of the requested behaviour and can OOM the other jobs on the box. The value should either be honoured or rejected.
+EXTRA [evalharness/devices.py
+] fp16 Fallback
+: On GPUs without bf16 support the dtype is silently downgraded to fp16. Many recent chat/instruct models are trained in bf16 and overflow in fp16 (large activations, wide logits), producing NaN/inf and therefore meaningless scores that get written to the results file with no indication that the numerics were degraded. Only a warning is logged and there is no way to force fp32 or refuse the run.
+EXTRA [evalharness/models.py
+] Unpinned Revision
+: `load_community` resolves the repo id without a `revision`, so the weights pulled depend on whatever the repo's main branch points at that day. Two runs recorded in the same results file can therefore be for different model weights, making leaderboard results non-reproducible and impossible to audit after the fact.

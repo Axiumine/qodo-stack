@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/http/client.ts
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        Replacing `??` with `||` makes an explicit `retries: 0` fall back to 3. A non-idempotent call such as a `POST` that disables retries, as the `retries` doc comment requires, can now be sent up to 4 times when responses are not OK, potentially duplicating side effects.
+      start_line: 8
+      end_line: 8
+      existing_code: |2
+          const retries = options.retries || 3
+      improved_code: |2
+          const retries = options.retries ?? 3
+  security_concerns: |
+    No
+```

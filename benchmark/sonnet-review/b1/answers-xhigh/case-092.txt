@@ -1,0 +1,26 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/PIL/TiffImagePlugin.py
+      issue_header: |
+        Removed DoS Guard
+      issue_content: |
+        The PR deletes the `samples_per_pixel > MAX_SAMPLESPERPIXEL` check (and the `MAX_SAMPLESPERPIXEL` constant). That check was a denial-of-service guard. `SamplesPerPixel` is read from the file's tags and can be a LONG, and the removed comment says the tuple is extended to that length further down. A crafted TIFF with a single `BitsPerSample` value and `SamplesPerPixel` near 2**32 now makes `bps_tuple` get multiplied to billions of entries. The result is huge memory use or a `MemoryError` while merely opening the image, before any mode validation runs. This change is unrelated to the BMP RLE refactor and the description does not mention it. Restore both the constant and the check.
+      start_line: 1399
+      end_line: 1399
+      existing_code: |
+        if samples_per_pixel < bps_actual_count:
+      improved_code: |
+        if samples_per_pixel > MAX_SAMPLESPERPIXEL:
+            # DOS check, samples_per_pixel can be a Long, and we extend the tuple below
+            logger.error(
+                "More samples per pixel than can be decoded: %s", samples_per_pixel
+            )
+            raise SyntaxError("Invalid value for samples per pixel")
+
+        if samples_per_pixel < bps_actual_count:
+  security_concerns: |
+    Denial of service: removing the `MAX_SAMPLESPERPIXEL` check in `TiffImageFile._setup` lets an untrusted TIFF set `SamplesPerPixel` to a very large LONG value (up to about 4 billion). The code then extends the `bps_tuple` to that length. Merely opening such a file can exhaust memory and crash or hang the process. This is a regression of an existing mitigation for crafted image uploads.

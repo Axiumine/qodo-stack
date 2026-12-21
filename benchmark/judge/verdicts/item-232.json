@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "expo-linking's parse wraps new URL() in a try/catch and returns the raw text as path with a null scheme, which segmentsOf turns into null, so a malformed link is ignored."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "The decoding of query values in Linking.parse happens inside its own try/catch, and the OS does not deliver an empty URL, so parseDeepLink returns null instead of throwing."}
+]

@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The failure needs a non-integer or negative qty, which the diff does not show (the OrderLine type is not in it); toCents already returns a validated integer and, for non-negative lines, a line over MAX_CENTS would push the total over it and sumCents (line 27) would throw."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The 9-digit whole-part limit (about 999,999,999.99 per unit price) is deliberate, since the test rejects '1234567890'; it is a unit-price cap that sits below MAX_CENTS, and larger line and invoice totals still reach MAX_CENTS through qty."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "sumCents lets net reach MAX_CENTS, buildInvoice adds up to 22% VAT with no check (line 35), and formatCents line 49 asserts total <= MAX_CENTS, so the route throws for nets above about 8.2e11 cents, but only for absurdly large invoices."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "sumCents (lines 29-33) checks only the total, so [-1, 2] returns 1; this is true, but the shown caller feeds it non-negative toCents products, so the gap is a small robustness issue."}
+]

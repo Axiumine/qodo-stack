@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "With `-r` the customer's file replaces the AWS config (audit.sh line 48) while the profile stays `security-audit` by default, so a profile defined only in the auditor's config is not found unless `-p` is given."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "A failing `mktemp -d` at line 92 is speculation, and `cleanup` already skips an empty WORKDIR at line 29."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The first lines of the script with its shell options are not shown, and the following steps check with `-f` that each file exists, so the claimed unhandled errors are not supported."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "AWS always returns CreationDate as an ISO time with an offset, which summarize.py line 21 parses, and the remark admits that only unexpected data would fail."}
+]

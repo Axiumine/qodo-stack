@@ -1,0 +1,46 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        pypdf/_text_extraction/_layout_mode/_text_state_manager.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `top` is a plain dict (`{"a":..., "is_text":..., ...}`), but it is passed as the second matrix to `mult`, which indexes matrices by integer position. This will raise `KeyError` (or use the wrong values). The first argument `list(new_child.values())` also holds 8 items, because it includes the `is_text` and `is_render` flags. Any content stream with two consecutive `Tm`/`Td` operators that reach this merge branch will fail or produce a corrupted matrix. Pass only the six numeric values of each matrix, for example `[top[k] for k in "abcdef"]`.
+      start_line: 211
+      end_line: 211
+      existing_code: |
+        combined = mult(list(new_child.values()), top)
+      improved_code: |
+        keys = ("a", "b", "c", "d", "e", "f")
+        combined = mult([new_child[k] for k in keys], [top[k] for k in keys])
+    - relevant_file: |
+        pypdf/_text_extraction/_layout_mode/_text_state_manager.py
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        `add_tm` is also used for operators such as `Tm`, which set an absolute matrix rather than concatenating with the previous one. Multiplying the new matrix by the earlier text matrix when both are non-render text entries gives wrong positions for text after consecutive `Tm` operators. Merging also removes stack entries that the unchanged pop/reset logic may expect, so the stack depth no longer matches the number of operators seen. Layout-mode output can shift or lose text. The previous behavior of pushing a new child is correct and should be kept unless merging is limited to relative `Td`-style operands.
+      start_line: 208
+      end_line: 214
+    - relevant_file: |
+        pypdf/_reader.py
+      issue_header: |
+        Infinite Loop
+      issue_content: |
+        The stuck-position check was removed. When `trailer_tag` is not `b"trailer"`, the parser seeks back 7 bytes and loops to `read_object` again. On a malformed xref table where the data at that position does not advance the parse (for example garbage that `read_object` consumes without moving past the same offset), the `while True` loop can repeat forever. The old code raised `PdfReadError` on a repeated position. This turns a handled error on a corrupted PDF into a hang, which is a denial-of-service risk for untrusted files.
+      start_line: 1189
+      end_line: 1193
+    - relevant_file: |
+        pypdf/_reader.py
+      issue_header: |
+        Removed Guard
+      issue_content: |
+        Removing `previous_position` here drops the only state that let the xref loop detect that it is not progressing. Nothing else in this loop bounds the number of iterations, so the `while True` loop now depends entirely on the input stream advancing.
+      start_line: 1074
+      end_line: 1075
+  security_concerns: |
+    Denial of service: removing the repeated-position check in the xref table parsing loop lets a crafted or corrupted PDF make `PdfReader` loop forever instead of raising `PdfReadError`.
+```

@@ -1,0 +1,25 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/components/clients/ClientNotes.tsx
+      issue_header: |
+        Cancel submits form
+      issue_content: |
+        The Cancel button is inside the `<form onSubmit={save}>` and has no explicit `type`. If the shared `Button` component does not default to `type="button"`, a plain HTML button defaults to `submit`. Clicking Cancel would then also run `save`, sending the update mutation with the edited text (or showing validation errors) and defeating the cancel. The `Add note` and `Save note` buttons set `type="submit"` explicitly, which suggests no default is applied.
+      start_line: 128
+      end_line: 130
+      existing_code: |
+        <Button variant="ghost" onClick={cancel}>
+          Cancel
+        </Button>
+      improved_code: |
+        <Button type="button" variant="ghost" onClick={cancel}>
+          Cancel
+        </Button>
+  security_concerns: |
+    No
+```

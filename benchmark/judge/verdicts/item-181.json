@@ -1,0 +1,8 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "NoteEditor.vue line 71 calls setText(text + hint) with no newline, so '> quote' and '- list item' after existing text on the same line are not rendered as blocks."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "Line 25 always prefers readDraft(id) over the server body with no version check or notice, so an old draft can hide and later overwrite a newer note; it needs a leftover draft plus an edit elsewhere."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "The previewHtml computed runs marked and DOMPurify on every keystroke, a real cost that matters only on large notes."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "Drafts are keyed by note id, and nothing shows two accounts that can open the same note id, so the leak is speculation."},
+{"id": "R05", "verdict": "NOT_A_BUG", "reason": "One localStorage.setItem of a note body per input event is cheap, and the immediate write is what makes the draft safe; the claimed lag is unsupported."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "The catch at lines 27-28 lacks the props.noteId !== id check used on success, so a late failure of the previous note sets an error over the current one."}
+]

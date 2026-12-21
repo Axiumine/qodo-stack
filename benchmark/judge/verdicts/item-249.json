@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`lockTimeoutMs` is typed as a number and its only caller passes the constant LOCK_TIMEOUT_MS = 3000, so the NaN or negative value is imagined."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The doc comment on `reserveStock` (lines 39-43) states that calling it again for the same order returns the existing reservations with created false, so this is the intended idempotency contract."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "The loop on lines 52-72 runs an INSERT and an UPDATE per line while holding row locks, so a large order makes about 100 sequential round trips (not 150, because the SELECT is outside the loop)."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "The PR sets a 3s lock_timeout, but the route catch on lines 57-61 only maps InsufficientStockError, so a lock timeout goes to `next(error)` as an unmapped database error instead of a retryable response."}
+]

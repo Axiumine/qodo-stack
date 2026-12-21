@@ -1,0 +1,31 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/scitokens/scitokens.py
+      issue_header: |
+        Authorization Bypass
+      issue_content: |
+        Removing `_scope_path_matches` and going back to a bare `startswith` drops the path-boundary check, which is a security regression. A scope such as `read:/foo` now authorizes any path that merely begins with the same characters, for example `/foobar` or `/foo-secret/data`. The removed helper only allowed an exact match, a `/`-terminated prefix, or a prefix followed by `/`. This is the `_validate_scp` list branch, used when `self._test_access` is set. Any token scoped to a short directory name gains access to sibling directories that share its prefix. The change looks unrelated to the stated purpose of the PR (workflow and packaging updates), so it may be an accidental revert or merge artifact.
+      start_line: 696
+      end_line: 696
+      existing_code: |
+                        if (self._test_authz == authz) and norm_requested_path.startswith(norm_path):
+      improved_code: |
+                        if (self._test_authz == authz) and (norm_path == '/' or norm_requested_path == norm_path or norm_requested_path.startswith(norm_path.rstrip('/') + '/')):
+    - relevant_file: |
+        src/scitokens/scitokens.py
+      issue_header: |
+        Authorization Bypass
+      issue_content: |
+        The same prefix-only comparison is used in the validator that splits a space-separated scope string, which is the standard `scope` claim format. A token with `read:/data` is accepted for a request to `/database/private`, because there is no check that the match ends on a path-segment boundary. Restore the boundary-aware comparison here as well, ideally by bringing back the `_scope_path_matches` helper and calling it from both places.
+      start_line: 716
+      end_line: 716
+      existing_code: |
+                        if (self._test_authz == authz) and norm_requested_path.startswith(norm_path):
+      improved_code: |
+                        if (self._test_authz == authz) and (norm_path == '/' or norm_requested_path == norm_path or norm_requested_path.startswith(norm_path.rstrip('/') + '/')):
+  security_concerns: |
+    Authorization bypass: scope path matching is reduced to a plain `startswith` check with no path-segment boundary. A token scoped to `read:/foo` is accepted for `/foobar` or `/foo-private/file`, so a holder of a narrowly scoped token can access sibling paths that share the prefix. This reverses the earlier hardening that the removed `_scope_path_matches` helper provided.

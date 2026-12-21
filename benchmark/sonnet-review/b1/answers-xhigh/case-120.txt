@@ -1,0 +1,42 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Illuminate/View/ComponentAttributeBag.php
+      issue_header: |
+        Unescaped Output
+      issue_content: |
+        Removing the loop that resolves `AppendableAttributeValue` defaults leaves unresolved defaults in the bag as raw objects. This happens whenever the caller did not pass that attribute, because the escaped `resolveAppendableAttributeDefault` call in the `mapWithKeys` callback only runs when the attribute is present. `shouldEscapeAttributeValue` skips objects, and the bag later casts the object to a string, so the value is rendered without escaping. For example, `$attributes->merge(['data-x' => $attributes->prepends($untrusted)])` with no `data-x` passed emits `"`, `<` and `>` unescaped, which allows attribute injection or XSS. `get('data-x')` and similar accessors also return an `AppendableAttributeValue` object instead of a string.
+      start_line: 269
+      end_line: 269
+      existing_code: |
+                return new static(array_merge($attributeDefaults, $attributes));
+      improved_code: |
+                foreach ($attributeDefaults as $key => $value) {
+                    if ($value instanceof AppendableAttributeValue) {
+                        $attributeDefaults[$key] = $this->resolveAppendableAttributeDefault($attributeDefaults, $key, $escape);
+                    }
+                }
+
+                return new static(array_merge($attributeDefaults, $attributes));
+    - relevant_file: |
+        src/Illuminate/View/ComponentAttributeBag.php
+      issue_header: |
+        Escaping Regression
+      issue_content: |
+        `shouldEscapeAttributeValue` now returns false for every object, not only `Htmlable`. When `$escape` is true, `Stringable`, `DeferringDisplayableValue` and `BackedEnum` defaults used to go through `e()` and were escaped or converted. Now they are stored as raw objects and rendered unescaped when cast to a string. For example, `$attributes->merge(['title' => Str::of($userInput)])` now emits unescaped HTML. A `BackedEnum` default has no string cast and would fail at render time. Restrict the skip to `Htmlable` and `AppendableAttributeValue`, which is what the removed code did.
+      start_line: 285
+      end_line: 287
+      existing_code: |
+                return ! is_object($value) &&
+                       ! is_null($value) &&
+                       ! is_bool($value);
+      improved_code: |
+                return ! is_null($value) &&
+                       ! is_bool($value) &&
+                       ! $value instanceof Htmlable &&
+                       ! $value instanceof AppendableAttributeValue;
+  security_concerns: |
+    Cross-site scripting (XSS): `ComponentAttributeBag::merge()` no longer escapes unresolved `AppendableAttributeValue` defaults or non-`Htmlable` objects such as `Stringable` values. The bag is rendered without further escaping, so untrusted data passed as `$attributes->prepends($untrusted)` (when the attribute is not supplied) or as a `Stringable` default can break out of the attribute and inject markup or event handlers.

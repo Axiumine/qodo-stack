@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "With an empty array the loop condition `start < items.length` at import.ts line 11 is false, so no SQL is built, as the remark itself admits."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "repository.ts line 25 filters only on `created_at < $2` while sorting by created_at and id, and the import gives all rows the same created_at, so rows after the first page are skipped."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "cursor.ts line 9 normalises to the same instant, so a different text form does not change the comparison, and nothing shown proves a createdAt format that would break."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "import.ts line 9 stamps every imported row with one `importedAt` value instead of a per-row now(), which together with the `created_at < cursor` filter makes the feed skip imported rows."}
+]

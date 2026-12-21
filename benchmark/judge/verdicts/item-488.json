@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The event id is the idempotency key by design and a repeated id is answered with `applied: false`; a producer that gives two events one id is an assumed error."},
+  {"id": "R02", "verdict": "STYLE", "reason": "It asks for a more detailed error message than the status code at ledgerClient.ts lines 73-80 and names no wrong behaviour."}
+]

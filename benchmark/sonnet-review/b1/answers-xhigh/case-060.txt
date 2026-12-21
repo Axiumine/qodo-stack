@@ -1,0 +1,57 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        lib/parsers/binary_parser.js
+      issue_header: |
+        Code Injection
+      issue_content: |
+        `timezone` is interpolated into the generated parser source without escaping (the PR removes `helpers.srcEscape`). The source is compiled into a function at runtime. `timezone` comes from the connection or query options. If any part of it is attacker-influenced, a value containing a quote, for example `'); require('child_process').execSync('...'); //`, breaks out of the string literal and runs arbitrary code in the application process the first time a DATE, DATETIME or TIMESTAMP column is parsed with the binary protocol (prepared statements). Keep the escaping.
+      start_line: 47
+      end_line: 47
+      existing_code: |
+        return `packet.readDateTime('${timezone}');`;
+      improved_code: |
+        return `packet.readDateTime(${helpers.srcEscape(timezone)});`;
+    - relevant_file: |
+        lib/parsers/text_parser.js
+      issue_header: |
+        Code Injection
+      issue_content: |
+        For DATE columns, `timezone` is placed inside a single-quoted literal in the generated parser code without `helpers.srcEscape`. A `timezone` option containing `'` can terminate the literal and inject arbitrary JavaScript into the compiled row parser. This runs on the first text-protocol query that returns a DATE column. This is exploitable whenever the timezone value is not fully trusted.
+      start_line: 51
+      end_line: 51
+      existing_code: |
+        return `packet.parseDate('${timezone}')`;
+      improved_code: |
+        return `packet.parseDate(${helpers.srcEscape(timezone)})`;
+    - relevant_file: |
+        lib/parsers/text_parser.js
+      issue_header: |
+        Code Injection
+      issue_content: |
+        The same unescaped `timezone` interpolation was introduced for DATETIME and TIMESTAMP columns. A crafted `timezone` value breaks out of the string literal and executes as code in the generated parser, so it needs the same `helpers.srcEscape` call.
+      start_line: 57
+      end_line: 57
+      existing_code: |
+        return `packet.parseDateTime('${timezone}')`;
+      improved_code: |
+        return `packet.parseDateTime(${helpers.srcEscape(timezone)})`;
+    - relevant_file: |
+        lib/parsers/binary_parser.js
+      issue_header: |
+        Hardening Regression
+      issue_content: |
+        `field.decimals` comes from server-sent column metadata and is now inserted into the generated code without the previous `parseInt(..., 10)` coercion. It is normally a small integer. The coercion guaranteed the generated expression stayed numeric even if the field metadata is unexpected or malformed, for example from a rogue server. Dropping it removes that guard for no benefit.
+      start_line: 45
+      end_line: 45
+      existing_code: |
+        return `packet.readDateTimeString(${field.decimals});`;
+      improved_code: |
+        return `packet.readDateTimeString(${parseInt(field.decimals, 10)});`;
+  security_concerns: |
+    Code injection: the generated row-parser source now embeds `timezone` as `'${timezone}'` in `lib/parsers/binary_parser.js` (`readDateTime`) and `lib/parsers/text_parser.js` (`parseDate`, `parseDateTime`) without `helpers.srcEscape`. The parser source is compiled and executed at runtime. A `timezone` value containing a single quote, for example `'); process.exit(); //`, can inject and run arbitrary JavaScript in the Node.js process whenever the option is influenced by untrusted input. `field.decimals` is also interpolated without `parseInt`, which weakens the same defense for server-supplied column metadata.
+```

@@ -1,0 +1,6 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "If the device passcode is removed after the lock was enabled, authenticateAsync at App.tsx line 79 always fails and Settings is behind the lock, so the user stays locked out, a real but unlikely case."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "Non-retryable errors such as not_enrolled fall into the generic message at lines 82-83 with no way out, which needs a device whose screen lock was removed."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "The user has just authenticated in toggleLock when the listener fires, and locking only after two minutes in the background is the designed and tested behaviour of shouldLock."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "No userInterfaceStyle is set in the shown app.json, and Expo then forces the light appearance, so the default text colour stays dark on the white overlay."}
+]

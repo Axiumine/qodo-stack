@@ -1,0 +1,72 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_BUG",
+  "reason": "payload.aud?.includes(config.auth.audience) (line 31) is a substring match when aud is a string, so aud 'billing-api-evil' is accepted."
+ },
+ {
+  "id": "R02",
+  "verdict": "NOT_A_BUG",
+  "reason": "Returning the failure reason code is the deliberate purpose of the new TokenError codes; exposing which check failed does not enable forgery without the signing key."
+ },
+ {
+  "id": "R03",
+  "verdict": "STYLE",
+  "reason": "Declaring req.user as non-optional is a common typing choice; the diff shows no handler that reads req.user without requireAuth, so this is a typing preference."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "Line 31 uses includes on a string aud, giving substring matching so a token for another service is accepted."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_BUG",
+  "reason": "String.prototype.includes on a string aud (line 31) accepts 'billing-api-internal' for audience 'billing-api'; a non-string aud also throws TypeError."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_MINOR",
+  "reason": "decode (10-15) maps every non-expiry error, including JsonWebTokenError and NotBeforeError, to invalid_signature, so 'malformed' is rarely produced; only the reason label is wrong."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_BUG",
+  "reason": "payload.aud.includes on a string aud is substring matching, so 'my-billing-api' passes for 'billing-api' (line 31)."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_MINOR",
+  "reason": "Garbage or unparseable tokens are reported as invalid_signature (lines 10-15) rather than malformed, which only misleads the reason code."
+ },
+ {
+  "id": "R09",
+  "verdict": "NOT_A_BUG",
+  "reason": "OAuth scope is a space-delimited string by spec; the array/'scopes' variants are speculation about issuers not shown, and the old code did not read scopes at all."
+ },
+ {
+  "id": "R10",
+  "verdict": "NOT_A_BUG",
+  "reason": "TypeScript narrows payload.aud to non-undefined after the throw on !payload.aud?.includes(...), so [payload.aud] at line 41 is string[] and compiles."
+ },
+ {
+  "id": "R11",
+  "verdict": "NOT_A_BUG",
+  "reason": "scopesOf (22-24) checks typeof payload.scope === 'string' and returns [] otherwise, so undefined/null scope is handled."
+ },
+ {
+  "id": "R12",
+  "verdict": "REAL_MINOR",
+  "reason": "Lines 10-15 collapse JsonWebTokenError and NotBeforeError into invalid_signature, producing a misleading reason code with low impact."
+ },
+ {
+  "id": "R13",
+  "verdict": "REAL_BUG",
+  "reason": "'billing-api-v2'.includes('billing-api') is true, so a string aud passes the check at lines 31-33 although it names a different audience."
+ },
+ {
+  "id": "R14",
+  "verdict": "REAL_BUG",
+  "reason": "The substring match on a string aud (line 31) regresses the exact comparison that jwt.verify's audience option performed before."
+ }
+]

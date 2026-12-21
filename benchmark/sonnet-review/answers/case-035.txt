@@ -1,0 +1,25 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        reports/export_invoices.py
+      issue_header: |
+        Stale Chunks
+      issue_content: |
+        This applies when `target_dir` is reused between exports. If a later run produces fewer chunks (a smaller dump, more skipped statuses, a larger `chunk_size`, or no rows at all), the higher-numbered `invoices-NNN.csv` files from the earlier run remain next to the new ones. An accounting import that reads the whole directory would then load outdated or duplicate invoices.
+      start_line: 42
+      end_line: 43
+      existing_code: |
+        target_dir.mkdir(parents=True, exist_ok=True)
+        written: list[Path] = []
+      improved_code: |
+        target_dir.mkdir(parents=True, exist_ok=True)
+        for stale in target_dir.glob("invoices-*.csv"):
+            stale.unlink()
+        written: list[Path] = []
+  security_concerns: |
+    No
+```

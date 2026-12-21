@@ -1,0 +1,112 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_MINOR",
+  "reason": "Lines 36-41 insert the membership and then call markAccepted as separate statements with no transaction; a failure between them leaves the invite pending (retry can insert a duplicate); the old code had the same shape."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_MINOR",
+  "reason": "orgs[0].plan is read with no guard (lines 28-29); if the invitation's org row is missing the query returns zero rows and a TypeError becomes a 500; real gap but needs orphan data."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_MINOR",
+  "reason": "orgs[0].plan is read with no guard (lines 28-29); if the invitation's org row is missing the query returns zero rows and a TypeError becomes a 500; real gap but needs orphan data. The unknown-plan side claim is the same gap as R09."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_MINOR",
+  "reason": "Lines 36-41 insert the membership and then call markAccepted as separate statements with no transaction; a failure between them leaves the invite pending (retry can insert a duplicate); the old code had the same shape."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_MINOR",
+  "reason": "Lines 36-41 insert the membership and then call markAccepted as separate statements with no transaction; a failure between them leaves the invite pending (retry can insert a duplicate); the old code had the same shape."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_MINOR",
+  "reason": "orgs[0].plan is read with no guard (lines 28-29); if the invitation's org row is missing the query returns zero rows and a TypeError becomes a 500; real gap but needs orphan data."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_MINOR",
+  "reason": "orgs[0].plan is read with no guard (lines 28-29); if the invitation's org row is missing the query returns zero rows and a TypeError becomes a 500; real gap but needs orphan data."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_MINOR",
+  "reason": "orgs[0].plan is read with no guard (lines 28-29); if the invitation's org row is missing the query returns zero rows and a TypeError becomes a 500; real gap but needs orphan data."
+ },
+ {
+  "id": "R09",
+  "verdict": "REAL_MINOR",
+  "reason": "SEAT_LIMITS[plan] returns undefined for a plan value outside the map, and seatsUsed >= undefined is false, so the limit silently passes; real gap but needs a DB plan value outside the Plan type."
+ },
+ {
+  "id": "R10",
+  "verdict": "REAL_MINOR",
+  "reason": "orgs[0].plan is read with no guard (lines 28-29); if the invitation's org row is missing the query returns zero rows and a TypeError becomes a 500; real gap but needs orphan data."
+ },
+ {
+  "id": "R11",
+  "verdict": "NOT_A_BUG",
+  "reason": "count(*)::int is never negative and the check at line 31 rejects at the limit, so seatsUsed + 1 cannot exceed seatLimit in a single call; no concrete failure."
+ },
+ {
+  "id": "R12",
+  "verdict": "REAL_BUG",
+  "reason": "countMembers (line 30), the limit check and the INSERT (line 36) run without a transaction or lock, so two concurrent accepts for the last seat both pass and exceed the plan's seat limit."
+ },
+ {
+  "id": "R13",
+  "verdict": "REAL_MINOR",
+  "reason": "orgs[0].plan is read with no guard (lines 28-29); if the invitation's org row is missing the query returns zero rows and a TypeError becomes a 500; real gap but needs orphan data."
+ },
+ {
+  "id": "R14",
+  "verdict": "REAL_MINOR",
+  "reason": "The INSERT at lines 36-40 has no already-a-member guard, so an existing member accepting an invitation can get a duplicate membership row and use an extra seat (no unique constraint shown)."
+ },
+ {
+  "id": "R15",
+  "verdict": "REAL_MINOR",
+  "reason": "SEAT_LIMITS[plan] returns undefined for a plan value outside the map, and seatsUsed >= undefined is false, so the limit silently passes; real gap but needs a DB plan value outside the Plan type."
+ },
+ {
+  "id": "R16",
+  "verdict": "REAL_BUG",
+  "reason": "countMembers (line 30), the limit check and the INSERT (line 36) run without a transaction or lock, so two concurrent accepts for the last seat both pass and exceed the plan's seat limit."
+ },
+ {
+  "id": "R17",
+  "verdict": "REAL_MINOR",
+  "reason": "Lines 36-41 insert the membership and then call markAccepted as separate statements with no transaction; a failure between them leaves the invite pending (retry can insert a duplicate); the old code had the same shape."
+ },
+ {
+  "id": "R18",
+  "verdict": "REAL_MINOR",
+  "reason": "orgs[0].plan is read with no guard (lines 28-29); if the invitation's org row is missing the query returns zero rows and a TypeError becomes a 500; real gap but needs orphan data."
+ },
+ {
+  "id": "R19",
+  "verdict": "REAL_MINOR",
+  "reason": "The INSERT at lines 36-40 has no already-a-member guard, so an existing member accepting an invitation can get a duplicate membership row and use an extra seat (no unique constraint shown)."
+ },
+ {
+  "id": "R20",
+  "verdict": "REAL_BUG",
+  "reason": "countMembers (line 30), the limit check and the INSERT (line 36) run without a transaction or lock, so two concurrent accepts for the last seat both pass and exceed the plan's seat limit."
+ },
+ {
+  "id": "R21",
+  "verdict": "REAL_BUG",
+  "reason": "countMembers (line 30), the limit check and the INSERT (line 36) run without a transaction or lock, so two concurrent accepts for the last seat both pass and exceed the plan's seat limit."
+ },
+ {
+  "id": "R22",
+  "verdict": "REAL_BUG",
+  "reason": "countMembers (line 30), the limit check and the INSERT (line 36) run without a transaction or lock, so two concurrent accepts for the last seat both pass and exceed the plan's seat limit."
+ }
+]

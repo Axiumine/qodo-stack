@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "Lines 100-102 now interpolate message.type, message.id and message.retry raw into the stream after the removed sanitize() that stripped CR/LF, so a value containing newlines can end the field or event and inject fields or fake events."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Same defect: the removed sanitize() previously stripped [\\r\\n] from type/id/retry, and lines 100-102 now write them unescaped, allowing SSE frame/field injection."}
+]

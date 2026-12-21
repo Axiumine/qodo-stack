@@ -1,0 +1,33 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/astro/src/vite-plugin-astro-server/plugin.ts
+      issue_header: |
+        Cache Invalidation
+      issue_content: |
+        The version check reads `config.version`, but the version is now written to `config.workspace.version`. For every config this code writes, `config.version` is `undefined`, so the cache is always treated as outdated. Each request to this endpoint rewrites the file with a new `uuid`, so the workspace identity never stays stable.
+      start_line: 168
+      end_line: 168
+      existing_code: |
+        						if (config.version !== pluginVersion) throw new Error('Cached config is outdated.');
+      improved_code: |
+        						if (config.workspace?.version !== pluginVersion) throw new Error('Cached config is outdated.');
+    - relevant_file: |
+        packages/internal-helpers/src/path.ts
+      issue_header: |
+        Regression
+      issue_content: |
+        The new regex drops the `\/\/` alternative, so protocol-relative URLs such as `//example.com/image.png` now return `false` from `isRemotePath`. Callers will treat these remote resources as local paths.
+      start_line: 195
+      end_line: 195
+      existing_code: |
+        	return /^(?:http|ftp|https|ws):?\/\//.test(src) || src.startsWith('data:');
+      improved_code: |
+        	return /^(?:(?:http|ftp|https|ws):?\/\/|\/\/)/.test(src) || src.startsWith('data:');
+  security_concerns: |
+    Remote URL check bypass: `isRemotePath` no longer recognizes protocol-relative URLs, so an input like `//attacker.example/x` is classified as local. Any caller that relies on this function to apply remote-host restrictions (e.g. an allowed-domains check) would skip them for such input. The callers are not visible in this diff, so the actual exposure is unconfirmed.
+```

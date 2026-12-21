@@ -1,0 +1,29 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/unpack.ts
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The PR removes the check that rejects a linkpath with a `..` after a named path part (for example `a/../../x`). Only the lexical result of `path.posix.normalize` is checked now. If `a` is an earlier symlink, the `..` is resolved from the symlink's target and not from `a`'s parent. A malicious tar can create a symlink or hardlink that escapes the extraction directory while the lexical check passes. This reopens the symlink path-traversal hole that the removed code closed.
+      start_line: 279
+      end_line: 285
+    - relevant_file: |
+        src/unpack.ts
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `entryDir` is now computed from the raw `entry.path` without normalizing it first. For an entry like `x/.` or `x/../y/.`, `dirname` returns the wrong directory (`x` instead of the parent of the link that is created). The resolved link target is then computed against the wrong base, so the escape check can pass or fail incorrectly. This also reverts the earlier fix.
+      start_line: 282
+      end_line: 282
+      existing_code: |
+        const entryDir = path.posix.dirname(entry.path)
+      improved_code: |
+        const entryDir = path.posix.dirname(path.posix.normalize(entry.path))
+  security_concerns: |
+    Path traversal via symlink: removing the `'..' after a path portion` check, and the normalization of `entry.path`, lets a crafted archive link point outside the extraction root. For example, an entry `a` is a symlink to `dir`, followed by a link entry whose linkpath is `a/../../etc/passwd`. The lexical check passes, but on the filesystem it resolves outside the target directory.
+```

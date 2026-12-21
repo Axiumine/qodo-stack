@@ -1,0 +1,14 @@
+[
+{"id":"R01","verdict":"REAL_BUG","reason":"decode_state runs pickle.loads on the base64 `state` hidden field posted by the client, so a crafted payload executes arbitrary code on the server."},
+{"id":"R02","verdict":"REAL_BUG","reason":"pickle.loads at line 28 deserializes client-supplied form data and the isinstance check at line 29 only runs after any malicious __reduce__ code has already executed."},
+{"id":"R03","verdict":"NOT_A_BUG","reason":"binascii.Error is a subclass of ValueError, so the `except (KeyError, ValueError)` at line 19 already catches malformed base64 and returns 400."},
+{"id":"R04","verdict":"REAL_BUG","reason":"decode_state calls pickle.loads on the attacker-controlled `state` field for POST /checkout/shipping and /confirm, giving remote code execution before the isinstance check, a regression from the old JSON format."},
+{"id":"R05","verdict":"REAL_MINOR","reason":"Valid base64 holding a truncated or corrupt pickle raises UnpicklingError or EOFError, which are not ValueError and escape `except (KeyError, ValueError)`, giving a 500 instead of 400, but only for corrupt or tampered state."},
+{"id":"R06","verdict":"REAL_BUG","reason":"encode_state and decode_state use pickle on a client-visible hidden field, so tampered state data executes code on deserialization."},
+{"id":"R07","verdict":"NOT_A_BUG","reason":"wtforms SelectField validates the submitted value against its choices by default (pre_validate raises 'Not a valid choice'), so the claimed missing validation does not exist."},
+{"id":"R08","verdict":"REAL_BUG","reason":"pickle.loads on the request.form['state'] value allows arbitrary code execution before the isinstance check on the next line, and the old implementation used safe JSON."},
+{"id":"R09","verdict":"NOT_A_BUG","reason":"SelectField rejects an empty or missing value as not in choices, and form.data always contains the country key, so the shipping view cannot hit a KeyError this way."},
+{"id":"R10","verdict":"REAL_BUG","reason":"pickle.loads at line 28 on the hidden `state` field lets a crafted payload run code before the isinstance check at line 29, and the old JSON format did not have this."},
+{"id":"R11","verdict":"REAL_MINOR","reason":"The hidden state holding shipping_cost and the address is unsigned and trusted by /confirm, so it can be tampered with, but the exact country-edit scenario gives no gain over choosing that country at step 1 and the shown summary comes from the same state."},
+{"id":"R12","verdict":"NOT_A_BUG","reason":"_load_state catches the ValueError, logs it and calls abort(400), so the client does get a 400 response; the remark's claim that the user is not informed is wrong."}
+]

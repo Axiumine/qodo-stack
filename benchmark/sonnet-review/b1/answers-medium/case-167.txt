@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/gates.yml
+      issue_header: |
+        Fail-open gate detection
+      issue_content: |
+        The `has` helper fails silently, so a gate can be skipped while the required `gates` check still passes. If `node -p` errors, for example because `package.json` has no `scripts` object or cannot be parsed, `$(has ...)` prints nothing. The step then writes `lint=`, `typecheck=` and `mutation=` with empty values. The later `if: ... == 'true'` conditions all evaluate false, so lint, typecheck and mutation are skipped with no error. For a required status check, a gate that cannot be evaluated should fail the job, not skip it. Add `set -e` and make `has` tolerate only a missing `scripts` key.
+      start_line: 89
+      end_line: 89
+      existing_code: |
+        has() { node -p "Boolean(require('./package.json').scripts['$1'])"; }
+      improved_code: |
+        has() { node -p "Boolean((require('./package.json').scripts || {})['$1'])"; }
+  security_concerns: |
+    No
+```

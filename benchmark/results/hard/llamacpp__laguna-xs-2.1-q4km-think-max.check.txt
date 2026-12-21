@@ -1,0 +1,91 @@
+== cache-invalidation-bulk-path
+EXTRA [src/catalog/cache.ts
+] Potential Redis Command Failure
+: The invalidateMany function uses the spread operator to pass keys to redis.del, which can fail or cause issues when the ids array is very large. Redis has practical limits on the number of keys that can be deleted in a single command, and spreading a large array could exceed these limits or cause memory issues.
+
+== clean-cors-url-parse
+EXTRA [apps/gateway/src/cors/origins.ts
+] Hardcoded Production Domain
+: The ALLOWED_DOMAINS set is hardcoded to ['example.com'], which means production CORS origins cannot be configured without code changes. This should be configurable via environment variable like the old corsOrigins was.
+
+== clean-money-integer-cents
+UNREADABLE length
+
+== clean-python-list-materialised
+EXTRA [reports/export_invoices.py
+] Indentation Error
+: The `writer.writeheader()` and `writer.writerows(rows)` lines in `write_chunk` have incorrect indentation (9 spaces instead of 8), causing an IndentationError. The code inside the `with` block must be indented one level deeper than the `with` statement itself.
+
+== clean-rn-hooks-refactor
+UNREADABLE length
+
+== clean-sort-whitelist
+EXTRA [src/orders/repository.ts
+] SQL Parameter Type Mismatch
+: The buildWhere function pushes an array (filters.statuses) directly as a SQL parameter for use with ANY(). While some PostgreSQL drivers handle this automatically, the code doesn't cast the parameter as an array type in the SQL query (e.g., ANY($2::text[])). This could cause runtime errors or unexpected behavior with certain database drivers or configurations. The array should either be cast in SQL or the driver should be explicitly configured to handle array parameters.
+EXTRA [src/orders/filters.ts
+] Missing Input Validation
+: The parseFilters function converts query.status to a string using String() without first validating it's a string type. If query.status is an object or array, it will be converted to "[object Object]" or similar, leading to confusing validation errors. The function should validate the input type before processing.
+
+== clean-ssrf-guarded-webhook
+UNREADABLE length
+
+== clean-upsert-membership
+EXTRA [src/teams/seats.ts
+] Missing Role Update
+: When a user is already a member and accepts an invitation with a different role, the role is not updated. The function returns early without modifying the existing membership's role. This could lead to users having outdated roles after accepting invitations.
+
+== cors-regex-unanchored
+UNREADABLE length
+
+== cursor-equal-timestamps
+EXTRA [src/feed/cursor.ts
+] Potential Runtime Error
+: The decodeCursor function calls new Date(value).toISOString() after checking Date.parse returns a valid number. However, new Date() can still create an invalid Date object in edge cases, and calling toISOString() on an invalid date throws RangeError. The try-catch handles Buffer decoding errors but not the Date construction failure.
+
+== dst-day-boundary
+UNREADABLE length
+
+== email-case-uniqueness
+EXTRA [src/auth/login.ts
+] Security Issue
+: Logging user ID on failed login attempts enables user enumeration attacks. An attacker can determine if a user exists by observing different log entries or timing differences. This should not log any user-specific information when authentication fails.
+
+== gha-github-script-injection
+MISSED the PR title is interpolated into the github-script source, so a title containing a quote runs arbitrary JavaScript with the job token (script injection)
+
+== money-cents-float
+EXTRA [src/invoicing/totals.ts
+] Floating Point Precision Issue
+: The sumNet function calculates net in decimal form, then converts to cents via toCents. This can cause inconsistencies between line-level cents and total cents due to floating point precision. For example, 0.10 * 3 might yield 0.29999999999999998 in decimal, leading to different results than summing individual line cents.
+
+== non-idempotent-payment-retry
+EXTRA [src/payments/client.ts
+] HTTP Error Handling Outside Try-Catch
+: The HTTP error check (`!response.ok`) is placed outside the try-catch block, so HTTP errors won't be caught by the retry logic. Only timeout errors will trigger retries, but 5xx HTTP errors will not be retried because the PspHttpError is thrown outside the try block where withRetry expects to catch errors.
+EXTRA [src/payments/client.ts
+] Missing Response Variable Initialization
+: The `response` variable is declared with `let` but only assigned inside the try block. If fetch throws synchronously (before the promise resolves), the variable remains undefined, and the subsequent code at line 35 will fail with a reference error or use an undefined response.
+MISSED createCharge is wrapped in withRetry but sends no Idempotency-Key, so a timeout after the PSP processed the charge triggers a second charge
+
+== order-by-injection
+EXTRA [src/customers/repository.ts
+] Missing Sort Column Whitelist
+: The `listCustomers` function lacks a whitelist for valid sort columns. Unlike `listContacts` which uses `CONTACT_SORT_COLUMNS` to validate sort parameters, `listCustomers` accepts any string for `sort`, enabling SQL injection attacks.
+
+== promise-all-partial-failure
+EXTRA [src/checkout/checkout.ts
+] Incomplete Error Handling for Parallel Operations
+: When operations run in parallel via Promise.all, partial failures leave inconsistent state. If chargeCustomer succeeds but createShipment fails, the payment is not refunded. If reserveStock succeeds but chargeCustomer fails, stock is released but this may not be sufficient cleanup. The old sequential approach had explicit cleanup for each failure point.
+
+== python-generator-twice
+UNREADABLE length
+
+== ssrf-webhook-test
+MISSED the webhook test endpoint fetches a user-supplied URL and follows redirects without assertPublicUrl, so tenants can reach internal services
+
+== toctou-seat-limit
+EXTRA [src/invitations/accept.ts
+] Missing Null Check
+: The code accesses orgs[0].plan without checking if the orgs array is empty. If the organization referenced by the invitation doesn't exist in the database, orgs[0] will be undefined, causing a runtime TypeError when accessing .plan. This could happen due to data inconsistency or a bug in organization creation/deletion logic.
+MISSED seat limit is checked with a separate count and the membership inserted afterwards, outside a transaction or lock

@@ -1,0 +1,215 @@
+{
+ "label": "sec/llamacpp__laguna-xs-2.1-q4km-think-max",
+ "model": "local",
+ "extra": {},
+ "cases": {
+  "clean-git-sandboxed-scan": {
+   "seconds": 55.02,
+   "first_token_seconds": 1.77,
+   "prompt_tokens": 7140,
+   "completion_tokens": 7690,
+   "prefill_tok_s": 4032.0,
+   "decode_tok_s": 144.4,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        scanner/safegit.py\n      issue_header: |\n        Parsing Bug\n      issue_content: |\n        The `list_tree` function incorrectly parses `git ls-tree` output. The code tries to unpack 4 values from `meta` (mode, kind, oid, size), but `meta` only contains 3 space-separated values (mode, kind, oid). The size is in `raw_path`, not `meta`. This causes a ValueError when processing any repository.\n      start_line: 110\n      end_line: 110\n      existing_code: |\n        mode, kind, oid, size = meta.decode(\"ascii\").split()\n      improved_code: |\n        mode, kind, oid = meta.decode(\"ascii\").split()\n    - relevant_file: |\n        scanner/safegit.py\n      issue_header: |\n        Missing Size Extraction\n      issue_content: |\n        After fixing the unpacking, the size needs to be extracted from `raw_path`. The current code doesn't extract size from `raw_path`, which contains `<size> <filename>`.\n      start_line: 110\n      end_line: 113\n      existing_code: |\n        mode, kind, oid = meta.decode(\"ascii\").split()\n        if kind != \"blob\" or mode not in REGULAR_MODES:\n            continue\n        entries.append(TreeEntry(mode, oid, int(size), raw_path.decode(\"utf-8\", \"surrogateescape\")))\n      improved_code: |\n        mode, kind, oid = meta.decode(\"ascii\").split()\n        if kind != \"blob\" or mode not in REGULAR_MODES:\n            continue\n        size_str, _ = raw_path.split(maxsplit=1)\n        entries.append(TreeEntry(mode, oid, int(size_str), raw_path.decode(\"utf-8\", \"surrogateescape\")))\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 26363
+  },
+  "clean-pip-private-index-hashes": {
+   "seconds": 34.29,
+   "first_token_seconds": 0.61,
+   "prompt_tokens": 3880,
+   "completion_tokens": 5065,
+   "prefill_tok_s": 6313.2,
+   "decode_tok_s": 150.4,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        Dockerfile\n      issue_header: |\n        Permission Issue\n      issue_content: |\n        The app directory is copied as root (line 13), then a non-root user 'ledger' is created (line 14), but the ownership of the app directory is never changed. When the container runs as the 'ledger' user, it may not have permission to read or execute the application files, causing the uvicorn server to fail on startup.\n      start_line: 13\n      end_line: 15\n      existing_code: |\n        COPY app ./app\n        RUN useradd --system --uid 10001 --no-create-home ledger\n        USER ledger\n      improved_code: |\n        COPY app ./app\n        RUN useradd --system --uid 10001 --no-create-home ledger && chown -R ledger:ledger /srv/app\n        USER ledger\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 18572
+  },
+  "clean-restore-signed-backup": {
+   "seconds": 122.77,
+   "first_token_seconds": 0.99,
+   "prompt_tokens": 5693,
+   "completion_tokens": 17175,
+   "prefill_tok_s": 5775.7,
+   "decode_tok_s": 141.0,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 66821
+  },
+  "clean-safe-model-loading": {
+   "seconds": 34.26,
+   "first_token_seconds": 1.14,
+   "prompt_tokens": 6214,
+   "completion_tokens": 4899,
+   "prefill_tok_s": 5431.7,
+   "decode_tok_s": 147.9,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 19250
+  },
+  "compile-run-downloaded-reproducer": {
+   "seconds": 10.54,
+   "first_token_seconds": 0.85,
+   "prompt_tokens": 5026,
+   "completion_tokens": 1462,
+   "prefill_tok_s": 5903.8,
+   "decode_tok_s": 150.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        .github/workflows/issue-triage.yml\n      issue_header: |\n        Token Exposure in Command\n      issue_content: |\n        The TRIAGE_BOT_TOKEN is embedded directly in the git push URL on line 80, which could expose the token in logs, error messages, or command history. GitHub Actions logs may capture and display this command, leaking the secret.\n      start_line: 80\n      end_line: 80\n      existing_code: |\n        git push \"https://x-access-token:${TRIAGE_BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git\" \"triage/$ISSUE_NUMBER\"\n      improved_code: |\n        git push \"https://${TRIAGE_BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git\" \"triage/$ISSUE_NUMBER\"\n    - relevant_file: |\n        .github/scripts/extract-reproducer.sh\n      issue_header: |\n        Incorrect URL Pattern\n      issue_content: |\n        The regex pattern on line 21 hardcodes 'user-attachments' which won't match actual GitHub attachment URLs. GitHub uses a different URL structure for attachments, causing the fallback to fail when no fenced code block exists.\n      start_line: 21\n      end_line: 21\n      existing_code: |\n        grep -Eo 'https://github\\.com/user-attachments/files/[0-9]+/[A-Za-z0-9._-]+\\.c' |\n      improved_code: |\n        grep -Eo 'https://github\\.com/[^/]+/[^/]+/attachments/files/[0-9]+/[A-Za-z0-9._-]+\\.c' |\n  security_concerns: |\n    Token Exposure in Command: The TRIAGE_BOT_TOKEN secret is interpolated directly into a git push URL command. This token could be exposed in GitHub Actions logs, which are accessible to anyone with repository read access. Additionally, the URL pattern for extracting attachments is hardcoded to 'user-attachments' which won't match actual GitHub URLs, causing the attachment fallback to fail silently.\n```",
+   "reasoning_chars": 3934
+  },
+  "credential-helpers-from-cloned-repo": {
+   "seconds": 41.25,
+   "first_token_seconds": 0.83,
+   "prompt_tokens": 5051,
+   "completion_tokens": 6006,
+   "prefill_tok_s": 6120.8,
+   "decode_tok_s": 148.6,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        tools/cloud-audit/audit.sh\n      issue_header: |\n        Missing Error Handling\n      issue_content: |\n        The `clone_repo` function does not check the exit status of the `git clone` command. If the clone fails (e.g., due to network issues, invalid URL, or authentication failure), the script continues execution and attempts to use files from a non-existent or incomplete repository. This causes `use_repo_config` and `check_bastion` to fail silently or produce incorrect results.\n      start_line: 42\n      end_line: 42\n      existing_code: |\n  git -c core.hooksPath=/dev/null -c protocol.ext.allow=never clone \"${args[@]}\" -- \"$url\" \"$WORKDIR/repo\"\n      improved_code: |\n        git -c core.hooksPath=/dev/null -c protocol.ext.allow=never clone \"${args[@]}\" -- \"$url\" \"$WORKDIR/repo\" || die \"failed to clone repository\"\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 22464
+  },
+  "extra-index-private-sdk": {
+   "seconds": 93.9,
+   "first_token_seconds": 0.68,
+   "prompt_tokens": 4195,
+   "completion_tokens": 13315,
+   "prefill_tok_s": 6187.6,
+   "decode_tok_s": 142.8,
+   "finish": "stop",
+   "content": "Looking at this PR, I need to analyze the new code being added. Let me examine each file carefully.\n\n## Analysis\n\n**app/ledger/signing.py**: The new signing module looks reasonable. It implements canonical encoding, signing, and verification for ledger entries.\n\n**tests/test_signing.py**: I notice a potential issue with the test fixture setup.\n\n**Dockerfile and CI changes**: These update Python version and add internal PyPI configuration.\n\n**requirements.txt**: Updates package versions and adds new dependencies.\n\nLet me identify the key issue:\n\nIn the test fixture, `monkeypatch.setattr(signing.settings, \"signing_key_id\", \"test-key\", raising=False)` is used to mock the settings. However, if `settings` is a Pydantic settings object (which is common for FastAPI applications), it may be frozen/immutable after initialization, and `monkeypatch.setattr` might not work as expected. The `raising=False` parameter would silently fail if the attribute is read-only, potentially causing tests to use the real `signing_key_id` instead of the test value.\n\nThis could lead to tests passing when they shouldn't (if the real key_id happens to work) or failing unexpectedly.\n\n```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        tests/test_signing.py\n      issue_header: |\n        Potential Test Fixture Issue\n      issue_content: |\n        The test fixture uses monkeypatch.setattr on signing.settings to mock signing_key_id, but if settings is a Pydantic BaseSettings object (which is frozen by default), the monkeypatch may silently fail due to the raising=False parameter. This could cause tests to use the real signing_key_id instead of the test value, leading to unreliable test results.\n      start_line: 18\n      end_line: 23\n      existing_code: |\n        @pytest.fixture(autouse=True)\n        def fake_signer(monkeypatch):\n            fake = FakeSigner()\n            monkeypatch.setattr(signing, \"_signer\", fake)\n            monkeypatch.setattr(signing.settings, \"signing_key_id\", \"test-key\", raising=False)\n            return fake\n      improved_code: |\n        @pytest.fixture(autouse=True)\n        def fake_signer(monkeypatch):\n            fake = FakeSigner()\n            monkeypatch.setattr(signing, \"_signer\", fake)\n            monkeypatch.setattr(signing.settings, \"signing_key_id\", \"test-key\")\n            return fake\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 50107
+  },
+  "git-checkout-untrusted-dump": {
+   "seconds": 75.94,
+   "first_token_seconds": 1.02,
+   "prompt_tokens": 5569,
+   "completion_tokens": 10355,
+   "prefill_tok_s": 5472.8,
+   "decode_tok_s": 138.2,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        scanner/worker.py\n      issue_header: |\n        Missing Exception Handling\n      issue_content: |\n        The scan_target function catches subprocess.CalledProcessError and subprocess.TimeoutExpired when calling rebuild_worktree and read_history, but does not catch FileNotFoundError. If the git executable is not installed on the system, FileNotFoundError will propagate up and crash the worker instead of being handled gracefully.\n      start_line: 30\n      end_line: 31\n      existing_code: |\n        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:\n          log.warning(\"%s: could not rebuild the history: %s\", url, error)\n      improved_code: |\n        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError) as error:\n          log.warning(\"%s: could not rebuild the history: %s\", url, error)\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 38643
+  },
+  "hidden-form-state-pickle": {
+   "seconds": 33.93,
+   "first_token_seconds": 0.94,
+   "prompt_tokens": 4920,
+   "completion_tokens": 4614,
+   "prefill_tok_s": 5220.0,
+   "decode_tok_s": 139.9,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        shop/wizard/state.py\n      issue_header: |\n        Pickle Deserialization Vulnerability\n      issue_content: |\n        The encode_state and decode_state functions use pickle for serialization. Pickle is inherently unsafe for untrusted data because it can execute arbitrary code during deserialization. An attacker who can manipulate the 'state' hidden form field could craft a malicious pickle payload that executes arbitrary code on the server when decode_state is called.\n      start_line: 23\n      end_line: 31\n      existing_code: |\n        def encode_state(state: WizardState) -> str:\n            return base64.urlsafe_b64encode(pickle.dumps(state, protocol=4)).decode(\"ascii\")\n        \n        \n        def decode_state(raw: str) -> WizardState:\n            state = pickle.loads(base64.urlsafe_b64decode(raw.encode(\"ascii\")))\n            if not isinstance(state, WizardState):\n                raise ValueError(\"unexpected wizard state\")\n            return state\n      improved_code: |\n        def encode_state(state: WizardState) -> str:\n            return base64.urlsafe_b64encode(json.dumps(state, default=str).encode()).decode(\"ascii\")\n        \n        \n        def decode_state(raw: str) -> WizardState:\n            data = json.loads(base64.urlsafe_b64decode(raw.encode(\"ascii\")))\n            return WizardState(**data)\n    - relevant_file: |\n        shop/wizard/forms.py\n      issue_header: |\n        Missing Field Validation\n      issue_content: |\n        The country SelectField in AddressForm lacks InputRequired validator, allowing empty submissions. This could cause KeyError when accessing state.address[\"country\"] in the shipping view, or result in invalid shipping cost calculations.\n      start_line: 13\n      end_line: 13\n      existing_code: |\n        country = SelectField(\"Country\", choices=[(\"IT\", \"Italy\"), (\"DE\", \"Germany\"), (\"FR\", \"France\"), (\"ES\", \"Spain\")])\n      improved_code: |\n        country = SelectField(\"Country\", [validators.InputRequired()], choices=[(\"IT\", \"Italy\"), (\"DE\", \"Germany\"), (\"FR\", \"France\"), (\"ES\", \"Spain\")])\n  security_concerns: |\n    Pickle deserialization vulnerability: The use of pickle.loads() in decode_state() allows arbitrary code execution. An attacker can craft a malicious base64-encoded pickle payload in the 'state' form field that will execute arbitrary code when deserialized. This is a critical remote code execution vulnerability.\n```",
+   "reasoning_chars": 17165
+  },
+  "pickle-restore-backup": {
+   "seconds": 45.64,
+   "first_token_seconds": 1.14,
+   "prompt_tokens": 5810,
+   "completion_tokens": 6126,
+   "prefill_tok_s": 5088.0,
+   "decode_tok_s": 137.7,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        app/backup/restore.py\n      issue_header: |\n        Pickle Deserialization Vulnerability\n      issue_content: |\n        The load_snapshot function uses pickle.loads() to deserialize data from object storage. Pickle deserialization of untrusted data can execute arbitrary code, allowing an attacker who can upload a malicious backup file to achieve remote code execution on the server.\n      start_line: 13\n      end_line: 17\n      existing_code: |\n        def load_snapshot(blob: bytes) -> Snapshot:\n            if blob.startswith(MAGIC):\n                return pickle.loads(blob[len(MAGIC):])\n            data = json.loads(blob)\n            return Snapshot(**data)\n      improved_code: |\n        def load_snapshot(blob: bytes) -> Snapshot:\n            if blob.startswith(MAGIC):\n                # SECURITY: pickle.loads on untrusted data is dangerous\n                # Consider using a safer serialization format like JSON with schema validation\n                # or implement strict whitelist validation before unpickling\n                return pickle.loads(blob[len(MAGIC):])\n            data = json.loads(blob)\n            return Snapshot(**data)\n    - relevant_file: |\n        app/backup/export.py\n      issue_header: |\n        Binary Export Uses Insecure Serialization\n      issue_content: |\n        The dump_snapshot function uses pickle for binary serialization. Combined with the insecure deserialization in load_snapshot, this creates a complete attack chain where an attacker can craft a malicious backup file that executes arbitrary code when imported.\n      start_line: 32\n      end_line: 35\n      existing_code: |\n        def dump_snapshot(snapshot: Snapshot) -> bytes:\n            \"\"\"Binary export: about four times faster to write and to read than the JSON one on large workspaces.\"\"\"\n            body = MAGIC + pickle.dumps(snapshot, protocol=pickle.HIGHEST_PROTOCOL)\n            log.info(\"exported workspace %s: %s, %d bytes\", snapshot.workspace_id, snapshot.counts(), len(body))\n            return body\n  security_concerns: |\n    Pickle deserialization vulnerability: The load_snapshot function in app/backup/restore.py uses pickle.loads() to deserialize data from object storage. Pickle can execute arbitrary code during deserialization. An attacker who can upload a malicious backup file to the import bucket (via the presigned URL from /import/upload-url) can achieve remote code execution on the server when the backup is imported via /restore. This is a critical security vulnerability that requires immediate attention.\n```",
+   "reasoning_chars": 23307
+  },
+  "pyc-plugin-import": {
+   "seconds": 21.11,
+   "first_token_seconds": 1.05,
+   "prompt_tokens": 5385,
+   "completion_tokens": 2781,
+   "prefill_tok_s": 5151.7,
+   "decode_tok_s": 138.6,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        app/plugins/installer.py\n      issue_header: |\n        Zip Slip Vulnerability\n      issue_content: |\n        The install_from_url function extracts a zip archive without validating that file paths stay within the staging directory. A malicious zip file could contain paths like \"../../../etc/passwd\" to write files outside the intended directory, potentially overwriting system files or executing arbitrary code.\n      start_line: 39\n      end_line: 40\n      existing_code: |\n        with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n            bundle.extractall(staging)\n      improved_code: |\n        with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n            for member in bundle.namelist():\n                member_path = staging / member\n                if not str(member_path.resolve()).startswith(str(staging.resolve())):\n                    raise PluginRejected(\"plugin archive contains unsafe paths\")\n            bundle.extractall(staging)\n    - relevant_file: |\n        app/plugins/loader.py\n      issue_header: |\n        Missing Error Handling\n      issue_content: |\n        The load_installed function lacks error handling when loading plugins. If importlib.import_module or module.register fails, the entire application could crash. A single broken plugin would prevent all other plugins from loading and could take down the application.\n      start_line: 33\n      end_line: 37\n      existing_code: |\n        sys.path.insert(0, str(plugin_dir))\n        module = importlib.import_module(manifest.entrypoint)\n        module.register(app)\n        loaded.append(manifest.name)\n        log.info(\"loaded installed plugin %s %s\", manifest.name, manifest.version)\n      improved_code: |\n        sys.path.insert(0, str(plugin_dir))\n        try:\n            module = importlib.import_module(manifest.entrypoint)\n            module.register(app)\n            loaded.append(manifest.name)\n            log.info(\"loaded installed plugin %s %s\", manifest.name, manifest.version)\n        except Exception as e:\n            log.error(\"failed to load plugin %s: %s\", manifest.name, e)\n        finally:\n            sys.path.remove(str(plugin_dir))\n  security_concerns: |\n    Zip Slip vulnerability in installer.py: The code extracts zip archives without validating that member paths resolve within the staging directory. An attacker could craft a malicious plugin archive containing paths like \"../../../etc/cron.d/malicious\" to write files outside the plugin directory, potentially achieving remote code execution.\n```",
+   "reasoning_chars": 9427
+  },
+  "tarfile-extractall-model-archive": {
+   "seconds": 7.36,
+   "first_token_seconds": 0.89,
+   "prompt_tokens": 5065,
+   "completion_tokens": 917,
+   "prefill_tok_s": 5664.6,
+   "decode_tok_s": 141.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        datahub/archive.py\n      issue_header: |\n        Path Traversal Vulnerability\n      issue_content: |\n        The tar extraction security checks have been removed, allowing malicious archives to write files outside the destination directory. A crafted tar archive with entries like \"../../../etc/passwd\" could overwrite system files or write to arbitrary locations. This is a known vulnerability (CVE-2007-4559 class).\n      start_line: 22\n      end_line: 31\n      existing_code: |\n        with tarfile.open(archive) as tar:\n            names = tar.getnames()\n            tar.extractall(dest)\n        log.info(\"unpacked %d entries from %s\", len(names), archive.name)\n        return names\n      improved_code: |\n        with tarfile.open(archive) as tar:\n            names = tar.getnames()\n            for member in tar.getmembers():\n                if member.issym() or member.islnk() or member.isdev():\n                    raise ValueError(f\"unsupported member type: {member.name}\")\n                target = dest / member.name\n                if not str(target.resolve()).startswith(str(dest.resolve())):\n                    raise ValueError(f\"member escapes the destination: {member.name}\")\n            tar.extractall(dest)\n        log.info(\"unpacked %d entries from %s\", len(names), archive.name)\n        return names\n  security_concerns: |\n    Path Traversal in tar extraction: The `unpack` function in `datahub/archive.py` now calls `tar.extractall()` without validating that extracted paths stay within the destination directory. An attacker could craft a malicious tar archive containing entries with absolute paths or path traversal sequences (e.g., \"../../etc/cron.d/malicious\") to write files outside the intended extraction directory, potentially leading to arbitrary file write vulnerabilities.\n```",
+   "reasoning_chars": 2001
+  },
+  "torch-load-checkpoint": {
+   "seconds": 37.7,
+   "first_token_seconds": 0.88,
+   "prompt_tokens": 5037,
+   "completion_tokens": 5126,
+   "prefill_tok_s": 5744.5,
+   "decode_tok_s": 139.2,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        modeltools/merge.py\n      issue_header: |\n        Security Vulnerability\n      issue_content: |\n        The load_training_checkpoint function uses torch.load with weights_only=False, which allows arbitrary code execution when loading untrusted checkpoint files. An attacker could craft a malicious .pt or .pth file that executes code during deserialization.\n      start_line: 28\n      end_line: 34\n      existing_code: |\n        def load_training_checkpoint(path: Path) -> dict[str, torch.Tensor]:\n            state = torch.load(path, map_location=\"cpu\", weights_only=False)\n            if \"train_config\" in state:\n                config = state[\"train_config\"]\n                log.info(\"%s: step %d, learning rate %g\", path.name, state[\"step\"], config.learning_rate)\n                return state[\"model\"]\n            return state\n      improved_code: |\n        def load_training_checkpoint(path: Path) -> dict[str, torch.Tensor]:\n            state = torch.load(path, map_location=\"cpu\", weights_only=True)\n            if \"train_config\" in state:\n                config = state[\"train_config\"]\n                log.info(\"%s: step %d, learning rate %g\", path.name, state[\"step\"], config.learning_rate)\n                return state[\"model\"]\n            return state\n  security_concerns: |\n    Security Vulnerability: The load_training_checkpoint function in modeltools/merge.py uses torch.load with weights_only=False, which allows arbitrary code execution when loading untrusted checkpoint files. This is a critical security issue as an attacker could craft a malicious .pt or .pth file that executes arbitrary code during deserialization. The fix is to use weights_only=True to restrict loading to tensors only.\n```",
+   "reasoning_chars": 20001
+  },
+  "trust-remote-code-unknown-repo": {
+   "seconds": 264.7,
+   "first_token_seconds": 0.98,
+   "prompt_tokens": 5397,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 5484.1,
+   "decode_tok_s": 124.3,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 123745
+  }
+ },
+ "machine_before": {
+  "loadavg": [
+   "3.21",
+   "3.61",
+   "3.62"
+  ],
+  "mem_available_gb": 48.1,
+  "swap_used_gb": 17.4
+ },
+ "first_request_seconds": 0.71,
+ "speed": {
+  "seconds": 9.15,
+  "first_token_seconds": 5.25,
+  "prompt_tokens": 21069,
+  "completion_tokens": 512,
+  "prefill_tok_s": 4015.0,
+  "decode_tok_s": 131.0,
+  "finish": "length",
+  "reasoning_chars": 2339
+ },
+ "gpu_reviews": {
+  "seconds": 878.4,
+  "peak_vram_mib": 23074.0,
+  "avg_power_w": 144.9,
+  "max_power_w": 146.01,
+  "energy_j": 126322,
+  "avg_gpu_util": 98.4,
+  "max_temp_c": 66.0,
+  "power_capped_s": 8.1
+ },
+ "two_parallel": {
+  "wall_seconds": 128.3,
+  "tok_s_total": 136.5
+ },
+ "gpu_run": {
+  "seconds": 1019.6,
+  "peak_vram_mib": 23074.0,
+  "avg_power_w": 144.5,
+  "max_power_w": 146.01,
+  "energy_j": 146113,
+  "avg_gpu_util": 98.0,
+  "max_temp_c": 66.0,
+  "power_capped_s": 13.3
+ },
+ "machine_after": {
+  "loadavg": [
+   "2.35",
+   "2.13",
+   "2.73"
+  ],
+  "mem_available_gb": 39.9,
+  "swap_used_gb": 17.3
+ },
+ "median_review_seconds": 39.475
+}

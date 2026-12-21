@@ -1,0 +1,33 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/workspaces/slug.ts
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        `SLUG_PATTERN` has no `^`/`$` anchors, so `.test()` passes any string that contains at least one `[a-z0-9-]` character. Slugs such as `x/../victim` or `../../srv/app/public` pass `slugProblem` (length is fine, no leading/trailing dash, not reserved) and are stored by `POST /workspaces`. The slug is later used verbatim in `workspaceDir()` via `path.join(STORAGE_ROOT, slug)`, which normalises the `..` segments. The containment check in `assetPath` compares against that already-normalised `dir`, so it never fails. Any authenticated user can create such a workspace and then use `PUT`/`GET /workspaces/<slug>/assets/<name>` (the slug is sent URL-encoded, e.g. `x%2F..%2Fvictim`, and Express decodes it) to write or read `.png`/`.jpg`/`.svg`/`.css` files in another tenant's workspace folder, or outside `STORAGE_ROOT`. The new tests do not catch it because they only cover inputs that are rejected by the length, dash or reserved checks. Anchor the pattern, and consider also checking containment against `STORAGE_ROOT` in `workspaceDir`/`assetPath`.
+      start_line: 1
+      end_line: 1
+      existing_code: |
+        const SLUG_PATTERN = /[a-z0-9-]+/
+      improved_code: |
+        const SLUG_PATTERN = /^[a-z0-9-]+$/
+    - relevant_file: |
+        src/workspaces/routes.ts
+      issue_header: |
+        Wrong Content-Type
+      issue_content: |
+        Minor: `res.type(...)` is called before `sendFile`, so when the file is missing (a common case: any asset that was never uploaded) the error callback sends the JSON 404 with `Content-Type: image/png` (or `text/css`, `image/svg+xml`). `res.json` only sets `application/json` when no Content-Type is already present. Clients that branch on the response content type will not parse the error body correctly. Set the JSON type explicitly in the error path.
+      start_line: 95
+      end_line: 95
+      existing_code: |
+        res.status(404).json({ error: 'asset not found' })
+      improved_code: |
+        res.status(404).type('application/json').json({ error: 'asset not found' })
+  security_concerns: |
+    Path traversal / broken tenant isolation: the unanchored `SLUG_PATTERN` in `src/workspaces/slug.ts` lets a user register a workspace slug containing `/` and `..`. Because `workspaceDir` joins that slug into `STORAGE_ROOT` without re-checking containment, the asset `PUT`/`GET` endpoints can read or overwrite assets in other users' workspace folders (for example slug `x/../victim`) or write allowed-extension files outside the storage root.
+```

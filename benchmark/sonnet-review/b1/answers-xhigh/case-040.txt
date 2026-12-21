@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        lib/index.js
+      issue_header: |
+        ReDoS Regression
+      issue_content: |
+        Removing the trailing `|[^\=\*\s]+` alternative from the global regex reintroduces quadratic backtracking. The removed comment explained that this alternative consumes a name that is not followed by `=`. Without it, a long run of name characters with no `=` fails at `\=`, backtracks through every shorter length, and the global scan then retries from each following start position. A header such as `form-data; aaaa...` with tens of KB of non-whitespace characters and no `=` makes `parameters.replace(...)` take O(n^2) time and block the event loop. The header is attacker-controlled in multipart uploads, so one request can stall the server. To fix it, restore the alternative and also restore the `if ($1 === undefined) { return; }` guard in the replace callback, because `$1` is `undefined` when that alternative matches.
+      start_line: 96
+      end_line: 96
+      existing_code: |
+        internals.contentDispositionParamRegex = /([^\=\*\s]+)(\*)?\s*\=\s*(?:([^;'"\s]+\'[\w-]*\'[^;\s]+)|(?:\"([^"]*)\")|([^;\s]*))/g;
+      improved_code: |
+        internals.contentDispositionParamRegex = /([^\=\*\s]+)(\*)?\s*\=\s*(?:([^;'"\s]+\'[\w-]*\'[^;\s]+)|(?:\"([^"]*)\")|([^;\s]*))|[^\=\*\s]+/g;
+  security_concerns: |
+    Denial of service (ReDoS): the regex change in `lib/index.js` lets an attacker-controlled `Content-Disposition` header containing a long run of name characters with no `=` (for example `form-data; ` followed by tens of KB of `a`) cause quadratic regex backtracking. This blocks the Node.js event loop, and a single multipart request can make the service unresponsive.
+```

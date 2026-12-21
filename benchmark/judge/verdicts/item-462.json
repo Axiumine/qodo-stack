@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`strip_metadata` at routes.py line 43 raises CalledProcessError for a file that has an image extension but is no image, so a client mistake is answered with a 500 instead of a 400."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`publish_upload` uses a fixed staging name and deletes it first (storage.py lines 35-37), so two runs of the same acks_late task after a redelivery can break each other, which is rare."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "tasks.py line 23 puts the path with the client's file name into a shell command with `shell=True`, and `original_path` allows characters such as `;` and spaces, so an upload can run commands on the worker."}
+]

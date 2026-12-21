@@ -1,0 +1,32 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        reports/tasks.py
+      issue_header: |
+        Mutable Default Argument
+      issue_content: |
+        `collect_recipients` has a mutable default `recipients: list[str] = []` and then appends to it. `send_monthly_reports` calls `collect_recipients(session, tenant.id)` without that argument, so every call shares and grows the same list. The second tenant in a run gets the first tenant's subscribers in its recipients, so its financial figures are e-mailed to another tenant's staff. A tenant with no subscribers also never hits `if not recipients: continue`, because the list is already non-empty, so it still triggers a mail. The list lives as long as the worker process, so later monthly runs keep mailing addresses that have since unsubscribed. The tests do not catch this because the only multi-tenant test stubs `collect_recipients`, and the other tests either pass their own list or use a single tenant. When a caller does pass a list, it is also mutated in place. Copy the input into a new list instead of using a shared default.
+      start_line: 31
+      end_line: 36
+      existing_code: |
+        def collect_recipients(session: Session, tenant_id: int, recipients: list[str] = []) -> list[str]:
+            """The tenant's active subscribers, after any addresses the caller passes in, without duplicates."""
+            for email in subscriber_emails(session, tenant_id):
+                if email.lower() not in {known.lower() for known in recipients}:
+                    recipients.append(email)
+            return recipients
+      improved_code: |
+        def collect_recipients(session: Session, tenant_id: int, recipients: list[str] | None = None) -> list[str]:
+            """The tenant's active subscribers, after any addresses the caller passes in, without duplicates."""
+            result = list(recipients or [])
+            known = {email.lower() for email in result}
+            for email in subscriber_emails(session, tenant_id):
+                if email.lower() not in known:
+                    known.add(email.lower())
+                    result.append(email)
+            return result
+  security_concerns: |
+    Sensitive information exposure: because of the shared mutable default in `collect_recipients`, a tenant's monthly report (invoice count and invoiced totals) is sent to the subscribers of every tenant processed earlier in the same run, and to previously collected addresses, including unsubscribed ones, in later runs of the same worker process. This is a cross-tenant data leak.

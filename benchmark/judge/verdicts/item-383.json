@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`requests.post` at client.py lines 29-33 has no `timeout`, and requests waits forever by default, so a stalled CRM blocks the Celery worker."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`post_status` omits the `TIMEOUT` that `get_status` uses at line 21, so `push_status_to_crm` can hang indefinitely on an unresponsive CRM and tie up workers."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The snapshot is a new file and the only reader shown is `load_snapshot` in the same package; nothing in the diff shows a reader running as another user that the 0600 mode would lock out."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "tasks.py line 19 can pass the literal 'unknown' from `carrier_for` into the gateway URL, which wastes a call and gives a generic failure, with no effect on stored data."}
+]

@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Discovered links are filtered by `parts.hostname != site_host` in links.py line 33, and requesting every URL listed in the sitemap is the documented behaviour."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "`tools/linkcheck` is an in-repo developer/CI tool of a project that declares no runtime dependencies, so adding httpx to the `dev` extra in pyproject.toml line 7 is the deliberate place for it."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`urlsplit(sitemap_url)` at __main__.py line 25 is unguarded and line 33 catches only `httpx.HTTPError`, so a malformed URL argument gives a traceback and exit code 1 instead of 2, but only for a mistyped operator argument."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "`visit_all` lines 80-83 turns such an exception into a LinkResult with an error, which is not ok and is printed as BROKEN, and httpx's `response.encoding` already falls back for an unknown charset."}
+]

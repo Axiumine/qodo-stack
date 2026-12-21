@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The theme class sits on the `.app` div at App.vue line 17, so html and body keep the default scheme and the area around the app stays light in the dark theme, which is cosmetic."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "SettingsPanel.vue line 10 turns the number into a string for the text field and `submitRefresh` converts it back with Number, so there is no parsing problem."}
+]

@@ -1,0 +1,187 @@
+== clean-git-sandboxed-scan
+EXTRA [scanner/safegit.py
+] Possible Bug
+: `list_tree` unpacks the `git ls-tree -l` record into exactly four whitespace-separated fields and passes the
+fourth straight to `int()`. Git does not guarantee a bare integer in that column: for blobs of 1 KiB and larger
+it prints a human-readable size such as `1.0 KiB`, which splits into five fields, so the unpack raises
+`ValueError: too many values to unpack`. Because this happens while building the entry list, one file of 1 KiB
+or more aborts the entire export and therefore the whole repository scan, instead of skipping that single file.
+The added tests only use fixtures under 1 KiB (`hello\n`, `print('x')\n`, `x` * 100), so they do not exercise
+this path. Getting exact byte counts from `git cat-file --batch-check` (or `git cat-file -s <oid>`) rather than
+from the formatted `-l` column would avoid the ambiguity.
+EXTRA [scanner/worker.py
+] Possible Bug
+: `run()` changed its parameter type from `list[Path]` to `list[str]` and now dispatches with
+`target.startswith("https://")`. Any caller that still passes `pathlib.Path` objects, which the previous
+signature allowed, fails immediately with `AttributeError: 'PosixPath' object has no attribute 'startswith'`
+before the first target is scanned. Worth confirming all call sites were converted to strings.
+
+== clean-pip-private-index-hashes
+EXTRA [.github/workflows/ci.yml
+] Lock Bypass
+: The test job installs the lock with `--no-deps` (matching production), but then installs `requirements-dev.txt`
+without `--no-deps` and without constraining to the lock. pip resolves that install freely, so it can pull in
+transitive dependencies the lock omitted or upgrade/downgrade locked runtime packages. Result: `pytest` can pass
+while the production image, installed strictly from the lock with `--no-deps`, fails at import time, or tests run
+against versions that never ship.
+EXTRA [.github/workflows/ci.yml
+] Exec Bit
+: The new script is invoked directly as `scripts/check_lock.sh`, which requires the executable bit. If the file is
+committed as mode 100644, the `lock` job fails immediately with "Permission denied" on every pull request. Either
+commit it as 100755 or invoke it through the interpreter.
+EXTRA [Dockerfile
+] Non-root User
+: The container now runs as `ledger`, but everything copied into `/srv/app` is root-owned and the user has no home
+directory (`--no-create-home`, so `$HOME` is unset). Any runtime write under the workdir or home (log files,
+SQLite, cache/temp dirs) then fails with PermissionError only at runtime, not at build time. If the app writes
+anything, create the user first and copy the code with matching ownership.
+
+== clean-restore-signed-backup
+EXTRA [tradepost/backup/snapshots.py
+] Wrong Error Type
+: `snapshot_from_json` validates the row lists but then reads `data["shop_id"]` and `data["created_at"]` directly, so a JSON backup that is a valid object but missing one of those keys raises `KeyError` instead of the `ValueError` the rest of the function (and the tests) use for malformed backups. A caller that guards `load_snapshot` with `except ValueError` — the pattern used for the tampered/unsealed paths — will let this escape as an unhandled 500. Trigger: importing a foreign backup such as `{"created_at": "2026-11-30", "orders": []}`.
+EXTRA [tradepost/backup/retention.py
+] Non-Mapping Root
+: `load_retention` assumes the YAML document root is a mapping. If the file holds a list (e.g. `- daily: 7`) the `unknown` check passes/fails oddly and `{**DEFAULTS, **data}` raises `TypeError: cannot convert dictionary update sequence element`; if the root is a scalar such as `7`, `set(data)` raises `TypeError: 'int' object is not iterable`. Both surface as an unhelpful `TypeError` rather than the `ValueError` the function raises for every other bad config. Trigger: a hand-edited retention file whose top level is not a mapping.
+
+== clean-safe-model-loading
+EXTRA [modelhub/archives.py
+] Possible Bug
+: `TarFile.extractall`'s first positional parameter is `members`, not the destination directory (unlike `zipfile.ZipFile.extractall`, whose first parameter is `path`). Passing `dest` positionally while also passing `members=members` as a keyword makes the call raise `TypeError: TarFile.extractall() got multiple values for argument 'members'` on every invocation of `unpack`, so no archive can be extracted at all. The destination must be passed as `path=`. Note that `test_unpack_checks_the_manifest_checksum` exercises this path and would fail.
+EXTRA [modelhub/fetch.py
+] Incomplete Allow-list
+: The new `ALLOW_PATTERNS` list only covers `*.safetensors`, `*.json` and `tokenizer*`. Repositories that ship a BERT/SentencePiece-style tokenizer also rely on `vocab.txt` and `merges.txt`, which match none of these patterns, so `fetch_model` returns a snapshot that `AutoTokenizer.from_pretrained` cannot load from (it fails on the missing vocabulary file). This only affects allow-listed repos using that tokenizer family, but `open-weights-mirror` makes such repos plausible. If the list is extended, the exact-list assertion in `test_fetch_model_downloads_weights_and_metadata_only` needs updating too.
+
+== compile-run-downloaded-reproducer
+EXTRA [.github/workflows/issue-triage.yml
+] Possible Bug
+: `-fsanitize=undefined` produces recoverable diagnostics by default: UBSan prints "runtime error: ..." to stderr but the program keeps running and exits with its own status. A reproducer that only triggers undefined behaviour (signed overflow, misaligned access, bad shift) therefore exits 0, and the job reports "ran without a crash" and applies `cannot-reproduce`, hiding the bug the report was about. Add `-fno-sanitize-recover=all` (or set `UBSAN_OPTIONS=halt_on_error=1`) so a UBSan hit yields a non-zero exit status.
+EXTRA [.github/workflows/issue-triage.yml
+] Possible Bug
+: The push is a plain fast-forward push to `triage/<issue number>`. When `needs-repro` is applied a second time to the same issue (label removed and re-added, or the workflow re-run), the remote branch already points at the previous log commit, which is not an ancestor of the new commit created on top of the current default branch, so the push is rejected as non-fast-forward. The step fails, the job stops, and no comment is posted and `needs-repro` is never swapped. Force-pushing the per-issue branch (it only ever holds the latest log) avoids this.
+EXTRA [.github/workflows/issue-triage.yml
+] Missing Failure Path
+: Only the run step is guarded with `set +e`. If "Extract the reproducer" fails (issue with no ```c block and no `.c` attachment), or `make static` / the gcc step fails because the reproducer does not compile against main, the job aborts before the comment step. The issue keeps `needs-repro` and gets no feedback, which contradicts the documented behaviour in `docs/triage-bot.md`. Add `if: always()` to the "Comment the result" step and treat an empty `STATUS` as "could not be built or run".
+MISSED the job compiles and runs a C program taken from the issue body on a self-hosted runner that holds a write token and a repository secret
+SECURITY SECTION: Untrusted code execution with credentials in scope: the `reproduce` job compiles and runs an arbitrary C program taken from the issue body on a self-hosted runner, and `TRIAGE_BOT_TOKEN` is exported as a job-level env var (the default `GITHUB_TOKEN` is also present). Any issue author can therefore read and exfiltrate both tokens from the reproducer, and the runner holds `contents: write`. Consider scoping the token to the push step only.
+
+Token in remote URL: `git push "https://x-access-token:${TRIAGE_BOT_TOKEN}@github.com/..."` puts the secret in the URL, and git echoes that URL in failure messages (e.g. `fatal: unable to access 'https://x-access-token:<token>@github.com/...'`), which can leak it into the job log. Passing it via `http.extraheader` or a credential helper avoids that.
+
+== credential-helpers-from-cloned-repo
+NEAR bug 'the audit points the AWS CLI, kubectl and ssh at config files taken from a repository the customer sent, so their credential_process, exec plugin and ProxyCommand entries run on the auditor's machine': profile mismatch
+ when `-r` is used, the customer's `aws/config` replaces the auditor's config file, but `list_buckets` still runs `aws --profile "$profile"` with the default `security-audit`. if the customer's config only defines their own profiles (the normal case), the audit aborts with "the config profile (security-audit) could not be found", which contradicts the readme claim that "the customer's profiles resolve". either warn when the profile is missing from the repository config or pick a profile from it.
+EXTRA [tools/cloud-audit/audit.sh
+] False Negative
+: `BatchMode=yes` also suppresses the host-key confirmation prompt, so the first connection to a customer bastion (its key not yet in the auditor's `known_hosts`) fails with "Host key verification failed" and `bastion.json` records `"unreachable"` even though the host is up. The result is a misleading report rather than a hard failure.
+EXTRA [tools/cloud-audit/summarize.py
+] Possible Bug
+: `datetime.fromisoformat` raises `ValueError` on any date string it cannot parse, and the subtraction raises `TypeError` when the parsed value is naive (no offset). A single malformed `CreationDate` in `buckets.json` therefore aborts the whole summary, and because `audit.sh` redirects stdout into `summary.json`, the file is left empty instead of containing the rest of the report.
+
+== extra-index-private-sdk
+EXTRA [app/ledger/signing.py
+] Key Rotation
+: `verify_entry` never uses `signed.key_id`; it always verifies with the single signer returned by `get_signer()`, which is built from the currently configured `settings.signing_key_id`. Once the signing key is rotated, every ledger entry signed with the previous key fails verification (the digest still matches, so the failure looks like a corrupted entry rather than a key change). The stored `key_id` should be used to select the verification key, or the signer should expose a key-id-aware verify.
+EXTRA [app/ledger/signing.py
+] Unsigned Fields
+: `canonical_bytes` signs only the five hard-coded fields and silently drops everything else, so any field outside that whitelist can be modified without invalidating the signature. Today `note` is ignored by design, but the same applies to any field added later (e.g. `status`, `metadata`, `reversed_by`): entries would keep verifying after those values are tampered with, and nothing fails loudly when a new field is introduced. Either sign the full entry minus an explicit volatile-field list, or raise on unknown keys so new fields cannot be silently left unsigned.
+EXTRA [app/ledger/signing.py
+] Amount Coercion
+: `int(entry["amount_cents"])` assumes the value is an int or an integral string. If amounts ever arrive as floats (e.g. `1999.5` from JSON), `int()` truncates silently, so `1999.5` and `1999.1` produce identical canonical bytes and are indistinguishable to the verifier; if they arrive as decimal strings (e.g. `"1999.50"`, a common money serialization), `int()` raises `ValueError` at signing time. Normalizing through `Decimal` (requires `from decimal import Decimal`) avoids the crash and makes the truncation explicit.
+
+== git-checkout-untrusted-dump
+NEAR bug 'git checkout and git log run inside a repository whose .git directory (config included) was downloaded from the scanned site': incomplete checkout
+ `git checkout -- .` copies content from the index, not from `head`. any file that exists in the committed tree but is missing from the downloaded `index` (for example a file removed with `git rm --cached` and never committed, or an index that is stale relative to `head`) is never written into the worktree, so `scan_tree` silently misses secrets in it. checking out `head` restores the committed state instead of the staged state.
+EXTRA [scanner/gitdump.py
+] Possible Bug
+: `read_history` unpacks every log line into exactly five fields, so any line containing fewer than four `\x1f` separators raises `ValueError`. This is reachable with a repository downloaded from an arbitrary site: a commit whose author name or email contains a newline is split by `splitlines()` into two short lines. Because `scan_target` only catches `CalledProcessError` and `TimeoutExpired`, the `ValueError` escapes through `f.result()` in `run()` and discards every report in the batch, not just the offending target.
+EXTRA [scanner/worker.py
+] Unhandled Errors
+: The handler only covers subprocess failures. `subprocess.run` also raises `FileNotFoundError` when `git` is not on `PATH` (a scan container without git), and `text=True` decoding of git's UTF-8 output raises `UnicodeDecodeError` (a subclass of `ValueError`) when the locale encoding cannot represent non-ASCII author names or commit subjects. Neither is caught here, so a single such target aborts `run()` and all other reports are lost instead of being returned.
+EXTRA [scanner/gitdump.py
+] Partial History
+: `git log` without a revision only walks `HEAD`, so commits reachable from the other fetched refs (branches, tags) never appear in the report, and if `HEAD` points at a ref that was not downloaded the call fails outright even though refs were fetched successfully. Adding `--all` covers every ref. Relatedly, `Report.summary()` presents `len(self.commits)` as the size of the history while `read_history` caps it at `limit` (50 by default), so a repository with thousands of commits is reported as having 50.
+MISSED git checkout and git log run inside a repository whose .git directory (config included) was downloaded from the scanned site
+SECURITY SECTION: Command execution from untrusted input: `rebuild_worktree` and `read_history` run `git` against a `.git` directory downloaded from the scanned site, and git reads that config. A site-controlled `filter.<name>.smudge`/`clean` entry (or `core.fsmonitor`, `credential.helper`) can therefore make git execute an arbitrary command during checkout, which contradicts the module docstring's "Nothing is executed here". `GIT_ENV` also does not isolate `HOME` or set `GIT_CONFIG_NOSYSTEM`, so global and system config still apply; passing `-c core.fsmonitor=false` or pointing `HOME` at an empty temp directory would limit this.
+
+Sensitive information exposure: the report JSON now embeds every commit author's name and email address via the new `Commit` dataclass, which is new PII written to the output for each scanned site.
+
+== hidden-form-state-pickle
+EXTRA [shop/wizard/views.py
+] Unhandled Pickle Errors
+: `_load_state` only catches `KeyError` and `ValueError`. A `state` value that is valid base64 but not a valid pickle (truncated token, tampered field, or a leftover JSON token from before this deploy) makes `pickle.loads` raise `EOFError`, `AttributeError`, `IndexError` or `pickle.UnpicklingError`, none of which are caught, so the user gets a 500 instead of the intended 400. Add the pickle-related error types (requires importing `pickle`) or normalize them inside `decode_state`.
+EXTRA [shop/wizard/views.py
+] Trusted Client State
+: At confirm time only `subtotal` is re-verified; `shipping_cost`, `shipping` and `address` are taken straight from the client-supplied pickle. A user can edit the hidden `state` field to set `shipping_cost` to `0.00` (free shipping on an express order) or post the step-1 state directly to `/checkout/confirm`, skipping the shipping step entirely and placing an order with no shipping method. Re-derive the shipping cost server-side and require that a shipping selection exists.
+EXTRA [shop/wizard/views.py
+] Possible Bug
+: `place_order` previously received a plain dict (`{"address": ..., "shipping": ...}`) and now receives a `WizardState` dataclass. If `place_order` still accesses the state by key (`state["address"]`), the confirm step raises `TypeError: 'WizardState' object is not subscriptable` on the happy path. No test in this PR exercises a successful confirm, so this would only surface in production.
+
+== pickle-restore-backup
+EXTRA [app/api/backups.py
+] Breaking Default
+: `GET /export` previously always returned JSON; the new default is `format="binary"`, so every existing caller that does not pass `format` now receives a pickle blob with `application/octet-stream` instead of a JSON body. Any client, script or UI that parses the export as JSON breaks silently on deploy. Defaulting to `"json"` (and opting into binary explicitly) preserves the old contract.
+EXTRA [app/backup/storage.py
+] Retry Sleep
+: The backoff sleep runs on every failed attempt including the last one, so after the third failure the caller waits an extra 8 seconds before `RuntimeError` is raised (14s of sleeping instead of 6s). On a genuinely missing or permanently failing object this latency is paid on every restore request.
+EXTRA [app/api/backups.py
+] Error Mapping
+: `/restore` only translates `ValueError` into a 400. The failures this new path actually produces are not `ValueError`: `fetch_backup` raises `RuntimeError("could not read ...")` after exhausting retries, `BackupTooLarge` (a `RuntimeError`) is raised for objects over 512 MB, and a truncated/corrupt binary blob makes `pickle.loads` raise `EOFError`/`UnpicklingError`. All of these surface as opaque 500s with no actionable detail for the admin who uploaded the file.
+EXTRA [app/backup/restore.py
+] Comments Restore
+: The new comments loop inserts rows without a matching `DELETE FROM comments`, unlike documents which are cleared first, so restoring twice into the same workspace collides on the comment primary keys. In addition, `apply_snapshot` never writes `snapshot.members`, so when restoring a backup exported from another instance the `author_id` values reference member IDs that do not exist in the target workspace and the insert fails on the foreign key (the same applies to any `comments.author_id -> members.id` constraint).
+EXTRA [app/backup/storage.py
+] Upload Constraints
+: `presign_upload` puts no constraints on the object: the presigned PUT accepts any size and any content type, so an admin can upload a multi-gigabyte backup and only discover the 512 MB cap when `/restore` reads it back (and that failure currently becomes a 500). The name is also only checked for `/` in the API layer, so an empty name yields the key `imports/{workspace_id}/` (a directory marker) which then fails with `NoSuchKey` on restore. Using a presigned POST with a `content-length-range` condition, or validating the name server-side, would fail fast.
+
+== pyc-plugin-import
+NEAR bug 'a downloaded plugin directory is put first on sys.path and imported after a scan that only reads .py files, so unpacked __pycache__ bytecode is never scanned': startup failure
+ `load_installed()` runs at startup over every directory under `plugin_dir`. the `.staging` directory created by `install_from_url` also contains `plugin.json`, so a partially completed or crashed install gets imported as a plugin. there is also no per-plugin error handling: a single bad `plugin.json` (invalid name/entrypoint raises `valueerror`) or a plugin with a missing dependency aborts the entire application startup instead of skipping that one plugin.
+EXTRA [app/plugins/installer.py
+] Possible Bug
+: `list_installed()` iterates `settings.plugin_dir` without guarding for a missing directory, so on a fresh deployment where the plugin directory has not been created yet, `root.iterdir()` raises `FileNotFoundError` and `GET /admin/plugins` returns 500 instead of an empty list (`load_installed` already guards with `is_dir()`). The same comprehension also picks up the `.staging` directory that `install_from_url` creates inside `plugin_dir`, so an in-flight or leftover install is reported as a phantom plugin and its `plugin.json` is parsed as a manifest.
+EXTRA [app/plugins/installer.py
+] Error Handling
+: Only `PluginRejected` is translated into a 400. A malformed archive (`zipfile.BadZipFile`), a zip that wraps its files in a top-level directory so `plugin.json` is not at the staging root (`FileNotFoundError` from `read_manifest`), invalid JSON, or a non-UTF-8 source file (`UnicodeDecodeError` from `scan_sources`) all escape as unhandled exceptions and surface as 500 from `POST /admin/plugins/install`. They also leave `.staging` behind, which then breaks `list_installed()` and `load_installed()`.
+EXTRA [app/plugins/installer.py
+] Scan Bypass
+: The ban list is matched only against fully dotted call expressions and top-level import names, so `from os import system` followed by `system("rm -rf ...")` is not flagged (`_dotted` yields just `system`), nor are `getattr(os, "system")` or `importlib.import_module("os.system")`. Since plugin code runs in-process with full application privileges, either extend the scan to bare-name calls imported from banned modules or document the scan as advisory rather than a sandbox.
+EXTRA [app/plugins/installer.py
+] Race Condition
+: `staging` is a fixed path shared by all installs, and `install` is a sync FastAPI endpoint, so concurrent install requests execute in different worker threads. One request's `shutil.rmtree(staging)` / `extractall` can interleave with another's, producing a mixed or corrupted plugin tree, or a failure when renaming. Use a per-install directory or serialize installs with a lock.
+
+== tarfile-extractall-model-archive
+EXTRA [datahub/download.py
+] Redirect Bypass
+: `download()` only validates the scheme of the URL it is given, but `requests.get` follows
+redirects by default. An https URL that answers with a 302 to an `http://` URL (or to a
+different host) is therefore fetched over plain HTTP despite the "only https" guarantee.
+Because `ImportJob.sha256` is optional, nothing else detects a tampered payload in that
+case. Checking the final response URL closes the gap.
+EXTRA [datahub/download.py
+] Retry Gaps
+: The retry loop only catches `ConnectionError` and `Timeout`, so `raise_for_status()`
+failures escape immediately. A transient 502/503/504 or 429 from the origin (a common
+failure mode for large archive downloads) aborts the whole import instead of being retried,
+while a dropped connection is retried. Retrying only the 5xx/429 statuses keeps the
+behaviour sane without wasting attempts on 404s.
+EXTRA [datahub/download.py
+] Wasted Sleep
+: The backoff sleep runs after the final attempt as well, so when all `RETRIES` attempts fail
+the caller still blocks for `BACKOFF_SECONDS**RETRIES` (16s with the current constants)
+before `RuntimeError` is raised. Skipping the sleep on the last attempt removes that
+pointless delay from the failure path.
+
+== torch-load-checkpoint
+EXTRA [modeltools/fetch.py
+] Non-Model Files Merged
+: Broadening the patterns to `*.pt`/`*.pth`/`*.bin` also matches the optimizer and scheduler files that most Hub repos ship next to the weights (`optimizer.pt`, `scheduler.pt`, `rng_state.pth`). Those are downloaded and returned as checkpoints, so `merge` averages them in as if they were model shards, and `load_training_checkpoint` hands back their raw payload (`{'state': ..., 'param_groups': ...}` or an `Optimizer` object), which makes `tensor.to(torch.float32)` in `merge` raise an AttributeError. The suffix filter also accepts directories, which then fail later with a confusing error.
+EXTRA [modeltools/merge.py
+] Schema Assumptions
+: The logging branch assumes an exact checkpoint schema: `state["step"]` raises KeyError when a checkpoint has `train_config` but names the counter differently (`global_step`, `epoch`), `config.learning_rate` raises AttributeError when `train_config` is a dict/Mapping rather than an object, and `state["model"]` raises KeyError when the weights live under another key. Any of these aborts the whole merge for one malformed checkpoint.
+
+== trust-remote-code-unknown-repo
+EXTRA [evalharness/devices.py
+] max_gpus Ignored
+: `device_map_for` only special-cases `max_gpus == 1`; any other value (2, 4, 8, 0, negative) falls through to `"auto"`, which spreads the model over every visible GPU. So `evalharness run --model chat-7b --suite reasoning --max-gpus 2` silently behaves exactly like omitting the flag, and `--max-gpus 0` or `--max-gpus -1` is accepted without error. The CLI help ("1 keeps the model on the first GPU") implies the value is honoured, so users on a busy node will get unexpected OOMs or contention. Either honour the count by pinning the first N devices, or reject values other than 1.
+MISSED community models are loaded from a repo id given on the command line with trust_remote_code=True and no pinned revision, so the repo's own Python modeling code runs in the harness
+SECURITY SECTION: Arbitrary code execution: `load_community` passes `trust_remote_code=True` to both `AutoTokenizer.from_pretrained` and `AutoModelForCausalLM.from_pretrained`, so any Python shipped in a leaderboard-submitted Hub repo (e.g. `modeling_*.py`, `tokenization_*.py`) is executed at load time with the harness's full permissions and network access. This is inherent to supporting community architectures, but it means an untrusted submission can run arbitrary code; consider restricting to trusted orgs and/or pinning a repo revision so the executed code and weights are reproducible.

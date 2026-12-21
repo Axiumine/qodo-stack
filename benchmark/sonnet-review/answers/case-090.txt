@@ -1,0 +1,48 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        authlib/jose/rfc7518/oct_key.py
+      issue_header: |
+        Empty HMAC Key
+      issue_content: |
+        The empty-key check was removed from `_check_key`. Empty bytes match none of the unsafe markers, so an empty secret (for example, from an unset environment variable or config value defaulting to `""`) is now accepted as an HMAC key. Anyone can then forge tokens by signing them with the empty key.
+      start_line: 66
+      end_line: 70
+      existing_code: |
+        @staticmethod
+        def _check_key(raw_key):
+            # PEM parsers accept leading text, including comments and whitespace.
+            if any(marker in raw_key for marker in POSSIBLE_UNSAFE_KEYS):
+                raise ValueError("This key may not be safe to import")
+      improved_code: |
+        @staticmethod
+        def _check_key(raw_key):
+            if not raw_key:
+                raise ValueError("oct key material must not be empty")
+
+            # PEM parsers accept leading text, including comments and whitespace.
+            if any(marker in raw_key for marker in POSSIBLE_UNSAFE_KEYS):
+                raise ValueError("This key may not be safe to import")
+    - relevant_file: |
+        authlib/oauth2/rfc9101/authorization_server.py
+      issue_header: |
+        Wrong Reference
+      issue_content: |
+        The docstring sends users to `authlib.oidc.core.JWTAuthenticationRequest`, but the class this PR exports is `OpenIDJWTAuthenticationRequest`. This matters because the base class no longer enforces `require_request_uri_registration`. An existing server with that flag set and a permissive `validate_request_uri` override silently loses the registration check unless it switches to the correct class.
+      start_line: 235
+      end_line: 237
+      existing_code: |
+        OIDC URI registration is handled by
+        :class:`authlib.oidc.core.JWTAuthenticationRequest` independently of this
+        application policy.
+      improved_code: |
+        OIDC URI registration (``require_request_uri_registration``) is only enforced by
+        :class:`authlib.oidc.core.OpenIDJWTAuthenticationRequest`, independently of this
+        application policy.
+  security_concerns: |
+    Authentication bypass: removing the empty-key check in `OctKey._check_key` allows an empty HMAC secret to be imported. If a deployment's secret is accidentally empty, an attacker can forge validly signed tokens.
+
+    Weakened URI restriction: `require_request_uri_registration` is now enforced only by `OpenIDJWTAuthenticationRequest`. Servers still using the RFC 9101 base class with that flag and a permissive `validate_request_uri` would accept unregistered URIs, which widens SSRF exposure.

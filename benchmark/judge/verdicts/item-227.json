@@ -1,0 +1,8 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The SQL migration is the source of the schema and enforces the unique index, the model maps every column the code uses, and no code inserts subscribers."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "send_mail at tasks.py lines 41-47 has no handling per recipient, so one refused address stops the mails to the later subscribers of that tenant, which is logged and needs an SMTP refusal."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "The default list at tasks.py line 31 is shared by all calls and appended to, so the second tenant's report also goes to the first tenant's subscribers."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "send_monthly_reports calls collect_recipients without a list, so addresses accumulate over tenants and runs and figures reach other tenants."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "recipients: list[str] = [] keeps growing in the worker process, which mails one tenant's totals to another tenant's subscribers."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "The mutable default argument at line 31 carries the recipients of earlier tenants into every later report."}
+]

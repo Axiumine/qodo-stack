@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Keeping only plain characters is the tested intention of `file_name`, and the invoice id at the start keeps every name unique and traceable."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "`notes_html` at render.py line 32 escapes every line before the template marks it as safe, and the remark itself says that the code is correct today."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Only the finally block at render.py lines 73-74 removes the `.render-` folder in the archive, so a worker killed during a render leaves it there for good."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "The VOLUME line only marks the archive path as external data, and a named volume or bind mount given at deployment replaces the anonymous one."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "tasks.py line 3 imports `mailer, render, repository` from billing, so no NameError occurs."}
+]

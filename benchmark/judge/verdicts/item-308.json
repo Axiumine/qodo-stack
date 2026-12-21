@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "On a miss, swr.ts line 61 calls `refresh` directly with no claim, so all concurrent callers run `load()` at once when a key is cold or past the stale window."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "BullMQ `queue.add` with an existing `jobId` does not throw; it ignores the new job and returns the existing one, so no failure is reported."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The entries are the search indexes of the app, with one short check each, and nothing in the PR suggests a list large enough to overload Redis or the source store."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "The `:refresh` key lives for 5 seconds and is never deleted, so with a `ttlSec` below 5 an entry can be stale while the old claim still blocks a refresh; no shown caller uses such a short TTL."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "The claim expires after REFRESH_CLAIM_MS = 5000, so a `load()` that takes longer lets another caller claim and run a second refresh at the same time; the result is only extra load."},
+  {"id": "R06", "verdict": "REAL_MINOR", "reason": "`await releaseLock` in the `finally` on schedule.ts line 37 is unguarded, so a Redis error there reports a queued index as failed or hides the original error."}
+]

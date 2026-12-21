@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/runtime/parser/utils/props.ts
+      issue_header: |
+        Incomplete Sanitization
+      issue_content: |
+        The new check matches `xlinkhref` but not the literal `xlink:href` spelling, which lowercasing leaves unchanged. If a prop reaches `validateProp` under that name (for example, written directly as an attribute in MDC syntax rather than normalized to `xLinkHref`), a `javascript:` URL is accepted without validation.
+      start_line: 50
+      end_line: 50
+      existing_code: |
+        if (attribute === 'href' || attribute === 'src' || attribute === 'xlinkhref') {
+      improved_code: |
+        if (attribute === 'href' || attribute === 'src' || attribute === 'xlinkhref' || attribute === 'xlink:href') {
+  security_concerns: |
+    Possible XSS: the new `xlink:href` protection in `validateProp` only matches the normalized name `xlinkhref`. An attribute passed literally as `xlink:href` with a `javascript:` value would skip URL validation, if the parser can deliver that spelling.
+```

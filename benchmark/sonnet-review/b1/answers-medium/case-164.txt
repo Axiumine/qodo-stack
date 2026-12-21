@@ -1,0 +1,33 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/middleware/serve-static/index.ts
+      issue_header: |
+        Behavior Regression
+      issue_content: |
+        `tryDecodeURI` is replaced with `decodeURIComponent`. `decodeURIComponent` throws on malformed percent-encoding such as `%E0%A4%A`, and the surrounding `catch` treats that as a bad request. Previously these paths were decoded as far as possible. A request for a file whose name contains a stray `%` or invalid UTF-8 now fails instead of being served. `decodeURIComponent` also decodes reserved characters (`%2F`, `%3F`, `%23`) that `decodeURI` leaves encoded, so the filename can gain extra path separators. The `..` check still runs after decoding, so traversal is still caught, but the mapping from URL to file changes.
+      start_line: 65
+      end_line: 65
+      existing_code: |
+        filename = decodeURIComponent(c.req.path)
+      improved_code: |
+        filename = tryDecodeURI(c.req.path)
+    - relevant_file: |
+        src/utils/url.ts
+      issue_header: |
+        Removed Export
+      issue_content: |
+        `tryDecodeURI` loses its `export`, so it becomes a module-private constant that nothing in the shown code uses. Any other module that imports `tryDecodeURI` from `utils/url` will fail to compile. Unused-local lint or `noUnusedLocals` settings may also flag it. The JSDoc above it still documents it as a public helper.
+      start_line: 104
+      end_line: 104
+      existing_code: |
+        const tryDecodeURI = (str: string) => tryDecode(str, decodeURI)
+      improved_code: |
+        export const tryDecodeURI = (str: string) => tryDecode(str, decodeURI)
+  security_concerns: |
+    No
+```

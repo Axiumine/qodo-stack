@@ -1,0 +1,44 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/utils/body.ts
+      issue_header: |
+        Denial of Service
+      issue_content: |
+        This removes both the nesting depth limit and the cap on the number of nested objects used by dot-notation parsing. With `dot: true`, a client can send a field name with a huge number of dots, or many distinct dotted fields, and force the server to allocate an unbounded number of objects, exhausting CPU and memory. The very deep result can also overflow the stack in code that later walks it recursively, such as `JSON.stringify`. The `MAX_NESTING_DEPTH` and `MAX_NESTED_OBJECTS` checks should be restored.
+      start_line: 231
+      end_line: 247
+    - relevant_file: |
+        src/helper/accepts/accepts.ts
+      issue_header: |
+        Excluded Types
+      issue_content: |
+        `q=0` means the client refuses a value, but these entries are still matched. A header like `text/*;q=0` now selects a supported `text/...` type. With `text/html;q=0, text/*`, the wildcard can also return `text/html` even though it was explicitly refused.
+      start_line: 55
+      end_line: 60
+      existing_code: |
+        for (const accept of sortedAccepts) {
+          const matched = supports.find((supported) => matchType(accept.type, supported))
+          if (matched) {
+            return matched
+          }
+        }
+      improved_code: |
+        for (const accept of sortedAccepts) {
+          if (accept.q <= 0) {
+            continue
+          }
+          const matched = supports.find(
+            (s) => matchType(accept.type, s) && !accepts.some((a) => a.q <= 0 && a.type === s)
+          )
+          if (matched) {
+            return matched
+          }
+        }
+  security_concerns: |
+    Denial of service: `src/utils/body.ts` no longer limits dot-notation nesting depth or the total number of nested objects. When `dot: true` is enabled, untrusted form field names such as `a.a.a.a...` repeated many thousands of times, or many distinct dotted keys, can consume excessive CPU and memory.
+```

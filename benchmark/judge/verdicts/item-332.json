@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "client.ts line 21 repeats the same `request` whose headers still hold the old bearer token, so the retry after `refreshTokens()` gets a 401 again and the user is signed out."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "A network failure in `refreshTokens()` on line 20 is not proof that the session is over, so passing on that error instead of UnauthorizedError keeps the user signed in, in line with `getAccessToken` and its test."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "The return value of `refreshTokens()` on line 20 is discarded and the Authorization header is not updated, so the retry sends the rejected token and lines 26-27 sign the user out."}
+]

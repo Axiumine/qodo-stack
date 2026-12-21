@@ -1,0 +1,7 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The headline claim of a missing commit is wrong: `with psycopg.connect(...) as conn` at rates_sync.py line 49 commits on a clean exit."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "store only upserts (rates_store.py lines 24-28), so a currency dropped from the day's file keeps its old rate and is priced from it instead of being skipped as before; it needs a provider to drop a currency."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "--workers 0 reaches ThreadPoolExecutor(max_workers=0), which raises ValueError and aborts the job; an operator typo with a self-explaining error."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "convert is pure integer arithmetic under the GIL, so the pool at lines 29-30 adds overhead with no speedup, a harmless performance point."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "load reads all fx_rates rows regardless of updated_at, so a currency missing from the new file is priced at an old rate with no skip entry, unlike the old code."}
+]

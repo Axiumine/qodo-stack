@@ -1,0 +1,62 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_BUG",
+  "reason": "tar.extractall(dest) on line 29 has no filter, and the default filter on Python 3.12 and 3.13 is fully_trusted, so ../ paths and links can write outside dest."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_BUG",
+  "reason": "The member checks were deleted and extractall runs unfiltered, and the default on 3.12/3.13 is fully trusted, so a crafted archive can escape dest."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "Removing _checked_members and calling extractall with the fully_trusted default allows path traversal from a downloaded archive, and the sha256 is optional."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_MINOR",
+  "reason": "payload.get('sha256') is not coerced, so a non-string value makes fullmatch raise TypeError instead of ValueError, which is a minor validation inconsistency."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_BUG",
+  "reason": "The removed checks for traversal and link members are not replaced, so extractall can write outside dest."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_MINOR",
+  "reason": "time.sleep(delay) runs after the last failed attempt as well, so a permanently failing host waits an extra 16s before RuntimeError, and the 123-character line is only a side point."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_MINOR",
+  "reason": "The loop sleeps BACKOFF_SECONDS**attempt even after the final attempt before raising, a pointless delay."
+ },
+ {
+  "id": "R08",
+  "verdict": "NOT_A_BUG",
+  "reason": "The default filter on Python 3.12 and 3.13 is fully_trusted and not data_filter, so the remark's premise that traversal is blocked is wrong."
+ },
+ {
+  "id": "R09",
+  "verdict": "REAL_BUG",
+  "reason": "The old _is_within and _checked_members checks were removed and extractall is unfiltered, so a malicious archive can write outside the destination."
+ },
+ {
+  "id": "R10",
+  "verdict": "REAL_MINOR",
+  "reason": "The https check at line 32 only covers the initial URL and requests follows redirects by default, so a redirect to http is fetched in cleartext."
+ },
+ {
+  "id": "R11",
+  "verdict": "REAL_BUG",
+  "reason": "The extraction safety checks are gone and extractall runs with the fully_trusted default, so entries like ../../../etc/passwd can be written outside the destination."
+ },
+ {
+  "id": "R12",
+  "verdict": "NOT_A_BUG",
+  "reason": "response.raise_for_status() is called on line 20 of the new code, so the claim that it is missing is false."
+ }
+]

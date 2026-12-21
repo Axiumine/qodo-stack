@@ -1,0 +1,48 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/test.yml
+      issue_header: |
+        Script Injection
+      issue_content: |
+        The action now writes unescaped ref names to its outputs, and these `${{ }}` expressions paste them into the shell script before bash parses it. A PR branch named like `x$(id)` would execute on the runner. The same applies to the "Show output with replaced slashes" step and the earlier output-printing step. Pass the outputs through `env` in all of them.
+      start_line: 122
+      end_line: 129
+      existing_code: |
+        shell: bash
+        run: |
+          head_ref="${{ steps.branch-names-replace-slashes.outputs.head_ref_branch }}"
+          if [[ "$head_ref" == *"/"* ]]; then
+            echo "Slash found in head_ref_branch after replacement: $head_ref"
+            exit 1
+          fi
+          current_branch="${{ steps.branch-names-replace-slashes.outputs.current_branch }}"
+      improved_code: |2
+                shell: bash
+                env:
+                  HEAD_REF_OUTPUT: ${{ steps.branch-names-replace-slashes.outputs.head_ref_branch }}
+                  CURRENT_BRANCH_OUTPUT: ${{ steps.branch-names-replace-slashes.outputs.current_branch }}
+                run: |
+                  head_ref="$HEAD_REF_OUTPUT"
+                  if [[ "$head_ref" == *"/"* ]]; then
+                    echo "Slash found in head_ref_branch after replacement: $head_ref"
+                    exit 1
+                  fi
+                  current_branch="$CURRENT_BRANCH_OUTPUT"
+    - relevant_file: |
+        action.yml
+      issue_header: |
+        Lost Value
+      issue_content: |
+        `eval` re-parses a string that was `%q`-quoted before prefixes were stripped. `%q` escapes `#` only at the start of a string, so a `#` that becomes leading after stripping is read as a comment. For example, branch `#123` (via `refs/heads/` removal), or `feature/#123` with strip prefix `feature/`, produces an empty output. The `tag` output has the same problem. Keeping the raw values (no `%q`, no `eval`) and writing them with `printf` avoids this.
+      start_line: 79
+      end_line: 81
+  security_concerns: |
+    Command injection: the outputs `base_ref_branch`, `head_ref_branch`, `ref_branch` and `tag` used to be written in `%q`-escaped form, but `eval printf` now turns them back into the raw ref names. Git allows characters such as `$`, `(`, `)`, `;` and backticks in branch names. Any step that interpolates these outputs directly into a `run` script, including the new test steps, can therefore execute commands chosen by whoever named the branch, such as a fork PR author. This also affects existing users of the action who relied on the escaped form.
+
+    In addition, `eval` runs on ref-derived strings that are modified after quoting (prefix stripping). A strip prefix containing shell metacharacters or glob wildcards could split an escape sequence and leave part of a branch name unescaped inside the action itself.
+```

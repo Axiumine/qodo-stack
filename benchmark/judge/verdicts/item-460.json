@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`export_invoices` writes numbered files at lines 44-46 and never removes old ones, so a smaller export into the same folder leaves old chunks that an import of the folder would read again."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The old code also held all rows in memory, and the PR promises only a maximum number of rows per file, so nothing gets worse or misses its stated goal."}
+]

@@ -1,0 +1,50 @@
+{
+ "cache-invalidation-bulk-path": null,
+ "clean-ci-quoted-shell": null,
+ "clean-cors-url-parse": null,
+ "clean-money-integer-cents": null,
+ "clean-python-list-materialised": null,
+ "clean-rn-hooks-refactor": null,
+ "clean-sort-whitelist": null,
+ "clean-ssrf-guarded-webhook": null,
+ "clean-upsert-membership": null,
+ "cors-regex-unanchored": null,
+ "cursor-equal-timestamps": null,
+ "dst-day-boundary": null,
+ "email-case-uniqueness": null,
+ "gha-github-script-injection": null,
+ "jwt-aud-includes-substring": null,
+ "money-cents-float": null,
+ "non-idempotent-payment-retry": null,
+ "order-by-injection": null,
+ "promise-all-partial-failure": null,
+ "python-generator-twice": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "etl/export_orders.py\n",
+    "issue_header": "Generator Consumed\n",
+    "issue_content": "export_rows iterates the rows iterator once in sum(1 for _ in rows) to count it, then passes the same iterator to writer.writerows. In main, rows is a generator expression (normalise(row) for row in read_rows(...)), so it is exhausted by the count and the CSV is written with only the header while the function still reports the full row count and main logs success. The tests pass lists, which can be iterated twice, so they do not catch this. Materialize the rows once (or count while writing) and consider a test that passes a generator.\n",
+    "start_line": 31,
+    "end_line": 38,
+    "existing_code": "def export_rows(rows: Iterable[Row], target: Path) -> int:\n    count = sum(1 for _ in rows)\n    log.info(\"writing %d rows to %s\", count, target)\n    with target.open(\"w\", newline=\"\", encoding=\"utf-8\") as handle:\n        writer = csv.DictWriter(handle, fieldnames=FIELDS, extrasaction=\"ignore\")\n        writer.writeheader()\n        writer.writerows(rows)\n    return count\n",
+    "improved_code": "def export_rows(rows: Iterable[Row], target: Path) -> int:\n    rows = list(rows)\n    count = len(rows)\n    log.info(\"writing %d rows to %s\", count, target)\n    with target.open(\"w\", newline=\"\", encoding=\"utf-8\") as handle:\n        writer = csv.DictWriter(handle, fieldnames=FIELDS, extrasaction=\"ignore\")\n        writer.writeheader()\n        writer.writerows(rows)\n    return count\n"
+   },
+   {
+    "relevant_file": "etl/normalise.py\n",
+    "issue_header": "Z-Suffix Rejected\n",
+    "issue_content": "datetime.fromisoformat does not accept the \"Z\" suffix on Python < 3.11, so a dump timestamp like \"2026-03-01T10:00:00Z\" raises ValueError and aborts the export. Normalize the suffix to \"+00:00\" before parsing. This only bites on older Pythons and only if the dump uses \"Z\", but it is a common ISO 8601 form.\n",
+    "start_line": 16,
+    "end_line": 20,
+    "existing_code": "def parse_timestamp(raw: str) -> str:\n    stamp = datetime.fromisoformat(raw.strip())\n    if stamp.tzinfo is None:\n        stamp = stamp.replace(tzinfo=timezone.utc)\n    return stamp.astimezone(timezone.utc).isoformat()\n",
+    "improved_code": "def parse_timestamp(raw: str) -> str:\n    text = raw.strip()\n    if text.endswith(\"Z\"):\n        text = text[:-1] + \"+00:00\"\n    stamp = datetime.fromisoformat(text)\n    if stamp.tzinfo is None:\n        stamp = stamp.replace(tzinfo=timezone.utc)\n    return stamp.astimezone(timezone.utc).isoformat()\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rn-stale-effect-deps": null,
+ "shell-rsync-quoted-flags": null,
+ "ssrf-webhook-test": null,
+ "toctou-seat-limit": null
+}

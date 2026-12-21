@@ -1,0 +1,21 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        plugins/auth-backend-module-oidc-provider/src/authenticator.ts
+      issue_header: |
+        Unverified Email
+      issue_content: |
+        The `email_verified === true` guard was removed, so the profile now carries the email even when the provider reports it as unverified or omits the claim. With a provider that lets users set an arbitrary email, a sign-in resolver that matches users by profile email would let an attacker sign in as another user.
+      start_line: 64
+      end_line: 64
+      existing_code: |
+        email: input.fullProfile.userinfo.email,
+      improved_code: |
+        ...(input.fullProfile.userinfo.email_verified === true && {
+          email: input.fullProfile.userinfo.email,
+        }),
+  security_concerns: |
+    Account impersonation: the OIDC default profile transform now exposes `userinfo.email` without requiring `email_verified === true`. Where sign-in resolution relies on the profile email, a user who can set an unverified address matching a victim's at the identity provider could be signed in as that victim.

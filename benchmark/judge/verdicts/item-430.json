@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "A failing `dropdb` at line 49 prints its own error to standard error, which the cron line does not discard, so cron still mails the failure."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The lock at lines 30-31 covers the whole backup directory, so an appdb check that takes longer than 30 minutes makes the Monday reportsdb check fail with a false alarm."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "In bash's normal mode an assignment in front of a function call lasts only for that call; it persists only in POSIX mode, which the test does not use."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "Line 60 uses `--single-transaction`, which is a valid psql option."}
+]

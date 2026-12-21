@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/users/list.ts
+      issue_header: |
+        Off-by-one Pagination
+      issue_content: |
+        Pages are documented as numbered from 1, but the offset is computed as `page * limit`. Requesting page 1 skips the first `limit` users and returns the second page, so every page is shifted by one and the first `limit` users are unreachable through any valid page number.
+      start_line: 5
+      end_line: 5
+      existing_code: |
+          const offset = page * limit
+      improved_code: |
+          const offset = (page - 1) * limit
+  security_concerns: |
+    No

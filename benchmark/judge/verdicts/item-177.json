@@ -1,0 +1,6 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "load_limits documents and tests that a missing file means the defaults, and a wrong working directory is a deployment assumption not shown in the diff."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "upload passes storage.safe_name output to save, so resolve never raises there, and the remark itself says it cannot trigger without a future regression."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "The module is defined as storage on local disk, where os.link works; a filesystem without hard links is not shown."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "Moving uploads to disk is the purpose of the PR, and the get_attachment check deliberately stops a new file from shadowing a legacy row that download still serves."}
+]

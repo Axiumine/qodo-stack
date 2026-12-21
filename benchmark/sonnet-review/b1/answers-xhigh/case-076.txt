@@ -1,0 +1,26 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/Webkul/Shop/src/Http/Controllers/Customer/Account/OrderController.php
+      issue_header: |
+        Broken Access Control
+      issue_content: |
+        The ownership check on the order was removed. `findOrFail($id)` now loads any order by ID, not only orders belonging to the logged-in customer (previously filtered by `customer_id` of the `customer` guard). Any authenticated customer can call the reorder action with another customer's order ID (IDs are sequential and easy to guess). The loop then adds that order's products and their `additional` data (selected options, custom/customizable option values) to the caller's cart. This exposes other customers' purchase details and lets someone reorder from orders that are not theirs. The previous 404 for non-owned orders is gone, and the change looks unrelated to the PR's stated purpose of updating the grid layout.
+      start_line: 65
+      end_line: 65
+      existing_code: |
+        $order = $this->orderRepository->findOrFail($id);
+      improved_code: |
+        $order = $this->orderRepository->findOneWhere([
+            'customer_id' => auth()->guard('customer')->id(),
+            'id'          => $id,
+        ]);
+
+        abort_if(! $order, 404);
+  security_concerns: |
+    Insecure direct object reference (broken access control): `reorder()` in `OrderController` no longer restricts the order lookup to the authenticated customer's own orders. A logged-in customer can pass any order ID and have the items and their `additional` option data from another customer's order copied into their cart, which discloses other customers' order contents. Restore the `customer_id` constraint (or an equivalent policy check) and the 404 for orders that are not the caller's.
+```

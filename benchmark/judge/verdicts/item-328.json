@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The hook loads the settings once in an effect with empty dependencies and the screen shows only an error text on lines 16-19, so after a failed load the user must leave and open the screen again to retry."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The signature of `updateNotificationSettings` and the endpoint contract are not shown, and the remark itself only says that the partial payload should be verified."}
+]

@@ -1,0 +1,9 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The effect at line 34 keeps prev.orders and hasMore on a status/customer change, so a failed page-1 load leaves the old filter's list visible and a later page 2 is merged into it; this needs a failure and the old code behaved the same."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "onEndReached uses setPage(current => current + 1) guarded by loading, which only turns true after the effect runs, so two calls in that window advance page by two (the old page + 1 was idempotent), but the window is narrow."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "OrderRow sets accessible with an accessibilityLabel (line 16) that omits order.total, so screen readers skip the amount shown on screen; this is real but limited to an accessibility loss."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "On failure (line 51) hasMore stays true and loading becomes false, so the next onEndReached moves from page 2 to page 3 and page 2 is never retried; this needs a failed request, and the old code had the same gap."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "Lines 34-45 never clear orders/hasMore when status or customerId change, so a failed new page-1 request leaves the old list under the new chip and a later page 2 is merged into it via mergeById; this needs a failure and the old code behaved the same."},
+  {"id": "R06", "verdict": "REAL_MINOR", "reason": "After a failed page 2, hasMore is still true and loading false, so onEndReached (lines 26-30) sets page to 3 and the page-2 orders are silently missing; the screen never shows error, but this needs a failure and the old code had the same gap."},
+  {"id": "R07", "verdict": "REAL_MINOR", "reason": "Two onEndReached calls that both see loading false each run the functional updater and advance page by two (lines 26-30), unlike the old setPage(page + 1); the window before loading becomes true is narrow."}
+]

@@ -1,0 +1,64 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        app/backup/restore.py
+      issue_header: |
+        Remote Code Execution
+      issue_content: |
+        `load_snapshot` calls `pickle.loads` on any blob starting with `MAGIC`, and `restore_from_upload` feeds it a file the tenant admin uploaded through the presigned URL. The prefix check and the public `LBK2` header do not make the content trusted, so any workspace admin can upload a crafted pickle, call `/restore` and run arbitrary code on the server. Use a data-only format; `dump_snapshot` must change together with this fix, to `MAGIC + snapshot_to_json(snapshot)`.
+      start_line: 14
+      end_line: 17
+      existing_code: |2
+            if blob.startswith(MAGIC):
+                return pickle.loads(blob[len(MAGIC):])
+            data = json.loads(blob)
+            return Snapshot(**data)
+      improved_code: |2
+            if blob.startswith(MAGIC):
+                blob = blob[len(MAGIC):]
+            data = json.loads(blob)
+            return Snapshot(**data)
+    - relevant_file: |
+        app/api/backups.py
+      issue_header: |
+        Breaking Change
+      issue_content: |
+        `GET /export` used to return JSON, but without a `format` parameter it now returns an opaque binary body. Existing clients that call it unchanged will fail to parse the response or to send it back to `/import`, which expects a JSON object. Keep JSON as the default and make binary opt-in.
+      start_line: 26
+      end_line: 26
+      existing_code: |
+        def export(workspace_id: str, format: str = "binary", _=Depends(require_workspace_admin)):
+      improved_code: |
+        def export(workspace_id: str, format: str = "json", _=Depends(require_workspace_admin)):
+    - relevant_file: |
+        app/backup/storage.py
+      issue_header: |
+        Error Handling
+      issue_content: |
+        A permanent `NoSuchKey` error (mistyped key, or `/restore` called before the upload finished) is retried like a transient one, including a sleep after the last attempt. The request blocks for about 14 seconds and then raises `RuntimeError`, which the route does not catch, so the caller gets a 500 instead of a 400.
+      start_line: 41
+      end_line: 46
+      existing_code: |2
+                try:
+                    return _read(key)
+                except (BotoCoreError, ClientError) as error:
+                    last = error
+                    log.warning("reading %s failed (attempt %d/%d): %s", key, attempt, RETRIES, error)
+                    time.sleep(2**attempt)
+      improved_code: |2
+                try:
+                    return _read(key)
+                except (BotoCoreError, ClientError) as error:
+                    if isinstance(error, ClientError) and error.response.get("Error", {}).get("Code") == "NoSuchKey":
+                        raise ValueError("uploaded backup not found") from error
+                    last = error
+                    log.warning("reading %s failed (attempt %d/%d): %s", key, attempt, RETRIES, error)
+                    if attempt < RETRIES:
+                        time.sleep(2**attempt)
+  security_concerns: |
+    Insecure deserialization (remote code execution): `load_snapshot` unpickles data from a file that a workspace admin uploads and then restores via `/restore`. A payload such as `LBK2` followed by a pickle whose `__reduce__` invokes a shell command runs with the server's privileges, which can expose application secrets and other tenants' data. Replace pickle with a data-only format such as JSON for both writing and reading.
+```

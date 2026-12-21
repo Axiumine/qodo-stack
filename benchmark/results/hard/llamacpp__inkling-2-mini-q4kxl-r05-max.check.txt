@@ -1,0 +1,147 @@
+== clean-ci-quoted-shell
+UNREADABLE length
+
+== clean-cors-url-parse
+EXTRA [apps/gateway/src/config.ts
+] NaN max age
+: `Number(process.env.CORS_MAX_AGE ?? 600)` yields NaN when CORS_MAX_AGE is set to a non-numeric value (e.g. "abc"). The middleware then emits `Access-Control-Max-Age: NaN`, which browsers will ignore or reject, silently breaking preflight caching. Validate the parsed value and fall back to the default when it is not a finite number.
+EXTRA [apps/gateway/src/config.ts
+] Loose production gate
+: Dev origins are honored whenever NODE_ENV is not exactly 'production' (e.g. unset, 'staging', 'prod', 'PRODUCTION'). The comment claims they are never honoured in production, but a misconfigured or unset NODE_ENV in a real deployment would silently allow CORS_DEV_ORIGINS. Consider gating on an explicit allowlist of non-production environments or failing closed when NODE_ENV is unrecognized.
+EXTRA [apps/gateway/src/cors/origins.ts
+] Preview regex bypasses origin validation
+: PREVIEW_ORIGIN is matched against the raw string before any URL parsing, so it is fine for the exact shape it allows, but it also means preview origins are accepted without the https/port/origin round-trip checks applied to apex domains. This is currently safe (the regex is anchored and requires https), but if the regex is ever loosened (e.g. to allow ports or paths), the stricter checks below would not apply. Consider routing preview origins through the same URL-parse validation for consistency.
+
+== clean-money-integer-cents
+EXTRA [src/billing/money.ts
+] Unvalidated elements in sumCents
+: sumCents only asserts the final total, not each element. Fractional or out-of-range values can cancel or sum to a valid total and slip through: sumCents([0.5, 0.5]) returns 1, and sumCents([1e16, -1e16]) returns 0, both instead of throwing. Validate each value with assertCents before reducing.
+EXTRA [src/billing/invoice.ts
+] Unvalidated line qty
+: buildInvoice multiplies unitCents by line.qty without checking qty. A fractional qty (e.g. 0.5 with unitCents 200) yields an integer netCents and passes sumCents, producing a nonsensical invoice line; a negative qty can also slip through if it cancels with other lines. Validate qty as a positive integer per line before computing netCents.
+
+== clean-python-list-materialised
+EXTRA [reports/export_invoices.py
+] Stale chunk files
+: `export_invoices` writes `invoices-NNN.csv` into `target_dir` but never removes files from a previous export. If an earlier run produced more chunks (e.g., `invoices-003.csv`) and a later run produces fewer, the stale file remains and could be picked up by the accounting import, double-counting invoices. Consider clearing stale `invoices-*.csv` files in `target_dir` (or writing to a fresh temp dir and moving into place) before writing.
+EXTRA [reports/export_invoices.py
+] Streaming defeated
+: `read_rows` was changed to a lazy generator, but `select_rows` immediately materializes the entire dump into a list (`return [row for row in rows ...]`), and `chunked` requires a `Sequence`. For a large dump this loads all rows into memory, negating the streaming change. Consider making `chunked` accept an iterator and yielding chunks lazily instead of slicing a list.
+EXTRA [reports/export_invoices.py
+] Late chunk_size validation
+: `ExportOptions(chunk_size=0)` is not rejected at construction; the `ValueError` from `chunked` is only raised lazily inside the `for` loop, after all rows have been read and `target_dir` has been created. A caller gets a late, confusing failure. Validating `chunk_size >= 1` in `ExportOptions.__post_init__` would fail fast.
+
+== clean-rn-hooks-refactor
+UNREADABLE length
+
+== clean-sort-whitelist
+UNREADABLE length
+
+== clean-ssrf-guarded-webhook
+UNREADABLE length
+
+== clean-upsert-membership
+EXTRA [src/db/migrations/0021_memberships_unique.ts
+] Migration fails on existing duplicates
+: `CREATE UNIQUE INDEX IF NOT EXISTS` will abort the migration if the `memberships` table already contains duplicate (org_id, user_id) rows, which is exactly the state this feature is meant to fix. There is no dedupe/validation step, so deploying this against a populated database can fail mid-migration or leave the deploy blocked. Consider a pre-check or dedupe step, or at least document the required cleanup before running it.
+EXTRA [src/teams/accept-invite.ts
+] Post-commit logging can mask success
+: `log.info` runs after the transaction commits. If the logger throws (e.g., transport failure), the caller sees an exception even though the invitation was consumed and the membership was created, which can trigger a retry that then reports InviteNotFoundError. Wrap the log call in a try/catch or move it before the commit path so a logging failure does not change the outcome.
+
+== cors-regex-unanchored
+EXTRA [src/http/cors.ts
+] Dev Origins Honored in Production
+: isAllowedOrigin returns true for any origin in config.devOrigins regardless of environment. If CORS_DEV_ORIGINS is set in a production deployment (e.g. leftover env var), localhost/dev origins will be reflected with credentials in production. Gate the devOrigins check on config.env !== 'production'.
+EXTRA [src/config.ts
+] Unvalidated Numeric Config
+: Number(process.env.CORS_MAX_AGE ?? 600) yields NaN for a malformed value (e.g. CORS_MAX_AGE=abc), which is then sent verbatim as the Access-Control-Max-Age header. Validate/fall back to the default when the parsed value is not a finite number.
+
+== cursor-equal-timestamps
+EXTRA [src/feed/import.ts
+] Shared created_at for all imported rows
+: `importedAt` is computed once and stamped on every row, replacing the previous per-row `now()`. All imported activities get an identical `created_at`, which (a) loses the original per-row timing semantics and (b) guarantees the timestamp-tie pagination gap described above for imported data. If a single import timestamp is intended, it should be documented and the pagination cursor should handle ties.
+
+== dst-day-boundary
+EXTRA [src/reports/timezone.ts
+] Offset truncation
+: zoneOffsetMs subtracts Math.floor(at.getTime() / 1000) * 1000 instead of at.getTime(). Since the wall-clock parts carry no milliseconds, the returned offset is inflated by the sub-second remainder (0-999 ms). This propagates into startOfLocalDay, which can return a midnight instant off by up to a second.
+
+== email-case-uniqueness
+EXTRA [src/auth/users.ts
+] Unhandled race on unique email
+: Both registerUser and changeEmail do a check-then-insert/update. Under concurrent requests (or a race between the check and the insert), the new unique index will raise a constraint violation that is not mapped to EmailTakenError, so the route will rethrow and return a 500 instead of a 409. Catch the unique-violation error and translate it to EmailTakenError.
+EXTRA [src/auth/users.ts
+] Missing user row handling
+: changeEmail returns rows[0] without checking it exists. If the userId in the session no longer exists (deleted account), rows[0] is undefined and the route handler will throw on user.id, producing a 500. Return null or throw a handled error when rows[0] is missing.
+
+== gha-github-script-injection
+EXTRA [.github/workflows/pr-triage.yml
+] sync-labels wipes title-added labels
+: The labeler runs with sync-labels: true, which removes any label not matched by a changed-files rule. The type:* and breaking labels added by the "Label by title" step do not match any rule, so on the next synchronize/edited/reopened run the labeler deletes them before the title step re-adds them. This causes label churn and can leave the PR without its type/breaking labels if the title step fails or is skipped. Consider removing sync-labels or adding the type/breaking labels as labeler rules.
+
+== jwt-aud-includes-substring
+EXTRA [src/auth/verify.ts
+] Misleading error classification
+: In `decode`, every non-expiry `jwt.verify` failure (e.g., a garbage/malformed token, wrong algorithm, or missing signature) is mapped to `invalid_signature`. A malformed token is reported as a signature failure, which misleads operators debugging auth rejections and makes the `malformed` code nearly unreachable. Distinguish `JsonWebTokenError`/`NotBeforeError`/`SyntaxError` from signature failures, or at least map unparseable tokens to `malformed`.
+EXTRA [src/auth/middleware.ts
+] Rejection reason leaked to client
+: The 401 response body includes `reason: error.code` (e.g., `wrong_issuer`, `wrong_audience`, `expired`). This tells an attacker exactly which check failed, aiding targeted token forgery/probing. Return a generic `invalid_token` to the client and keep the specific reason in the server log only.
+
+== money-cents-float
+EXTRA [src/invoicing/totals.ts
+] Inconsistent per-line vs total rounding
+: `lineTotal` floors each line via `toCents(parseFloat(item.unitPrice) * item.qty)`, while `sumNet` sums raw floats and `netCents` floors the aggregate. The sum of `lines[].netCents` can therefore differ from `netCents`, and the per-line flooring compounds the float truncation above. Compute line totals and the aggregate from the same cent-based basis (e.g. round each line to cents, then sum) so the breakdown always reconciles with the total.
+EXTRA [src/invoicing/charge.ts
+] Undercharging vs previous rounding
+: The previous code used `Math.round(totals.gross * 100)`; the new code charges `totals.grossCents`, which is floored (and additionally suffers the float truncation in `toCents`). For a gross of e.g. 12.20 this is fine, but for values like 19.99 the customer is charged one cent less than the invoice states. Charging should use a round-half-up conversion of the gross amount.
+
+== non-idempotent-payment-retry
+EXTRA [src/config.ts
+] NaN retry config causes infinite loop
+: Number(process.env.PSP_RETRY_ATTEMPTS ?? 3) yields NaN if the env var is set to a non-numeric value. In withRetry, `attempt >= options.attempts` is always false for NaN, so a persistent transient failure (e.g. repeated 500s) retries forever with exponentially growing backoff instead of giving up. Validate/clamp the parsed values.
+
+== order-by-injection
+EXTRA [src/customers/routes.ts
+] Negative limit bypasses cap
+: `Math.min(Number(query.limit) || 25, MAX_PAGE_SIZE)` has no lower bound. A request with `?limit=-1` yields `-1`, which passes through to `LIMIT $n` (Postgres treats a negative LIMIT as unlimited), bypassing the 100-row cap. Clamp the value to a minimum of 1.
+
+== promise-all-partial-failure
+EXTRA [src/checkout/checkout.ts
+] Concurrent charge/ship before stock reservation
+: reserveStock, chargeCustomer and createShipment now run in parallel via Promise.all. If reserveStock rejects (e.g. out of stock), the other promises are not cancelled: chargeCustomer may still charge the customer and createShipment may still create a shipment, and the catch block only releases stock and wraps the error - no refund or shipment cancellation. The old sequential flow guaranteed payment only happened after reservation succeeded.
+EXTRA [src/checkout/checkout.ts
+] releaseStock failure masks original error
+: In the catch block, releaseStock is awaited before throwing the CheckoutError. If releaseStock itself rejects, the original checkout error (e.g. OutOfStockError) is swallowed and the route will see a raw releaseStock error instead of a CheckoutError, so the 409/402 mapping in checkout-route.ts no longer applies.
+EXTRA [test/checkout/checkout.test.ts
+] Double checkout invocation in test
+: In the out-of-stock test, checkout(order) is awaited once in expect(...).rejects and then again in the next line to capture the error. The second call re-runs reserveStock/releaseStock and can produce a different result, making the assertion unreliable and the test misleading.
+
+== rn-stale-effect-deps
+EXTRA [src/screens/OrdersScreen.tsx
+] Stale hasMore on filter change
+: onSelectStatus resets page to 1 but does not reset hasMore (or orders). If the previous filter was exhausted (hasMore=false), switching to another filter leaves hasMore=false, so onEndReached will never load more pages for the new filter even after the first page loads.
+
+== shell-rsync-quoted-flags
+UNREADABLE length
+
+== ssrf-webhook-test
+EXTRA [src/webhooks/url-guard.ts
+] IPv6-mapped IPv4 bypass
+: isNonPublicAddress only handles the dotted-decimal form of IPv4-mapped IPv6 (::ffff:127.0.0.1). The hex form (e.g. ::ffff:7f00:1) passes net.isIPv6, starts with '::ffff:', but slice(7) is not a valid IPv4 string, so it falls through and is treated as public. A hostname resolving to such an address would bypass the guard.
+EXTRA [src/webhooks/url-guard.ts
+] Invalid URL throws 500
+: new URL(raw) throws a TypeError for malformed input, which is not an UnsafeUrlError, so the route handler's 400 mapping does not apply and the caller gets a 500 instead of a 400.
+EXTRA [src/webhooks/redeliver.ts
+] Retry failure aborts batch
+: In deliver(), scheduleRetry is awaited inside the catch block without its own error handling. If the database update fails (e.g. transient connection error), the exception propagates out of deliver and redeliverPending aborts the remaining deliveries in the batch, leaving later pending deliveries unprocessed until the next run.
+
+== toctou-seat-limit
+EXTRA [src/invitations/accept.ts
+] Undefined Org Row
+: orgs[0] is dereferenced without checking that the organization row exists. If the invitation references a missing org (or the query returns no rows), orgs[0].plan throws a TypeError instead of a meaningful error. Guard the row before use.
+EXTRA [src/billing/plans.ts
+] Undefined Seat Limit
+: SEAT_LIMITS[plan] returns undefined for any plan not present in the map (e.g., a new plan added to the database but not to this record). In acceptInvitation, seatsUsed >= undefined is always false, so the seat-limit check silently passes and the org can exceed its limit. Fail closed by throwing on an unknown plan.
+EXTRA [src/invitations/accept.ts
+] Duplicate Membership
+: The INSERT INTO memberships has no guard against the user already being a member of the org (e.g., re-accepting an invitation or a user with an existing membership). This can create duplicate membership rows. Check for an existing membership first or use an upsert/ON CONFLICT clause.

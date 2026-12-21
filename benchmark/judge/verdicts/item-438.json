@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "deploy.sh line 67 only tests that `previous` is not empty, so a dangling `current` link would be restored and the new release deleted, but that needs a link broken by hand beforehand."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "prune-releases.sh never validates `keep`, so `KEEP_RELEASES=0` makes `tail -n +1` at line 40 list every release and the script deletes the live one too."}
+]

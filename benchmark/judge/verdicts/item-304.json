@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Expanding an empty `units` array under `set -u` works since bash 4.4 (2016), and nothing in the PR points to a host with an older bash."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "With `pipefail`, a failing `logger` in `nginx -t 2>&1 | logger` on line 59 makes the condition true, so the hook dies with 'nginx configuration test failed' although the test passed; a logger failure is rare."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`systemctl reload nginx` on line 62 runs under `set -e`, so if it fails the loop on lines 65-71 never reloads the units whose copies were already replaced."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "The strings can only both be empty if `openssl sha256` itself fails, but the same openssl has just parsed the certificate on line 30, so the condition is imagined; a missing key still gives a different hash."}
+]

@@ -1,0 +1,23 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        cherrypy/lib/sessions.py
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        The check that kept session files inside `storage_path` has been removed, while `self.id` comes from the client's session cookie. A crafted id containing path separators and `..` can resolve outside the session directory, exposing other files to the session load, save or delete operations. Loading an attacker-controlled file can lead to code execution if sessions are deserialized with `pickle`. This is most directly exploitable on Windows, where `..` is collapsed lexically; on POSIX the intermediate directories in the path must exist.
+      start_line: 263
+      end_line: 263
+      existing_code: |2
+                return os.path.join(self.storage_path, self.SESSION_PREFIX + self.id)
+      improved_code: |2
+                f = os.path.join(self.storage_path, self.SESSION_PREFIX + self.id)
+                root = os.path.join(os.path.abspath(self.storage_path), '')
+                if not os.path.abspath(f).startswith(root):
+                    raise cherrypy.HTTPError(400, "Invalid session id in cookie.")
+                return f
+  security_concerns: |
+    Path traversal: `FileSession._get_file_path` now builds a file path from the client-supplied session id without verifying that it stays inside `storage_path`. A cookie value containing `..` segments could make the server access files outside the session directory, subject to the platform's path resolution rules. This should be restored before merging.

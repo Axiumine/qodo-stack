@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The second find at lines 74-76 deletes every old `*.log` that does not match NAME_REGEX, so a dated log such as `api_v2-2026-11-01.log` is removed uncompressed although the docs speak only of undated files."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The shell creates the redirect targets at lines 59 and 76 before find starts, so the files exist even when find fails, and the failure is counted."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "A failing mktemp or mv in `write_metrics` prints its own error to standard error, which the cron line does not discard, and the run exits with an error, so the abort is not silent."}
+]

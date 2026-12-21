@@ -1,0 +1,6 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The only sender creates a fresh randomUUID per queued entry and never edits its body, so a key reused with other text is hypothetical."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "The old apiFetch already replaced init.headers, the new extraHeaders parameter is the intended way, and no shown caller passes init.headers."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "The unique index on notes is built without CONCURRENTLY and blocks writes during the build, which matters only on a large table."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "Stopping at an entry in backoff keeps the order and is the tested behaviour ('sends in order and stops at the first retry, which waits for its backoff')."}
+]

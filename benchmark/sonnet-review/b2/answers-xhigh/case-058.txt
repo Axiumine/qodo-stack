@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/orders/service.ts
+      issue_header: |
+        Stock Race
+      issue_content: |
+        Stock is read with a plain `SELECT` and written back as `available - line.qty` with no row lock, so the check-then-write is not atomic. Under the default READ COMMITTED level, two concurrent checkouts of the same SKU (for example stock 5, each ordering 3) both read 5, both pass the check, and both write 2. Six units are sold and stock shows 2. A restock from a concurrent `cancelOrder` that lands between the read and the write is overwritten the same way. Lock the row with `FOR UPDATE`, or use an atomic `SET qty = qty - $1 ... AND qty >= $1` and check `rowCount`. Also process the lines in a stable order (for example sorted by `sku`), because two carts that list the same SKUs in opposite order can deadlock on these row locks.
+      start_line: 99
+      end_line: 99
+      existing_code: |
+        const stock = await client.query<{ qty: number }>('SELECT qty FROM stock WHERE tenant_id = $1 AND sku = $2', [
+      improved_code: |
+        const stock = await client.query<{ qty: number }>('SELECT qty FROM stock WHERE tenant_id = $1 AND sku = $2 FOR UPDATE', [
+  security_concerns: |
+    No
+```

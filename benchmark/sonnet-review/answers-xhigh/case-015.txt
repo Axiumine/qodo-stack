@@ -1,0 +1,95 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        scanner/gitdump.py
+      issue_header: |
+        Remote Execution
+      issue_content: |
+        `git checkout` and later `git log` run inside a repository whose `.git/config` was downloaded from the scanned site. A hostile site can set `core.fsmonitor`, a `filter.*.smudge` command (selected through `.gitattributes`) or `log.showSignature` with `gpg.program` to execute commands on the scanner host, with its full environment passed on by `_git_env`. `core.worktree` can also redirect the checkout outside the dump. Replace the downloaded config with a trusted one before any git command, and also disable system and global config in `GIT_ENV`.
+      start_line: 127
+      end_line: 127
+      existing_code: |2
+            subprocess.run(
+      improved_code: |2
+            (repo_dir / ".git" / "config").write_text("[core]\n\trepositoryformatversion = 0\n\tbare = false\n")
+            subprocess.run(
+    - relevant_file: |
+        scanner/gitdump.py
+      issue_header: |
+        Symlink Escape
+      issue_content: |
+        The checked-out content is attacker-controlled and may contain symlinks to absolute paths on the scanner host. `scan_tree` then runs over this directory, so if it follows links it will scan local files and report them as findings of the target, or hang on something like `/dev/zero`. Check links out as plain files.
+      start_line: 128
+      end_line: 128
+      existing_code: |2
+                ["git", "-C", str(repo_dir), "checkout", "--", "."],
+      improved_code: |2
+                ["git", "-C", str(repo_dir), "-c", "core.symlinks=false", "checkout", "--", "."],
+    - relevant_file: |
+        scanner/gitdump.py
+      issue_header: |
+        Batch Crash
+      issue_content: |
+        Commit metadata comes from the scanned site. Non-UTF-8 bytes raise `UnicodeDecodeError` under `text=True`. A carriage return, form feed or U+2028 in an author or subject splits the record, so the tuple unpacking raises `ValueError`. `scan_target` catches neither, so `f.result()` re-raises in `run` and the reports for all targets are lost.
+      start_line: 136
+      end_line: 142
+      existing_code: |2
+            done = subprocess.run(
+                ["git", "-C", str(repo_dir), "log", f"--max-count={limit}", f"--format={HISTORY_FORMAT}"],
+                check=True, capture_output=True, text=True, env=_git_env(), timeout=GIT_TIMEOUT,
+            )
+            commits = []
+            for line in done.stdout.splitlines():
+                sha, author, email, date, subject = line.split("\x1f", 4)
+      improved_code: |2
+            done = subprocess.run(
+                ["git", "-C", str(repo_dir), "log", f"--max-count={limit}", f"--format={HISTORY_FORMAT}"],
+                check=True, capture_output=True, env=_git_env(), timeout=GIT_TIMEOUT,
+            )
+            commits = []
+            for line in filter(None, done.stdout.decode("utf-8", errors="replace").split("\n")):
+                sha, author, email, date, subject = line.split("\x1f", 4)
+    - relevant_file: |
+        scanner/worker.py
+      issue_header: |
+        Lost History
+      issue_content: |
+        Dumps are often incomplete (for example, packed or missing objects, or no `index`), which makes `git checkout -- .` exit non-zero. Because both calls share one `try`, `read_history` is then skipped and the report shows 0 commits and 0 authors even when the commits are readable.
+      start_line: 27
+      end_line: 31
+      existing_code: |2
+            try:
+                rebuild_worktree(result.dest)
+                report.commits = read_history(result.dest)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+                log.warning("%s: could not rebuild the history: %s", url, error)
+      improved_code: |2
+            try:
+                rebuild_worktree(result.dest)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+                log.warning("%s: could not rebuild the working tree: %s", url, error)
+            try:
+                report.commits = read_history(result.dest)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+                log.warning("%s: could not read the history: %s", url, error)
+    - relevant_file: |
+        scanner/report.py
+      issue_header: |
+        Truncated Counts
+      issue_content: |
+        `read_history` is called with its default limit of 50, but the summary presents `len(self.commits)` and the author count as totals. For a longer history it understates both and omits authors of older commits. Either read the whole history or label the numbers as covering only the newest commits.
+      start_line: 36
+      end_line: 36
+      existing_code: |2
+                    f"{self.target}: .git exposed, {self.object_count} objects, {len(self.commits)} commits by "
+      improved_code: |2
+                    f"{self.target}: .git exposed, {self.object_count} objects, newest {len(self.commits)} commits by "
+  security_concerns: |
+    Remote code execution: the worker runs `git checkout` and `git log` in a directory whose `.git/config`, index and objects are supplied by the scanned site. Config keys such as `core.fsmonitor`, `filter.*.smudge` or `gpg.program` (with `log.showSignature`) let that site run arbitrary commands on the scanner host, which inherit all of its environment variables, including any secrets. `core.worktree` can also direct file writes outside the temporary directory.
+
+    Local file access: checking out attacker-supplied symlinks can make the subsequent `scan_tree` call read files outside the dump, if it follows links.
+```

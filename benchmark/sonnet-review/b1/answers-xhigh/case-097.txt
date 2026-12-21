@@ -1,0 +1,32 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        wolfssl/__init__.py
+      issue_header: |
+        Weakened Verification
+      issue_content: |
+        `CERT_REQUIRED` changed from `SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT` (3) to plain `SSL_VERIFY_PEER` (1). The `FAIL_IF_NO_PEER_CERT` flag is dropped, so a server context with `verify_mode = CERT_REQUIRED` requests a client certificate but no longer rejects a client that sends none. Mutual-TLS deployments that rely on `CERT_REQUIRED` would silently accept unauthenticated clients. Code that sets the raw value 3 will now also raise `ValueError`, since 3 is not in `_VERIFY_MODE_LIST`.
+      start_line: 59
+      end_line: 59
+      existing_code: |
+        CERT_REQUIRED = 1
+      improved_code: |
+        CERT_REQUIRED = 3  # SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT
+    - relevant_file: |
+        wolfssl/__init__.py
+      issue_header: |
+        Removed Public API
+      issue_content: |
+        The public constant `CERT_OPTIONAL` (mirrors `ssl.CERT_OPTIONAL`) is deleted and no longer in `_VERIFY_MODE_LIST`. Callers that use `wolfssl.CERT_OPTIONAL` or assign it to `verify_mode` get an `AttributeError`, or a `ValueError` if they pass the raw value. The "verify the client cert only if one is presented" mode no longer has a working constant. The diff gives no reason for removing it.
+      start_line: 61
+      end_line: 61
+      existing_code: |
+        _VERIFY_MODE_LIST = [CERT_NONE, CERT_REQUIRED]
+      improved_code: |
+        CERT_OPTIONAL = 1  # SSL_VERIFY_PEER
+        _VERIFY_MODE_LIST = [CERT_NONE, CERT_OPTIONAL, CERT_REQUIRED]
+  security_concerns: |
+    Weakened certificate verification: `CERT_REQUIRED` no longer includes `SSL_VERIFY_FAIL_IF_NO_PEER_CERT`. A wolfSSL server configured for mutual TLS with `CERT_REQUIRED` will complete the handshake with a client that presents no certificate, so client authentication can be bypassed.

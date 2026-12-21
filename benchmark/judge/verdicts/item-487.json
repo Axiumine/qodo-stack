@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "labels_client.py line 38 uses `api_key` only when it builds the session itself, so a caller that passes a key and an own session sends requests without the token; only the tests do this so far."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`ADD CONSTRAINT ... UNIQUE` at lines 5-6 of the migration builds the index under an exclusive lock, so the existing labels table is blocked during the build."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "It needs the conflicting label to be deleted between the INSERT and the SELECT, and nothing in the PR deletes labels."}
+]

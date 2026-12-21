@@ -1,0 +1,426 @@
+{
+ "case-002": [
+  "cve2",
+  "revert-cve-2026-44657-mantis-mime-download"
+ ],
+ "case-003": [
+  "cve2",
+  "clean-cve-2026-45755-symfony-mailtrap-signature"
+ ],
+ "case-004": [
+  "cve2",
+  "revert-cve-2026-54234-vllm-recovered-token"
+ ],
+ "case-006": [
+  "cve2",
+  "clean-cve-2026-104848-piscina-options-proto"
+ ],
+ "case-008": [
+  "realhist",
+  "rh-fullstackmarke-2f63b89"
+ ],
+ "case-009": [
+  "realhist",
+  "rh-axmem-084b466"
+ ],
+ "case-010": [
+  "cve2",
+  "clean-cve-2026-13760-cdk-posix-escape"
+ ],
+ "case-012": [
+  "cve2",
+  "revert-cve-2026-105680-ghost-post-permissions"
+ ],
+ "case-014": [
+  "cve2",
+  "revert-cve-2026-63472-vendure-unverified-external-email"
+ ],
+ "case-015": [
+  "cve2",
+  "revert-cve-2025-47775-bullfrog-dns-tcp"
+ ],
+ "case-016": [
+  "cve2",
+  "revert-cve-2022-22143-convict-prototype"
+ ],
+ "case-017": [
+  "cve2",
+  "revert-cve-2024-43373-webcrack-bundle-path"
+ ],
+ "case-018": [
+  "realhist",
+  "rh-marketplaceadm-f396acb"
+ ],
+ "case-019": [
+  "cve2",
+  "clean-cve-2025-53002-llamafactory-weights-only"
+ ],
+ "case-020": [
+  "cve2",
+  "revert-cve-2025-51586-prestashop-reset-token"
+ ],
+ "case-022": [
+  "cve2",
+  "revert-cve-2026-4208-typo3-mfa-mail-empty-code"
+ ],
+ "case-023": [
+  "realhist",
+  "rh-fullstackmarke-08595d3"
+ ],
+ "case-026": [
+  "cve2",
+  "revert-cve-2021-32074-vault-action-mask"
+ ],
+ "case-029": [
+  "cve2",
+  "revert-cve-2025-66202-astro-middleware-decode"
+ ],
+ "case-030": [
+  "cve2",
+  "revert-cve-2021-32633-zope-underscore-traversal"
+ ],
+ "case-032": [
+  "realhist",
+  "rh-switchboardevo-b623167"
+ ],
+ "case-033": [
+  "cve2",
+  "clean-cve-2026-68921-dicebear-svg-escape"
+ ],
+ "case-034": [
+  "cve2",
+  "revert-cve-2026-48022-wreck-origin-redirect"
+ ],
+ "case-035": [
+  "realhist",
+  "rh-sankeystudio-3921464"
+ ],
+ "case-040": [
+  "cve2",
+  "revert-cve-2026-119202-hapi-content-disposition"
+ ],
+ "case-042": [
+  "cve2",
+  "revert-cve-2026-32763-kysely-json-path-key"
+ ],
+ "case-045": [
+  "cve2",
+  "revert-cve-2026-54164-apiplatform-iri-class"
+ ],
+ "case-049": [
+  "cve2",
+  "revert-cve-2026-59886-pyasn1-real-division"
+ ],
+ "case-051": [
+  "cve2",
+  "revert-cve-2026-39859-liquidjs-root-containment"
+ ],
+ "case-053": [
+  "cve2",
+  "revert-cve-2026-31899-cairosvg-reference-count"
+ ],
+ "case-054": [
+  "cve2",
+  "revert-cve-2026-2880-fastify-middie-normalize"
+ ],
+ "case-055": [
+  "cve2",
+  "revert-cve-2023-50944-airflow-dag-code"
+ ],
+ "case-056": [
+  "cve2",
+  "revert-cve-2026-25940-jspdf-acroform-state"
+ ],
+ "case-057": [
+  "cve2",
+  "revert-cve-2026-90711-proxy-addr-mapped-ipv6"
+ ],
+ "case-060": [
+  "cve2",
+  "revert-cve-2024-21511-mysql2-timezone-injection"
+ ],
+ "case-061": [
+  "cve2",
+  "revert-cve-2026-42304-twisted-dns-name-loop"
+ ],
+ "case-066": [
+  "realhist",
+  "rh-marketplacedev-aa36491"
+ ],
+ "case-068": [
+  "cve2",
+  "revert-cve-2025-66030-forge-oid-truncation"
+ ],
+ "case-069": [
+  "cve2",
+  "revert-cve-2026-103001-pyjwt-merge-options"
+ ],
+ "case-071": [
+  "realhist",
+  "rh-qpanel-2e26cf4"
+ ],
+ "case-073": [
+  "cve2",
+  "clean-cve-2026-114605-dnspython-pointer-chain"
+ ],
+ "case-074": [
+  "cve2",
+  "revert-cve-2026-1207-django-raster-band"
+ ],
+ "case-076": [
+  "cve2",
+  "revert-cve-2026-21447-bagisto-order-idor"
+ ],
+ "case-080": [
+  "cve2",
+  "revert-cve-2025-62399-moodle-webservice-login"
+ ],
+ "case-081": [
+  "cve2",
+  "revert-cve-2026-73556-vllm-regex-timeout"
+ ],
+ "case-082": [
+  "realhist",
+  "rh-qpaneladmin-bb0b665"
+ ],
+ "case-083": [
+  "cve2",
+  "clean-cve-2025-56421-limesurvey-sortmethod"
+ ],
+ "case-084": [
+  "cve2",
+  "revert-cve-2026-31900-black-action-version-regex"
+ ],
+ "case-086": [
+  "cve2",
+  "clean-cve-2026-28351-pypdf-runlength-limit"
+ ],
+ "case-090": [
+  "cve2",
+  "revert-cve-2026-112892-pillow-msp-runcount"
+ ],
+ "case-092": [
+  "cve2",
+  "revert-cve-2022-45199-pillow-tiff-samples"
+ ],
+ "case-093": [
+  "cve2",
+  "revert-cve-2016-5431-jose-php-hmac"
+ ],
+ "case-095": [
+  "cve2",
+  "revert-cve-2026-40086-rembg-model-path"
+ ],
+ "case-097": [
+  "cve2",
+  "revert-cve-2025-15346-ssl-verify-fail-if-no-peer-cert"
+ ],
+ "case-098": [
+  "cve2",
+  "revert-cve-2023-2356-mlflow-source-traversal"
+ ],
+ "case-099": [
+  "cve2",
+  "clean-cve-2025-11362-pdfmake-redirect-limit"
+ ],
+ "case-100": [
+  "cve2",
+  "revert-cve-2026-53944-ghost-ipv6-ssrf"
+ ],
+ "case-104": [
+  "cve2",
+  "clean-cve-2026-49205-phpmyfaq-api-permissions"
+ ],
+ "case-106": [
+  "cve2",
+  "revert-cve-2025-32788-preemptive-recording-header"
+ ],
+ "case-107": [
+  "realhist",
+  "rh-fullstackmarke-8c5a0c8"
+ ],
+ "case-108": [
+  "realhist",
+  "rh-jevclaudecode-0ca77c3"
+ ],
+ "case-119": [
+  "cve2",
+  "revert-cve-2026-4598-jsbn-modinverse"
+ ],
+ "case-120": [
+  "cve2",
+  "revert-cve-2026-142642-laravel-component-attr-xss"
+ ],
+ "case-122": [
+  "cve2",
+  "revert-cve-2026-57173-vllm-audio-decode-duration"
+ ],
+ "case-125": [
+  "cve2",
+  "revert-cve-2023-50262-dompdf-svg-recursion"
+ ],
+ "case-127": [
+  "realhist",
+  "rh-marketplacedbs-f693d64"
+ ],
+ "case-128": [
+  "cve2",
+  "revert-cve-2026-102273-pyjwt-jwk-hmac"
+ ],
+ "case-130": [
+  "cve2",
+  "clean-cve-2026-44167-phpseclib-oid-limit"
+ ],
+ "case-133": [
+  "cve2",
+  "revert-cve-2026-30927-admidio-event-other-user"
+ ],
+ "case-135": [
+  "cve2",
+  "revert-cve-2026-140247-node-tar-symlink-target"
+ ],
+ "case-136": [
+  "realhist",
+  "rh-marketplacedbs-7b7de4e"
+ ],
+ "case-137": [
+  "cve2",
+  "revert-cve-2023-27581-github-slug-head-ref"
+ ],
+ "case-138": [
+  "cve2",
+  "revert-cve-2026-67435-url-redirect-credentials"
+ ],
+ "case-140": [
+  "cve2",
+  "revert-cve-2026-66007-datasets-metadata-file-name"
+ ],
+ "case-141": [
+  "realhist",
+  "rh-koautils-79bd2c6"
+ ],
+ "case-144": [
+  "cve2",
+  "clean-cve-2026-42150-html-output-escape"
+ ],
+ "case-146": [
+  "cve2",
+  "revert-cve-2023-24807-undici-header-normalize"
+ ],
+ "case-147": [
+  "cve2",
+  "clean-cve-2026-22036-undici-encoding-chain"
+ ],
+ "case-148": [
+  "realhist",
+  "rh-qpaneladmin-0213291"
+ ],
+ "case-151": [
+  "cve2",
+  "revert-cve-2026-114603-otel-tracestate-length"
+ ],
+ "case-153": [
+  "cve2",
+  "revert-cve-2026-49471-dashboard-host-header"
+ ],
+ "case-155": [
+  "cve2",
+  "revert-cve-2026-84380-httpx-transfer-encoding"
+ ],
+ "case-160": [
+  "cve2",
+  "clean-cve-2026-28794-orpc-hasown"
+ ],
+ "case-161": [
+  "cve2",
+  "revert-cve-2026-86038-gossipsub-peer-key"
+ ],
+ "case-163": [
+  "cve2",
+  "revert-cve-2026-71850-hono-jsx-memo-shared"
+ ],
+ "case-164": [
+  "cve2",
+  "revert-cve-2026-29045-hono-static-decode"
+ ],
+ "case-167": [
+  "realhist",
+  "rh-marketplacedev-ed77032"
+ ],
+ "case-169": [
+  "cve2",
+  "revert-cve-2026-106491-backstage-proxy-path"
+ ],
+ "case-170": [
+  "realhist",
+  "rh-marketplacedbs-9270830"
+ ],
+ "case-171": [
+  "cve2",
+  "clean-cve-2025-49619-skyvern-jinja-sandbox"
+ ],
+ "case-174": [
+  "cve2",
+  "revert-cve-2026-142611-laravel-wildcard-empty-key"
+ ],
+ "case-175": [
+  "cve2",
+  "revert-cve-2026-91110-sanitiser-control-bytes"
+ ],
+ "case-176": [
+  "realhist",
+  "rh-fullstackmarke-0390796"
+ ],
+ "case-179": [
+  "cve2",
+  "revert-cve-2025-24362-codeql-debug-artifacts"
+ ],
+ "case-183": [
+  "realhist",
+  "rh-marketplacesho-e214bdc"
+ ],
+ "case-185": [
+  "realhist",
+  "rh-axmem-5cb87e1"
+ ],
+ "case-188": [
+  "cve2",
+  "revert-cve-2026-119203-pypdf-xref-eof"
+ ],
+ "case-189": [
+  "cve2",
+  "revert-cve-2026-55516-snipeit-maintenance-reparent"
+ ],
+ "case-190": [
+  "realhist",
+  "rh-marketplaceadm-ea36835"
+ ],
+ "case-191": [
+  "cve2",
+  "revert-cve-2025-55214-copier-render-destination"
+ ],
+ "case-192": [
+  "cve2",
+  "revert-cve-2025-46349-yeswiki-attach-xss"
+ ],
+ "case-194": [
+  "cve2",
+  "revert-cve-2024-56142-pghoard-xlog-symlink"
+ ],
+ "case-196": [
+  "realhist",
+  "rh-axmem-0b671f4"
+ ],
+ "case-198": [
+  "cve2",
+  "revert-cve-2026-32716-scitokens-scope-prefix"
+ ],
+ "case-199": [
+  "cve2",
+  "revert-cve-2023-3820-pimcore-order-key"
+ ],
+ "case-206": [
+  "cve2",
+  "revert-cve-2026-40074-sveltekit-redirect-header"
+ ]
+}

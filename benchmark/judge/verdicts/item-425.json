@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The https check at download.py line 32 covers only the first URL while `requests.get` follows redirects, so a server can still send the download to plain http."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "archive.py line 29 calls `tar.extractall(dest)` after the member checks were removed, so an archive with `../` entries can write outside the destination."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "The PR deleted `_checked_members` and extracts without a `filter`, which on Python 3.12 trusts the archive fully, so paths and links can escape `dest`."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "`time.sleep(delay)` at download.py line 43 also runs after the fourth and last attempt, so the final error comes 16 seconds later than needed."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "`from_request` passes `sha256` on without a type check, so a number makes `SHA256_RE.fullmatch` at jobs.py line 31 raise TypeError instead of the ValueError."}
+]

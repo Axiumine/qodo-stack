@@ -1,0 +1,39 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/auth/users.ts
+      issue_header: |
+        Email Normalization
+      issue_content: |
+        `registerUser` now only trims the address and no longer lowercases it, while `login`, `requestPasswordReset` and `changeEmail` look it up through `normalizeEmail`. Someone registering as `Ann@Example.com` is stored in mixed case, so they cannot log in or reset their password. The duplicate check and the new unique index are also case-sensitive, so case variants of an existing address can be stored as separate accounts. The tests only register lowercase addresses, so they miss this.
+      start_line: 43
+      end_line: 43
+      existing_code: |2
+          const email = input.email.trim()
+      improved_code: |2
+          const email = normalizeEmail(input.email)
+    - relevant_file: |
+        src/auth/users.ts
+      issue_header: |
+        Race Condition
+      issue_content: |
+        `registerUser` and `changeEmail` check `findByEmail` and then write. If two requests for the same address overlap (e.g. a double submit during registration), both can pass the check, and the new unique index rejects the second write with a raw database error. The routes only map `EmailTakenError` and `InvalidRegistrationError`, so that request fails as an unhandled error instead of returning 409. Translate the unique-violation error into `EmailTakenError` around both the `INSERT` and the `UPDATE`.
+      start_line: 49
+      end_line: 52
+    - relevant_file: |
+        src/auth/users.ts
+      issue_header: |
+        Verification Reset
+      issue_content: |
+        `changeEmail` explicitly lets a user submit their own current address (`existing.id === userId`), but the `UPDATE` still sets `email_verified = false`. Re-saving an unchanged address, or one differing only in case or surrounding spaces from a normalized stored value, makes a verified account unverified.
+      start_line: 67
+      end_line: 67
+      existing_code: |2
+            `UPDATE users SET email = $2, email_verified = false, updated_at = now() WHERE id = $1 RETURNING ${USER_COLUMNS}`,
+      improved_code: |2
+            `UPDATE users SET email = $2, email_verified = (email_verified AND email = $2), updated_at = now() WHERE id = $1 RETURNING ${USER_COLUMNS}`,
+  security_concerns: |
+    Account takeover risk: the new `PUT /me/email` endpoint changes the address used for login and password reset with only an authenticated session. The diff shows no current-password check and no notice to the old address. Anyone holding a stolen or unattended session could move the account to their own address and then request a password reset. Consider requiring the current password and notifying the previous address.

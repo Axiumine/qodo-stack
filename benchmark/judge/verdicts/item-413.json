@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The PR moves new attachments to disk on purpose: `download` serves the file first, and the database lookups remain for attachments that were stored there before."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "`FileResponse(path, filename=...)` at routes.py line 41 sends Content-Disposition: attachment, so browsers download the file; the attack needs an imagined proxy that strips the header."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "A full disk or a file system without hard links is a server fault for which a 500 is the right answer, and nothing shown suggests such a file system."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "The attachment is persisted on disk by `storage.save` and found again by `download` at lines 36-41, so no database record is needed."}
+]

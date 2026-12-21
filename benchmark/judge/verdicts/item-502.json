@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "ci.yml line 29 installs requirements-dev.txt with full resolution into the same environment, so pip may replace locked packages and the tests do not surely run on the reviewed versions."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Code owned by root that the service user can only read is intended hardening, and nothing in the PR writes below /srv/app."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "The loop at check_lock.sh lines 50-53 compares only names, so a changed version range in requirements.in with an old lock file passes the check."}
+]

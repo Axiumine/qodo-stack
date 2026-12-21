@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "Line 286 replaces hostname 127.0.0.1 with an unconditional 0.0.0.0, so every non-Docker run now exposes the API and RPC stream to the network, an unintended side effect of a Docker-only need."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Same change as R01 (the shown binding is at line 286, not 355): the hostname is unconditionally 0.0.0.0 instead of loopback, exposing the server's routes on all interfaces for local runs."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "onerror (line 128) zeroes the count while old unsubscribe closures still decrement it, so after an error, a new subscribe and an old unmount the count reaches 0 and line 135-137 closes the stream the new view uses; it needs an SSE error first."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "Resetting sseSubscriberCount to 0 at line 128 breaks the pairing with the still-live unsubscribe closures, so a stale unmount can drive the count to 0 and close a fresh connection that is in use, though only after an SSE error."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "onerror at lines 125-129 closes the EventSource and nulls it, so browser auto-reconnect is lost and mounted views (which subscribe once in useEffect) stop receiving traffic, but the old inline code also closed on error so this is not a new regression."}
+]

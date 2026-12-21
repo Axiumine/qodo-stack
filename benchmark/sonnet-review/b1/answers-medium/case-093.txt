@@ -1,0 +1,63 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/JOSE/JWS.php
+      issue_header: |
+        Algorithm Confusion
+      issue_content: |
+        The check that forced HMAC algorithms to be passed explicitly as `$expected_alg` was removed. When no `$expected_alg` is given, the algorithm is now taken from the attacker-controlled `alg` header. An attacker can set `alg: HS256` on a token and sign it with the server's RSA public key as the HMAC secret. If the caller verifies with that public key, the forged token passes. The replaced comment only says it "might better to warn", which does not stop the attack.
+      start_line: 124
+      end_line: 132
+      existing_code: |
+        if (!$expected_alg) {
+            # NOTE: might better to warn here
+            $expected_alg = $this->header['alg'];
+        }
+        switch ($expected_alg) {
+            case 'HS256':
+            case 'HS384':
+            case 'HS512':
+                return $this->signature === hash_hmac($this->digest(), $signature_base_string, $public_key_or_secret, true);
+      improved_code: |
+        $using_autodetected_alg = false;
+        if (!$expected_alg) {
+            $expected_alg = $this->header['alg'];
+            $using_autodetected_alg = true;
+        }
+        switch ($expected_alg) {
+            case 'HS256':
+            case 'HS384':
+            case 'HS512':
+                if ($using_autodetected_alg) {
+                    throw new JOSE_Exception_UnexpectedAlgorithm(
+                        'HMAC algs MUST be explicitly specified as $expected_alg'
+                    );
+                }
+                return hash_equals($this->signature, hash_hmac($this->digest(), $signature_base_string, $public_key_or_secret, true));
+    - relevant_file: |
+        src/JOSE/JWS.php
+      issue_header: |
+        Timing Attack
+      issue_content: |
+        The HMAC signature is now compared with `===` instead of `hash_equals`. A plain string comparison stops at the first differing byte. An attacker who can time repeated verification requests can recover a valid MAC byte by byte.
+      start_line: 132
+      end_line: 132
+      existing_code: |
+        return $this->signature === hash_hmac($this->digest(), $signature_base_string, $public_key_or_secret, true);
+      improved_code: |
+        return hash_equals($this->signature, hash_hmac($this->digest(), $signature_base_string, $public_key_or_secret, true));
+    - relevant_file: |
+        src/JOSE/JWK.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The constructor now calls `thumbprint()` for every JWK that has no `kid`. This makes construction depend on `thumbprint()` working for the key type. If `thumbprint()` does not support some `kty` values, or the components are incomplete (for example a partial or `oct` key), constructing the JWK can throw or fail where it used to succeed. Every JWK also now carries a generated `kid`. That changes the output of `toString`/`JWKSet` serialization and, through the `JWE.php` change, adds a `kid` header to all encrypted tokens.
+      start_line: 15
+      end_line: 17
+  security_concerns: |
+    Algorithm confusion and timing side channel: `src/JOSE/JWS.php` no longer rejects HMAC algorithms taken from the token's own `alg` header. It also compares the HMAC with `===` instead of `hash_equals`. Together these allow forged HS256 tokens signed with an RSA public key used as the secret, and make timing attacks on the signature check possible.
+```

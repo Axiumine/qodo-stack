@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        docker-mongodb/up.sh
+      issue_header: |
+        Shell-sourced .env
+      issue_content: |
+        `.env` is executed as shell code with `set -a; . ./.env` under `set -euo pipefail`. Docker Compose parses the same file with different rules. An unquoted password containing `$`, `&`, `(`, `;` or a space is valid for Compose but breaks here. A `$name` is expanded, and with `set -u` it aborts the script as an unbound variable. The other characters give syntax errors or run unintended commands. Passwords with special characters are common, so this fails during setup. It also reads the passwords differently from the containers.
+      start_line: 48
+      end_line: 51
+  security_concerns: |
+    No
+```

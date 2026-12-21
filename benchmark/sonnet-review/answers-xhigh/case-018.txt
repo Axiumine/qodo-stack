@@ -1,0 +1,33 @@
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/billing/charge.ts
+      issue_header: |
+        Lock Leak
+      issue_content: |
+        Removing the `try/finally` means `release()` now runs only on success. If `balances.get` rejects, the account is frozen (the new `throw`), or `gateway.charge` rejects (e.g. a declined payment or network timeout), the lock for `accountId` is never released. Later `charge` calls for that account can then block in `locks.acquire`, even after the failure is resolved or the account is unfrozen.
+      start_line: 7
+      end_line: 13
+      existing_code: |2
+          const balance = await balances.get(accountId)
+          if (balance.frozen) {
+            throw new Error('account frozen')
+          }
+          const receipt = await gateway.charge(accountId, cents)
+          release()
+          return receipt
+      improved_code: |2
+          try {
+            const balance = await balances.get(accountId)
+            if (balance.frozen) {
+              throw new Error('account frozen')
+            }
+            return await gateway.charge(accountId, cents)
+          } finally {
+            release()
+          }
+  security_concerns: |
+    No

@@ -1,0 +1,311 @@
+{
+ "label": "hard/llamacpp__inkling-2-mini-q4kxl-r09-max",
+ "model": "local",
+ "extra": {},
+ "cases": {
+  "cache-invalidation-bulk-path": {
+   "seconds": 539.11,
+   "first_token_seconds": 2.6,
+   "prompt_tokens": 5335,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2053.2,
+   "decode_tok_s": 61.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 104655
+  },
+  "clean-ci-quoted-shell": {
+   "seconds": 532.84,
+   "first_token_seconds": 1.58,
+   "prompt_tokens": 4239,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2684.1,
+   "decode_tok_s": 61.7,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 99988
+  },
+  "clean-cors-url-parse": {
+   "seconds": 532.76,
+   "first_token_seconds": 1.89,
+   "prompt_tokens": 5146,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2721.0,
+   "decode_tok_s": 61.7,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 91405
+  },
+  "clean-money-integer-cents": {
+   "seconds": 535.95,
+   "first_token_seconds": 2.56,
+   "prompt_tokens": 6489,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2530.0,
+   "decode_tok_s": 61.4,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 87842
+  },
+  "clean-python-list-materialised": {
+   "seconds": 529.61,
+   "first_token_seconds": 1.58,
+   "prompt_tokens": 4615,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2912.4,
+   "decode_tok_s": 62.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 108955
+  },
+  "clean-rn-hooks-refactor": {
+   "seconds": 524.51,
+   "first_token_seconds": 2.57,
+   "prompt_tokens": 6703,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2612.8,
+   "decode_tok_s": 62.8,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 107548
+  },
+  "clean-sort-whitelist": {
+   "seconds": 521.22,
+   "first_token_seconds": 1.92,
+   "prompt_tokens": 5304,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2769.2,
+   "decode_tok_s": 63.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 85130
+  },
+  "clean-ssrf-guarded-webhook": {
+   "seconds": 529.04,
+   "first_token_seconds": 3.49,
+   "prompt_tokens": 8496,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2434.0,
+   "decode_tok_s": 62.3,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 70614
+  },
+  "clean-upsert-membership": {
+   "seconds": 521.15,
+   "first_token_seconds": 1.84,
+   "prompt_tokens": 5218,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2829.2,
+   "decode_tok_s": 63.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 133724
+  },
+  "cors-regex-unanchored": {
+   "seconds": 520.48,
+   "first_token_seconds": 1.79,
+   "prompt_tokens": 4925,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2749.2,
+   "decode_tok_s": 63.2,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 109050
+  },
+  "cursor-equal-timestamps": {
+   "seconds": 520.52,
+   "first_token_seconds": 1.73,
+   "prompt_tokens": 4874,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2823.0,
+   "decode_tok_s": 63.2,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 81711
+  },
+  "dst-day-boundary": {
+   "seconds": 522.24,
+   "first_token_seconds": 2.16,
+   "prompt_tokens": 5791,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2678.0,
+   "decode_tok_s": 63.0,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 88185
+  },
+  "email-case-uniqueness": {
+   "seconds": 522.09,
+   "first_token_seconds": 2.04,
+   "prompt_tokens": 5646,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2764.3,
+   "decode_tok_s": 63.0,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 108002
+  },
+  "gha-github-script-injection": {
+   "seconds": 518.22,
+   "first_token_seconds": 1.38,
+   "prompt_tokens": 4076,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2964.3,
+   "decode_tok_s": 63.4,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 91953
+  },
+  "jwt-aud-includes-substring": {
+   "seconds": 520.51,
+   "first_token_seconds": 1.69,
+   "prompt_tokens": 4771,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2824.2,
+   "decode_tok_s": 63.2,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 102481
+  },
+  "money-cents-float": {
+   "seconds": 520.33,
+   "first_token_seconds": 1.72,
+   "prompt_tokens": 4824,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2808.7,
+   "decode_tok_s": 63.2,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 51684
+  },
+  "non-idempotent-payment-retry": {
+   "seconds": 521.43,
+   "first_token_seconds": 2.17,
+   "prompt_tokens": 5639,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2593.2,
+   "decode_tok_s": 63.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 107359
+  },
+  "order-by-injection": {
+   "seconds": 517.04,
+   "first_token_seconds": 1.99,
+   "prompt_tokens": 5338,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2680.7,
+   "decode_tok_s": 63.6,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 80720
+  },
+  "promise-all-partial-failure": {
+   "seconds": 506.17,
+   "first_token_seconds": 2.02,
+   "prompt_tokens": 5113,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2526.7,
+   "decode_tok_s": 65.0,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 120320
+  },
+  "python-generator-twice": {
+   "seconds": 506.23,
+   "first_token_seconds": 2.01,
+   "prompt_tokens": 4891,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2437.0,
+   "decode_tok_s": 65.0,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 101020
+  },
+  "rn-stale-effect-deps": {
+   "seconds": 517.0,
+   "first_token_seconds": 2.41,
+   "prompt_tokens": 6297,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2617.7,
+   "decode_tok_s": 63.7,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 111164
+  },
+  "shell-rsync-quoted-flags": {
+   "seconds": 368.68,
+   "first_token_seconds": 1.3,
+   "prompt_tokens": 3722,
+   "completion_tokens": 24441,
+   "prefill_tok_s": 2868.8,
+   "decode_tok_s": 66.5,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        scripts/deploy.sh\n      issue_header: |\n        Broken rsync excludes\n      issue_content: |\n        The single quotes inside EXCLUDES are literal characters, not shell quoting, so rsync receives patterns like 'node_modules' (with quotes) that match nothing. node_modules, .git and .env are therefore uploaded to the host — .env contains secrets. Use an array and expand it quoted.\n      start_line: 11\n      end_line: 11\n      existing_code: |\n        EXCLUDES=\"--exclude 'node_modules' --exclude '.git' --exclude '.env'\"\n      improved_code: |\n        EXCLUDES=(--exclude node_modules --exclude .git --exclude .env)\n    - relevant_file: |\n        scripts/deploy.sh\n      issue_header: |\n        Unquoted EXCLUDES expansion\n      issue_content: |\n        $EXCLUDES is expanded unquoted, so the words are split on spaces and the literal single quotes from the definition are passed to rsync as part of the pattern. Use \"${EXCLUDES[@]}\" so each argument is passed intact.\n      start_line: 30\n      end_line: 30\n      existing_code: |\n        rsync -az --delete $EXCLUDES ./ \"$DEPLOY_HOST:$DEPLOY_PATH/\"\n      improved_code: |\n        rsync -az --delete \"${EXCLUDES[@]}\" ./ \"$DEPLOY_HOST:$DEPLOY_PATH/\"\n    - relevant_file: |\n        scripts/deploy.sh\n      issue_header: |\n        ssh command injection\n      issue_content: |\n        DEPLOY_PATH is expanded locally inside the double-quoted ssh command, so a path containing $(...) or backticks is executed on the local machine, and a single quote in the path breaks the remote quoting, allowing arbitrary commands on the host. Shell-escape the path instead.\n      start_line: 35\n      end_line: 35\n      existing_code: |\n        ssh \"$DEPLOY_HOST\" \"cd '$DEPLOY_PATH' && npm ci --omit=dev && pm2 reload app\"\n      improved_code: |\n        ssh \"$DEPLOY_HOST\" \"cd -- $(printf '%q' \"$DEPLOY_PATH\") && npm ci --omit=dev && pm2 reload app\"\n    - relevant_file: |\n        scripts/deploy.sh\n      issue_header: |\n        Unvalidated DEPLOY_PATH\n      issue_content: |\n        -p \"\" or -p / sets DEPLOY_PATH to an empty or root path, and rsync then targets host:/ with --delete, deleting everything on the host root. Validate DEPLOY_PATH after parsing.\n      start_line: 51\n      end_line: 51\n      existing_code: |\n        DEPLOY_HOST=\"$1\"\n      improved_code: |\n        DEPLOY_HOST=\"$1\"\n        if [[ -z \"$DEPLOY_PATH\" || \"$DEPLOY_PATH\" == \"/\" ]]; then\n          echo \"error: invalid DEPLOY_PATH '$DEPLOY_PATH'\" >&2\n          exit 2\n        fi\n    - relevant_file: |\n        scripts/healthcheck.sh\n      issue_header: |\n        Healthcheck timing mismatch\n      issue_content: |\n        The docs say /health is polled for up to 30 seconds, but each attempt can take up to 5s (curl --max-time 5) plus a 3s sleep, so the worst case is ~80s. The loop also sleeps after the final failed attempt. Skip the sleep on the last attempt and fix the doc.\n      start_line: 18\n      end_line: 19\n      existing_code: |\n        log_warn \"attempt $i/$ATTEMPTS: $HOST not ready, retrying in ${DELAY}s\"\n        sleep \"$DELAY\"\n      improved_code: |\n        log_warn \"attempt $i/$ATTEMPTS: $HOST not ready, retrying in ${DELAY}s\"\n        if [[ $i -lt $ATTEMPTS ]]; then\n          sleep \"$DELAY\"\n        fi\n  security_concerns: |\n    Sensitive information exposure: the rsync exclude patterns are broken (literal single quotes passed to rsync), so .env — and .git history — is uploaded to the host despite the docs claiming it is never copied.\n```",
+   "reasoning_chars": 65863
+  },
+  "ssrf-webhook-test": {
+   "seconds": 516.03,
+   "first_token_seconds": 2.99,
+   "prompt_tokens": 7370,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2465.1,
+   "decode_tok_s": 63.9,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 94152
+  },
+  "toctou-seat-limit": {
+   "seconds": 96.19,
+   "first_token_seconds": 2.38,
+   "prompt_tokens": 5198,
+   "completion_tokens": 6315,
+   "prefill_tok_s": 2184.8,
+   "decode_tok_s": 67.3,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/invitations/accept.ts\n      issue_header: |\n        Race Condition\n      issue_content: |\n        The seat check (countMembers) and the membership INSERT are not atomic. Two concurrent accepts for the last seat both read seatsUsed below the limit, both pass the check, and both insert, exceeding the plan's seat limit. The check-then-act needs to happen inside a transaction with a lock on the organization row (or an equivalent serialized guard).\n      start_line: 30\n      end_line: 41\n    - relevant_file: |\n        src/invitations/accept.ts\n      issue_header: |\n        Unguarded Org Lookup\n      issue_content: |\n        orgs[0] is dereferenced without checking it exists, so a missing organization row throws a TypeError (500). Separately, orgs[0].plan is untyped (any), so an unknown plan value makes seatLimitFor return undefined; seatsUsed >= undefined is false, silently disabling the seat limit for that org.\n      start_line: 28\n      end_line: 29\n      existing_code: |\n        const { rows: orgs } = await db.query('SELECT plan FROM organizations WHERE id = $1', [invite.orgId])\n        const seatLimit = seatLimitFor(orgs[0].plan)\n      improved_code: |\n        const { rows: orgs } = await db.query('SELECT plan FROM organizations WHERE id = $1', [invite.orgId])\n        if (!orgs[0]) throw new InvitationError('invalid')\n        const seatLimit = seatLimitFor(orgs[0].plan)\n        if (seatLimit === undefined) throw new InvitationError('invalid')\n    - relevant_file: |\n        src/invitations/accept.ts\n      issue_header: |\n        Non-Atomic Insert\n      issue_content: |\n        The membership INSERT and markAccepted are separate statements. If markAccepted fails after the INSERT succeeds, the invitation stays pending while the membership row exists; a retry then inserts a duplicate membership. The two writes should be in one transaction.\n      start_line: 36\n      end_line: 41\n    - relevant_file: |\n        src/invitations/accept.ts\n      issue_header: |\n        Duplicate Membership\n      issue_content: |\n        There is no check that the user is not already a member of the org before the raw INSERT. Re-accepting an invitation (e.g. after a partial failure) or inviting an existing member creates a duplicate membership row, inflating seatsUsed and bypassing the limit accounting.\n      start_line: 36\n      end_line: 40\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 18929
+  }
+ },
+ "machine_before": {
+  "loadavg": [
+   "4.95",
+   "4.90",
+   "4.51"
+  ],
+  "mem_available_gb": 43.7,
+  "swap_used_gb": 19.8
+ },
+ "first_request_seconds": 0.63,
+ "speed": {
+  "seconds": 18.81,
+  "first_token_seconds": 11.56,
+  "prompt_tokens": 21471,
+  "completion_tokens": 512,
+  "prefill_tok_s": 1856.9,
+  "decode_tok_s": 70.6,
+  "finish": "length",
+  "reasoning_chars": 1115
+ },
+ "gpu_reviews": {
+  "error": "HTTPError: HTTP Error 400: Bad Request"
+ },
+ "two_parallel": {
+  "wall_seconds": 900.0,
+  "tok_s_total": 36.4
+ },
+ "gpu_run": {
+  "error": "HTTPError: HTTP Error 400: Bad Request"
+ },
+ "machine_after": {
+  "loadavg": [
+   "2.03",
+   "2.57",
+   "2.74"
+  ],
+  "mem_available_gb": 37.8,
+  "swap_used_gb": 16.1
+ },
+ "median_review_seconds": 520.835
+}

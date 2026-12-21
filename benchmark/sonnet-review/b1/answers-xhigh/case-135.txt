@@ -1,0 +1,40 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/unpack.ts
+      issue_header: |
+        Security Regression
+      issue_content: |
+        This PR deletes the guard that rejects a `..` appearing after a named path portion in a link target. The remaining check normalizes lexically, which assumes every named part is a real directory. If an earlier part is a symlink, the `..` resolves to the parent of the symlink's target, not the containing directory. A crafted archive can therefore pass validation and create a link that points outside the extraction root. For example, symlink `a/b/c/s` -> `..` followed by symlink `a/b/c/link` -> `s/../../../..` normalizes to a path inside the root, but resolves two levels above it. Later entries written through `link` then land outside the extraction directory. The PR description does not mention removing this protection. Restore the check.
+      start_line: 279
+      end_line: 281
+      existing_code: |
+        // Resolve linkpath relative to the entry's directory.
+        // `path.posix` is safe to use because we're operating on
+        // tar paths, not a filesystem.
+      improved_code: |
+        // Resolve linkpath relative to the entry's directory.
+        // A '..' is only safe at the start of the target. Any named
+        // part before it can be a symlink, so reject it.
+        const firstName = parts.findIndex(part => part !== '..' && part !== '.' && part !== '')
+        if (firstName !== -1 && parts.includes('..', firstName)) {
+          this.warn('TAR_ENTRY_ERROR', `${field} contains '..' after a path portion`, { entry, [field]: p })
+          return false
+        }
+    - relevant_file: |
+        src/unpack.ts
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `entryDir` is now computed from the raw `entry.path` with no normalization. For paths that contain `.` or `..` segments, `dirname` does not give the directory where the link is actually created. For entry path `x/.` the link is created as `x`, so its directory is `.`, but `dirname` returns `x`. For `a/b/..` it returns `a/b`, but the link is `a`. The resolved target is then computed from a deeper directory than the real one, so a linkpath like `../foo` on entry `x/.` resolves to `foo` and passes the escape check, even though the real target is outside the root. The removed code normalized the entry path first to avoid this.
+      start_line: 282
+      end_line: 282
+      existing_code: |
+        const entryDir = path.posix.dirname(entry.path)
+      improved_code: |
+        const entryDir = path.posix.dirname(path.posix.normalize(entry.path))
+  security_concerns: |
+    Path traversal via symlink: the removed `..`-after-a-named-part check and the un-normalized `entryDir` reintroduce a bypass of the link-target escape validation in `src/unpack.ts`. A malicious tar can create a symlink or hardlink whose lexically normalized target looks inside the extraction directory but resolves outside it through an earlier symlink. Subsequent entries can then be written outside the destination, which allows arbitrary file overwrite when untrusted archives are extracted.

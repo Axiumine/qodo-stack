@@ -1,0 +1,55 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/astro/src/core/render-context.ts
+      issue_header: |
+        Auth Bypass
+      issue_content: |
+        The context URL is now built with a plain `new URL(request.url)`, so the pathname normalization (`decodeURI` followed by re-assigning `url.pathname`) is gone. `Astro.url.pathname` and `context.url.pathname` keep percent-encoded ordinary characters, while route matching uses the decoded `pathname`. A request to `/%61dmin` still reaches the `/admin` route, but a middleware check such as `context.url.pathname.startsWith('/admin')` sees `/%61dmin` and skips the auth logic. Restore the `RenderContext.#createNormalizedUrl` helper removed in this PR and use it here.
+      start_line: 64
+      end_line: 64
+      existing_code: |
+        		protected url = new URL(request.url),
+      improved_code: |
+        		protected url = RenderContext.#createNormalizedUrl(request.url),
+    - relevant_file: |
+        packages/astro/src/core/render-context.ts
+      issue_header: |
+        Auth Bypass
+      issue_content: |
+        After a rewrite, `this.url` is rebuilt from the rewritten request with a plain `new URL(...)`, so it is not normalized. A middleware that runs after `rewrite()` and checks `context.url.pathname` sees the encoded form (for example `/%61dmin`), while `this.pathname` and the matched route use the decoded form. Use the normalizing helper here as well.
+      start_line: 220
+      end_line: 220
+      existing_code: |
+        				this.url = new URL(this.request.url);
+      improved_code: |
+        				this.url = RenderContext.#createNormalizedUrl(this.request.url);
+    - relevant_file: |
+        packages/astro/src/core/render-context.ts
+      issue_header: |
+        Auth Bypass
+      issue_content: |
+        The second place that resets `this.url` after copying the request has the same problem. It reintroduces an un-normalized URL, so the pathname seen by middleware and endpoints can differ from the decoded pathname used for routing. It should use the normalizing helper too.
+      start_line: 365
+      end_line: 365
+      existing_code: |
+        		this.url = new URL(this.request.url);
+      improved_code: |
+        		this.url = RenderContext.#createNormalizedUrl(this.request.url);
+    - relevant_file: |
+        packages/astro/src/vite-plugin-astro-server/request.ts
+      issue_header: |
+        Auth Bypass
+      issue_content: |
+        The dev server no longer decodes the pathname before passing the URL to SSR, although `pathname` used for route matching is still decoded with `decodeURI`. In `astro dev`, `/%61dmin` therefore matches the `/admin` route while `url.pathname` keeps `%61`, so a middleware path check can be bypassed. The decode is safe to restore because an invalid URI is already rejected by the base middleware, as the comment above notes.
+      start_line: 44
+      end_line: 44
+      existing_code: |
+        	url.pathname = removeTrailingForwardSlash(config.base) + url.pathname;
+      improved_code: |
+        	url.pathname = removeTrailingForwardSlash(config.base) + decodeURI(url.pathname);
+  security_concerns: |
+    Authorization bypass: the PR removes the URL pathname normalization in `RenderContext` (constructor and both rewrite paths) and in the dev server request handler. Routing still matches on the decoded `pathname`, but `context.url.pathname` and `Astro.url.pathname` are left percent-encoded. A request such as `/%61dmin` reaches the `/admin` route while middleware checks like `context.url.pathname.startsWith('/admin')` do not match, so path-based authentication or authorization in middleware can be skipped.

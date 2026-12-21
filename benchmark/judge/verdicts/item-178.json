@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "In the cron line the pipe binds only to the python command and the status is logger's, so failures of cd or of sourcing the env file never reach syslog and the exit code hides errors."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "A full refresh is how the chosen materialized view works, and a refresh longer than 15 minutes is speculation; staleness is also exposed through refreshed_at."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "api.py lines 14-16 call two functions that each open a connection, so a refresh between them can pair a timestamp with newer rows, a small inconsistency and overhead."}
+]

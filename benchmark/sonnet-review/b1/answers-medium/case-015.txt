@@ -1,0 +1,43 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        action/src/post.ts
+      issue_header: |
+        Lost UDP Reporting
+      issue_content: |
+        `udp_sendmsg` is no longer tracked, so only `tcp_connect` events are reported as outbound connections. Any UDP traffic to an external host (QUIC/HTTP3, custom UDP protocols, DNS sent to an untrusted resolver) is now missing from the post-run report, although `connect.yml` still installs the `udp_sendmsg` and `udp_recvmsg` kprobes. If dropping UDP reporting is not intended, this is a regression.
+      start_line: 81
+      end_line: 81
+      existing_code: |
+        const functionsToTrack = ["tcp_connect"];
+      improved_code: |
+        const functionsToTrack = ["tcp_connect", "udp_sendmsg"];
+    - relevant_file: |
+        action/tetragon/connect.yml
+      issue_header: |
+        Local Resolver Noise
+      issue_content: |
+        `127.0.0.53` (the systemd-resolved stub) is no longer excluded from the `tcp_connect`, `udp_sendmsg` and `udp_recvmsg` selectors. On runners that use the stub resolver, DNS traffic to it, including TCP fallback for large responses, is now logged as outbound connections. The result is false-positive entries in the report, or blocked/unknown connections to a loopback address.
+      start_line: 17
+      end_line: 17
+    - relevant_file: |
+        agent/agent.go
+      issue_header: |
+        Regex Compiled Per Call
+      issue_content: |
+        `extractDomainFromSRV` calls `regexp.MustCompile` on every invocation. It runs for each SRV query and each SRV answer in the packet-processing path, so the same constant pattern is recompiled for every packet. Compile it once at package level.
+      start_line: 248
+      end_line: 250
+      existing_code: |
+        regex := `^_http\._tcp\.|^_https\._tcp\.`
+        re := regexp.MustCompile(regex)
+        return re.ReplaceAllString(domain, "")
+      improved_code: |
+        return srvPrefixRegex.ReplaceAllString(domain, "")
+  security_concerns: |
+    No
+```

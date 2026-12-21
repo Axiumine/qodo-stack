@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "runSearch assigns result.value after the await at SearchView.vue line 28 with no ticket, so a slower earlier search overwrites the newer results."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Two searches more than 250 ms apart can overlap, and the last response to arrive wins at line 28 even if its filters are old."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Unlike loadFacets with its ticket, runSearch has no ordering guard, so stale hits, errors and loading state can replace those of the latest request."}
+]

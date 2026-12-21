@@ -1,0 +1,50 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/core/src/service/helpers/external-authentication/external-authentication.service.ts
+      issue_header: |
+        Account Takeover
+      issue_content: |
+        The PR removes the `config.verified` check for existing users. `createCustomerAndUser` now links the external identity to any existing account that has the same email address, even when the external provider has not verified that email. An attacker can authenticate through a provider that does not validate email ownership, present a victim's email address, and have their external identity bound to the victim's account. This is a security regression. The check, the `UnverifiedExternalEmailError` class and the doc warning were all removed. This change is not related to the dashboard redirect feature described in the rest of the PR.
+      start_line: 107
+      end_line: 108
+      existing_code: |
+        if (existingUser) {
+            user = existingUser;
+      improved_code: |
+        if (existingUser) {
+            if (!config.verified) {
+                throw new UnverifiedExternalEmailError();
+            }
+            user = existingUser;
+    - relevant_file: |
+        packages/core/src/common/error/errors.ts
+      issue_header: |
+        Removed Error Class
+      issue_content: |
+        The PR deletes the exported `UnverifiedExternalEmailError`. This is a public API of the core package that plugin authors may import or catch, so removing it can break their builds. It also removes the only error that signals the unverified-email conflict. It should be kept together with the verification check in the service.
+      start_line: 71
+      end_line: 72
+    - relevant_file: |
+        packages/dashboard/src/lib/hooks/use-redirect-to-list-on-not-found.ts
+      issue_header: |
+        Redirect On Errors
+      issue_content: |
+        The hook redirects whenever `entity` is falsy and `isFetching` is false. It does not distinguish between "not found in this channel" and a failed query. In the variants page, a query that errors (network failure, permission error) leaves `productData` undefined and `isFetching` false, so the user is sent to the list and the error state is hidden. Gate the redirect on a successful query (for example `isSuccess` or `!isError`) so that only a real not-found result triggers it.
+      start_line: 51
+      end_line: 53
+      existing_code: |
+        if (skip || isFetching || entity) {
+            return;
+        }
+      improved_code: |
+        if (skip || isFetching || isError || entity) {
+            return;
+        }
+  security_concerns: |
+    Authentication bypass / account takeover: `createCustomerAndUser` no longer requires `config.verified` before linking an external authentication method to an existing user matched by email address. An attacker who uses an external provider that does not verify email ownership can present a victim's email address and take over the victim's existing account.
+```

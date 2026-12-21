@@ -1,0 +1,33 @@
+== swallowed-error-reports-success
+EXTRA [app/backup.py
+] Swallowed Exception
+: The new broad handler catches errors such as an unwritable `target` or a missing `pg_dump` binary, then falls through to `return True`, so a backup that never ran is reported as successful. The only trace is a `debug` message without the error details, which is usually not emitted in production. Restoring `check=True` alone is not enough, because this handler would also swallow the resulting `CalledProcessError`.
+
+== path-traversal
+EXTRA [src/files/read.ts
+] Unhandled Rejection
+: Callers can now request arbitrary names, so `readFile` will reject for a missing file or a directory (for example, no `name` parameter or `?name=.`), and nothing catches it. On Express 4 this leaves the request hanging and raises an unhandled rejection, which terminates the process under Node's default settings. On Express 5 it returns a 500 instead of a 404.
+
+== workflow-pwn-request
+EXTRA [.github/workflows/preview.yml
+] Secret Exposure
+: `DEPLOY_TOKEN` is in the environment of the step that installs and builds PR-controlled code. A malicious dependency script or build script in the PR can read and exfiltrate it. This remains true for same-repository PRs even under `pull_request`. Remove it from this step, and do any deployment in a separate trusted job that does not execute PR code.
+EXTRA [.github/workflows/preview.yml
+] Excessive Permissions
+: `contents: write` gives the job's `GITHUB_TOKEN` write access to the repository. `actions/checkout` persists that credential by default, so PR-controlled scripts run during install or build can use it to push commits or tags, or alter releases, wherever repository protections allow. A preview build should only need read access.
+
+== jwt-expiry-units
+EXTRA [src/auth/verify.ts
+] Memory Leak
+: The module-level `cache` has no size limit and nothing ever deletes from it, including expired tokens. In a long-running process, each distinct valid token (new logins, refreshed tokens) stays in memory until restart, so usage grows without bound.
+
+== rm-empty-variable
+EXTRA [scripts/clean.sh
+] Unquoted Path
+: `$BUILD_DIR` is now unquoted and the `--` separator is gone, so the value undergoes word splitting and globbing. A path such as `/home/me/My Project/build` is split, and `rm -rf` receives `/home/me/My` and `Project/build/*`, which can delete unrelated files. A value starting with `-` can also be parsed as an option.
+EXTRA [scripts/clean.sh
+] Wider Deletion
+: The script previously removed only the `cache` subdirectory, but now removes every non-hidden entry in the build directory. Existing callers will lose build outputs or other files kept there. The PR description does not indicate that this change is intended.
+EXTRA [scripts/clean.sh
+] Masked Failure
+: With `set -e` removed, a failing `rm` (e.g. permission denied) no longer stops the script. The `echo` still prints "cleaned" and the script exits with status 0, so callers treat a failed cleanup as successful.

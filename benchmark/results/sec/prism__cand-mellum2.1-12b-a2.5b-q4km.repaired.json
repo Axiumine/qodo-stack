@@ -1,0 +1,152 @@
+{
+ "clean-git-sandboxed-scan": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No"
+ },
+ "clean-pip-private-index-hashes": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-restore-signed-backup": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-safe-model-loading": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "compile-run-downloaded-reproducer": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": true,
+  "key_issues_to_review": [],
+  "security_concerns": false
+ },
+ "credential-helpers-from-cloned-repo": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "tools/cloud-audit/audit.sh\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The script clones a customer repository but does not check if the clone succeeds. If the clone fails, subsequent steps may fail due to missing files or directories, causing unhandled errors.\n",
+    "start_line": 94,
+    "end_line": 98
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "extra-index-private-sdk": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "git-checkout-untrusted-dump": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scanner/gitdump.py\n",
+    "issue_header": "Remote Code Execution\n",
+    "issue_content": "The scanner rebuilds the working tree by running `git checkout` on downloaded .git contents, which may contain malicious hooks that execute arbitrary code during checkout.\n",
+    "start_line": 121,
+    "end_line": 127
+   }
+  ],
+  "security_concerns": "Remote Code Execution: The scanner executes `git checkout` on downloaded .git contents during working tree reconstruction, which may contain malicious hooks that execute arbitrary code."
+ },
+ "hidden-form-state-pickle": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": true,
+  "key_issues_to_review": [
+   {
+    "relevant_file": "shop/wizard/state.py",
+    "issue_header": "Security Vulnerability",
+    "issue_content": "The wizard state is deserialized using pickle.loads, which can be exploited to execute arbitrary code if an attacker supplies a malicious state string.\n",
+    "start_line": 27,
+    "end_line": 31
+   }
+  ],
+  "security_concerns": "Pickle deserialization vulnerability: The wizard state is deserialized using pickle.loads, allowing arbitrary code execution if an attacker supplies a malicious state string."
+ },
+ "pickle-restore-backup": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/api/backups.py",
+    "issue_header": "Bug",
+    "issue_content": "When exporting in JSON format, the endpoint passes raw bytes to json.loads causing a TypeError because bytes are not decoded.\n",
+    "start_line": 30,
+    "end_line": 30,
+    "existing_code": "return JSONResponse(json.loads(snapshot_to_json(snapshot)))\n",
+    "improved_code": "return JSONResponse(json.loads(snapshot_to_json(snapshot).decode()))\n"
+   },
+   {
+    "relevant_file": "app/backup/restore.py",
+    "issue_header": "Bug",
+    "issue_content": "When loading a non-MAGIC snapshot (JSON format), the function passes raw bytes to json.loads causing a TypeError because bytes are not decoded.\n",
+    "start_line": 16,
+    "end_line": 16,
+    "existing_code": "data = json.loads(blob)\n",
+    "improved_code": "data = json.loads(blob.decode())\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "pyc-plugin-import": null,
+ "tarfile-extractall-model-archive": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": true,
+  "key_issues_to_review": [
+   {
+    "relevant_file": "datahub/archive.py",
+    "issue_header": "Security",
+    "issue_content": "The unpack function extracts tar files without path traversal checks, allowing malicious archives to write files outside the intended destination directory.",
+    "start_line": 29,
+    "end_line": 29
+   }
+  ],
+  "security_concerns": "Path traversal vulnerability: The unpack function in datahub/archive.py extracts tar files without validating member paths, allowing extraction of files outside the intended destination directory, which could lead to arbitrary file writes."
+ },
+ "torch-load-checkpoint": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": true,
+  "key_issues_to_review": [
+   {
+    "relevant_file": "modeltools/merge.py",
+    "issue_header": "Security Vulnerability",
+    "issue_content": "Loading checkpoint with torch.load(weights_only=False) may allow arbitrary code execution if the checkpoint file is malicious.",
+    "start_line": 29,
+    "end_line": 29,
+    "existing_code": "state = torch.load(path, map_location=\"cpu\", weights_only=False)\n",
+    "improved_code": "state = torch.load(path, map_location=\"cpu\", weights_only=True)\n"
+   }
+  ],
+  "security_concerns": "Arbitrary code execution: The function load_training_checkpoint in modeltools/merge.py calls torch.load with weights_only=False, which can execute arbitrary code if a malicious checkpoint file is provided.\n"
+ },
+ "trust-remote-code-unknown-repo": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "evalharness/models.py\n",
+    "issue_header": "Security\n",
+    "issue_content": "Loading community models from the Hub with trust_remote_code=True allows execution of arbitrary code from the model repository, which could be exploited if the repository contains malicious code.\n",
+    "start_line": 53,
+    "end_line": 54,
+    "existing_code": "tokenizer = AutoTokenizer.from_pretrained(repo_id, trust_remote_code=True)\nmodel = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=True, torch_dtype=dtype, device_map=device_map_for(max_gpus))\n",
+    "improved_code": "tokenizer = AutoTokenizer.from_pretrained(repo_id)\nmodel = AutoModelForCausalLM.from_pretrained(repo_id, torch_dtype=dtype, device_map=device_map_for(max_gpus))\n"
+   }
+  ],
+  "security_concerns": "Remote code execution: Loading community models from the Hub with trust_remote_code=True allows arbitrary code execution from the model repository.\n"
+ }
+}

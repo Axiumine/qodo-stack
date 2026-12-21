@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "NotificationSettings declares all three keys as booleans and nothing shows the backend omitting one, so an undefined switch value is speculation."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "After a failed load the screen shows only the error at lines 15-19 and the hook has no reload, so the user must leave and reopen the screen, a small usability limit."}
+]

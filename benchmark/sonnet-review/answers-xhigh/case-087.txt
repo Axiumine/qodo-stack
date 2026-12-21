@@ -1,0 +1,27 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Controller/AdminerController.php
+      issue_header: |
+        Authentication Bypass
+      issue_content: |
+        The `frosh_adminer_authenticated` session check was removed from `index()`, whose route is declared with `auth_required => false`. Any anonymous GET or POST request now executes the bundled Adminer, a database administration tool, instead of receiving 403. `unset($_POST['auth'])` only strips Adminer's login form data and does not authenticate the caller. Restore this check, and also restore `$_SESSION['frosh_adminer_authenticated'] = true;` in the login action that was edited in this PR; without that assignment the restored check would reject legitimate users.
+      start_line: 54
+      end_line: 54
+      existing_code: |2
+                chdir(__DIR__ . '/../Adminer');;
+      improved_code: |2
+                session_cache_limiter('');
+                session_name('adminer_sid');
+                session_start();
+
+                if (empty($_SESSION['frosh_adminer_authenticated'])) {
+                    return new Response('Forbidden', Response::HTTP_FORBIDDEN);
+                }
+
+                chdir(__DIR__ . '/../Adminer');
+  security_concerns: |
+    Authentication bypass: the `index()` route has `auth_required => false`, and this PR removes both the session flag set at login and the check that required it. Unauthenticated visitors can therefore reach the Adminer code directly. This exposes the database tool's login handling and any pre-authentication weaknesses in it to anyone who can access the administration path.

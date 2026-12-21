@@ -1,0 +1,126 @@
+"""The dashboard file is what build_dashboard.py makes, and the panels that must not be empty or wrong are built the way they should be."""
+import contextlib
+import io
+import json
+import re
+import sys
+import threading
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "receiver"))
+sys.path.insert(0, str(ROOT / "tools"))
+import build_dashboard  # noqa: E402
+import check_queries  # noqa: E402
+import qodo_webhook_receiver as receiver  # noqa: E402
+
+DASHBOARD = json.loads((ROOT / "dashboards" / "qodo.json").read_text())
+
+
+def panel(title):
+    found = [p for p in DASHBOARD["panels"] if p["title"] == title]
+    assert len(found) == 1, (title, len(found))
+    return found[0]
+
+
+def expressions(p):
+    return [t["expr"] for t in p["targets"]]
+
+
+class DashboardTest(unittest.TestCase):
+    def test_the_file_is_what_the_script_makes(self):
+        self.assertEqual(json.loads(json.dumps(build_dashboard.build())), DASHBOARD, "run python3 build_dashboard.py and commit dashboards/qodo.json")
+
+    def test_every_repository_is_listed_from_the_dispatcher_not_from_the_webhook(self):
+        p = panel("Last request of each repository")
+        self.assertEqual(len(p["targets"]), 2)
+        for expr in expressions(p):
+            self.assertIn("qodo_dispatcher_client_last_request_timestamp_seconds", expr)
+            self.assertNotIn("qodo_github", expr)
+            self.assertIn('"ci:(.*)"', expr)                                            # the repository without the ci: prefix
+            self.assertIn("[$__range]", expr)                                           # a repository seen earlier in the range, before a restart, stays
+        self.assertEqual(p["transformations"][0]["options"]["byField"], "repository")
+        self.assertEqual(p["options"]["sortBy"], [{"displayName": "age", "desc": False}])      # the most recent first
+
+    def test_failure_counts_show_0_when_nothing_failed(self):
+        for title in ("Failed", "Cancelled", "Failed, main model", "Failed, backup"):
+            for expr in expressions(panel(title)):
+                self.assertTrue(expr.endswith(" or vector(0)"), (title, expr))
+
+    def test_the_queue_panel_says_what_it_counts(self):
+        p = panel("Queued jobs")
+        self.assertEqual(expressions(p), ["sum(qodo_github_jobs_queued)"])
+        self.assertIn("whole organisation", p["description"])
+        self.assertNotIn("polled", p["description"].lower())
+
+    def test_waiting_for_a_runner_is_the_live_queue_of_the_pr_agent_label_and_its_wait_histogram(self):
+        self.assertEqual(expressions(panel("Waiting for a runner")), ['sum(qodo_github_jobs_queued{label="pr-agent"})'])
+        wait = expressions(panel("Wait for a runner (label pr-agent)"))
+        self.assertEqual(len(wait), 3)
+        for expr in wait[:2]:
+            self.assertIn("histogram_quantile", expr)
+            self.assertIn('qodo_github_job_queue_wait_seconds_bucket{label="pr-agent"}', expr)
+        self.assertEqual(wait[2], 'max(qodo_github_oldest_queued_seconds{label="pr-agent"})')
+
+    def test_the_results_come_from_the_receiver_and_never_count_skipped_runs(self):
+        for title in ("Reviews", "Success rate", "Failed", "Cancelled", "Finished runs by result"):
+            for expr in expressions(panel(title)):
+                self.assertIn("qodo_github_review_runs_total", expr)
+                self.assertNotIn("skipped", expr)
+
+    def test_the_average_run_time_of_the_reviews_is_the_run_time_histogram_of_the_pr_agent_label(self):
+        run_time = [p for p in DASHBOARD["panels"] if p["title"] == "Average run time" and p["datasource"]["type"] == "prometheus"]
+        self.assertEqual(len(run_time), 1)
+        self.assertEqual(expressions(run_time[0]), ['sum(increase(qodo_github_job_run_seconds_sum{label="pr-agent"}[$__range])) / '
+                                                    'sum(increase(qodo_github_job_run_seconds_count{label="pr-agent"}[$__range]))'])
+
+    def test_every_github_metric_of_the_dashboard_is_one_the_receiver_makes(self):
+        known = {name: kind for name, kind, _ in receiver.FAMILIES}
+        used = set()
+        for p in DASHBOARD["panels"]:
+            for target in p.get("targets", []):
+                used |= set(re.findall(r"qodo_github_[a-z_]+", target.get("expr", "")))
+        self.assertTrue(used)
+        for name in used:
+            stem = re.sub(r"_(bucket|sum|count)$", "", name)
+            self.assertIn(stem if known.get(stem) == "histogram" else name, known, f"{name} is not a metric of the webhook receiver")
+
+    def test_nothing_in_the_dashboard_still_depends_on_the_retired_github_exporter(self):
+        text = json.dumps(DASHBOARD)
+        for old in ("qodo_github_up", "qodo_github_runs_queued", "qodo_github_reviews_total", "qodo_github_review_seconds", "qodo_github_runs_in_progress",
+                    "QODO_GITHUB_REPOS", "polled", "GitHub exporter"):
+            self.assertNotIn(old, text)
+
+    def test_skipped_runs_are_left_out_of_the_review_queries(self):
+        queries = [t["rawSql"] for p in DASHBOARD["panels"] for t in p.get("targets", []) if "FROM qodo.reviews" in t.get("rawSql", "")]
+        self.assertGreaterEqual(len(queries), 7)
+        for query in queries:
+            self.assertIn("conclusion <> 'skipped'", query)
+
+    def test_panels_that_are_empty_by_design_say_so(self):
+        self.assertIn("nothing went wrong", panel("Problems")["description"])
+        self.assertEqual(panel("Time spent waiting for room")["fieldConfig"]["defaults"]["noValue"], "no request has had to wait yet")
+        self.assertEqual(panel("Second model")["fieldConfig"]["defaults"]["noValue"], "none needed yet")
+
+    def test_check_queries_finds_the_metrics_the_dashboard_reads_on_a_receiver(self):
+        self.assertEqual(check_queries.github_metrics(), {"qodo_github_review_runs_total", "qodo_github_jobs_queued", "qodo_github_jobs_in_progress",
+                                                          "qodo_github_oldest_queued_seconds", "qodo_github_job_queue_wait_seconds", "qodo_github_job_run_seconds"})
+        state = receiver.State()
+        server = receiver.Server(("127.0.0.1", 0), receiver.MetricsHandler)
+        server.app = receiver.App(state)
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(check_queries.check_receiver(f"http://127.0.0.1:{server.server_address[1]}"))
+        self.assertIn("absent  qodo_github_review_runs_total", out.getvalue())          # a counter exists after the first event of a repository
+        self.assertNotIn("absent  qodo_github_jobs_queued", out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(check_queries.check_receiver("http://127.0.0.1:1"))
+
+
+if __name__ == "__main__":
+    unittest.main()

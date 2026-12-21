@@ -1,0 +1,23 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/feed/repository.ts
+      issue_header: |
+        Skipped Rows
+      issue_content: |
+        The cursor holds only `created_at` and the next page filters with `created_at < $2`, although rows are ordered by `(created_at, id)`. When a page boundary falls between rows with the same timestamp, the remaining rows with that timestamp are never returned. The cursor needs to carry both `createdAt` and `id`, and the query should compare `(created_at, id) < ($2, $3)`. The cursor also passes through `Date`, which keeps only milliseconds, so if `created_at` has microsecond precision the full value must be preserved too.
+      start_line: 24
+      end_line: 27
+    - relevant_file: |
+        src/feed/import.ts
+      issue_header: |
+        Identical Timestamps
+      issue_content: |
+        `importedAt` is computed once and written to every row of the whole import, whereas before each insert got its own `now()`. With the new `created_at < cursor` pagination, an org that imports more than one page of events gets only the first page of that batch; the next page jumps to older timestamps and the rest of the batch is unreachable through `/feed`. Fixing the cursor to include `id` resolves the skipping.
+      start_line: 9
+      end_line: 16
+  security_concerns: |
+    No

@@ -1,0 +1,38 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/backfill_email_normalized.py
+      issue_header: |
+        Infinite Loop
+      issue_content: |
+        The batch subquery does not exclude rows that are already backfilled, so every batch selects the same lowest-id rows (`ORDER BY id LIMIT n`) and rewrites them. Once more than `batch_size` customers have an e-mail, each batch updates exactly `batch_size` rows, the `updated < batch_size` exit is never reached, and the script loops forever. It keeps generating writes, WAL and dead tuples on the same first rows, and the remaining rows never get `email_normalized`. It also breaks the runbook's claim that the job stops after the first short batch and can be restarted at any time. The unit tests use a fake connection, so they cannot catch this. Filtering on `email_normalized IS NULL` fixes it.
+      start_line: 15
+      end_line: 23
+      existing_code: |
+        UPDATE customers
+           SET email_normalized = normalize_email(email)
+         WHERE id IN (
+               SELECT id
+                 FROM customers
+                WHERE email IS NOT NULL
+                ORDER BY id
+                LIMIT %s
+         )
+      improved_code: |
+        UPDATE customers
+           SET email_normalized = normalize_email(email)
+         WHERE id IN (
+               SELECT id
+                 FROM customers
+                WHERE email IS NOT NULL
+                  AND email_normalized IS NULL
+                ORDER BY id
+                LIMIT %s
+         )
+  security_concerns: |
+    No
+```

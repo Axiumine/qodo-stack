@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "Line 172 reads the typed static `string` property `$_defaultPageType`, which has no default (line 145) and is no longer set anywhere in the shown code, so `!= null` on it throws an Error whenever factory() is called without a 'type' option."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Lines 305-306 concatenate raw `$value` into the SQL string without `$db->quote()` (and drop `Helper::escapeLike()`), so a quote in the filter value breaks or injects into the query."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "Same defect as R01: line 172 reads the uninitialized typed static `$_defaultPageType` after setDefaultPageType() was removed, so factory() without 'type' throws an Error."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "Both removed methods were marked @internal and the PR's purpose is to deprecate and remove this default-type mechanism, so removing them is intended and the remark itself concedes the limited impact."},
+  {"id": "R05", "verdict": "REAL_BUG", "reason": "Lines 305-306 build `LIKE '%,...%'` literals from raw `$value` for both branches without `$db->quote()`, and the non-'=' branch lost `Helper::escapeLike()`, allowing SQL injection and wildcard injection."}
+]

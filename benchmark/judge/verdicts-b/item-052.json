@@ -1,0 +1,13 @@
+[
+{"id":"R01","verdict":"REAL_BUG","reason":"Line 5 builds the key as summary:${month} without tenantId while the query at line 11 filters by tenant_id, so a second tenant gets the first tenant's cached totals for up to an hour."},
+{"id":"R02","verdict":"REAL_BUG","reason":"Key on line 5 omits tenantId, so the cache hit at lines 6-9 returns another tenant's data for the same month."},
+{"id":"R03","verdict":"REAL_MINOR","reason":"JSON.parse at line 8 is unguarded and would throw on an invalid entry, but the value is written by this same code with JSON.stringify (line 14), so corruption is unlikely."},
+{"id":"R04","verdict":"REAL_BUG","reason":"Key on line 5 uses only month, so tenants share cached results and Tenant B receives Tenant A's summary."},
+{"id":"R05","verdict":"REAL_MINOR","reason":"JSON.parse(hit) at line 8 has no try/catch, but the cache is populated only by JSON.stringify at line 14, so a parse failure is an unlikely robustness gap."},
+{"id":"R06","verdict":"REAL_BUG","reason":"Line 5 key lacks tenantId although the SQL filters on tenant_id, so any tenant requesting a cached month gets another tenant's totals."},
+{"id":"R07","verdict":"REAL_BUG","reason":"Key summary:${month} on line 5 omits tenantId, leaking one tenant's invoice totals to others within the 3600s TTL."},
+{"id":"R08","verdict":"NOT_A_BUG","reason":"Line 7 `if (hit)` already skips null/undefined before JSON.parse at line 8, so the claimed null parse error cannot happen."},
+{"id":"R09","verdict":"REAL_BUG","reason":"Line 5 builds the key from month only, so the entry cached for one tenant is returned to every other tenant for an hour, breaking tenant isolation."},
+{"id":"R10","verdict":"REAL_BUG","reason":"Cache key on line 5 does not include tenantId, so subsequent tenants requesting the same month receive the first tenant's data."},
+{"id":"R11","verdict":"REAL_BUG","reason":"Line 5 key is shared across tenants while the query is tenant-scoped, so Tenant B reads Tenant A's cached invoice data."}
+]

@@ -1,0 +1,258 @@
+== clean-cve-2025-49619-skyvern-jinja-sandbox
+EXTRA [fern/docs.yml
+] YAML Structure Issue
+: The new `layout:` key on line 154 is at the same indentation as the list item `- api: API Reference` on line 151. In YAML, this makes it a second element in the sequence under the outer `layout:` key, producing a list item that is a mapping `{layout: [{section: Agents, ...}, ...]}`. This is almost certainly not what the Fern docs schema expects—the sections should be siblings of the `api` item in the list, not wrapped in a nested `layout` key. This will likely cause the API reference tab to fail to render the new sections.
+
+== clean-cve-2025-56421-limesurvey-sortmethod
+EXTRA [application/core/LSYii_OtherSettingsValidator.php
+] Wrong attribute in addError
+: In `checkOtherSetting`, when validation fails, `$this->addError($object, $attribute, $rule['message'])` is called where `$attribute` is the setting name (e.g. `question_code_prefix`), not the model attribute name (`othersettings`). This means the error is registered under a non-existent model attribute, so `$model->hasErrors('othersettings')` returns `false` and form views that render errors for the `othersettings` field will not display the validation message. The error should be added against the actual model attribute so it surfaces in the UI.
+EXTRA [application/models/SurveysGroupsettings.php
+] Removed default value
+: The rule `array('othersettings', 'default', 'value' => '{}')` was removed and replaced with only the validator. Previously, if `othersettings` was not supplied, it was set to `'{}'`. Now it remains `null`. Any downstream code that calls `json_decode($model->othersettings, true)` without a null-coalescing fallback will receive `null` instead of an empty array, which can cause warnings or unexpected behavior when accessing array keys.
+
+== clean-cve-2026-104848-piscina-options-proto
+EXTRA [src/index.ts
+] Prototype change
+: Switching from object spread (which yields an object with `Object.prototype`) to `Object.create(null)` means `this.options` no longer inherits from `Object.prototype`. If any downstream code calls `this.options.hasOwnProperty(...)`, `this.options.toString()`, or similar inherited methods, it will throw a `TypeError`. This is likely an intentional hardening against prototype pollution, but it's worth confirming no existing call sites rely on inherited `Object` methods on `this.options`.
+
+== clean-cve-2026-28794-orpc-hasown
+EXTRA [packages/client/src/adapters/standard/rpc-json-serializer.ts
+] TypeError on null/undefined ref
+: The `Object.hasOwn(currentRef, preSegment)` check will throw a `TypeError: Cannot convert undefined or null to object` if `currentRef` is `null` or `undefined` (e.g., when a prior path segment resolved to a missing or null value). This means the intended descriptive security error is never reached in that case, and the caller receives an opaque TypeError instead. The same issue exists in both the `segments.forEach` loop (line 149) and the `for` loop (line 168).
+EXTRA [packages/client/src/adapters/standard/rpc-json-serializer.ts
+] TypeError on null/undefined ref
+: Same issue as the first loop: if `currentRef` becomes `null` or `undefined` after `currentRef = currentRef[preSegment]`, the `Object.hasOwn` call on line 168 throws a TypeError instead of the intended security error.
+
+== clean-cve-2026-42150-html-output-escape
+UNREADABLE stop
+
+== clean-cve-2026-44167-phpseclib-oid-limit
+UNREADABLE stop
+
+== revert-cve-2016-5431-jose-php-hmac
+UNREADABLE stop
+
+== revert-cve-2021-32074-vault-action-mask
+EXTRA [src/action.js
+] Empty Value Mask
+: If `value` is an empty string, `command.issue('add-mask', '')` is still called. The old code guarded against this with the `line.length > 0` check. Issuing an add-mask with an empty string is unnecessary and could behave unexpectedly depending on the runner implementation.
+
+== revert-cve-2021-32633-zope-underscore-traversal
+UNREADABLE stop
+
+== revert-cve-2022-22143-convict-prototype
+UNREADABLE stop
+
+== revert-cve-2023-2356-mlflow-source-traversal
+EXTRA [mlflow/utils/requirements_utils.py
+] Shared Mutable State
+: In `_get_requires_recursive`, the `seen_before` set is passed by reference and mutated across all sibling branches. If package A depends on B and C, and both B and C depend on D, then D is only yielded once (via whichever branch is processed first). This is likely fine for the current `_prune_packages` consumer (which collects into a set), but it makes the generator's contract less predictable: callers cannot rely on receiving a dependency for every distinct path. If any future caller iterates the generator expecting per-path yields, it will silently miss entries.
+
+== revert-cve-2023-27581-github-slug-head-ref
+MISSED github-slug-action vulnerable to arbitrary code execution
+
+== revert-cve-2023-3820-pimcore-order-key
+UNREADABLE stop
+
+== revert-cve-2023-50262-dompdf-svg-recursion
+EXTRA [.github/workflows/test.yml
+] CI Matrix Duplication
+: The `include` entries for PHP 8.1 (`gmagick`) and PHP 8.2 (`imagick`) match the base matrix on `php` and `package-release` but differ on `extensions`. In GitHub Actions, this *adds* new matrix combinations rather than replacing the existing ones, so PHP 8.1 will run with both `gd` and `gmagick`, and PHP 8.2 with both `gd` and `imagick`. If the intent was to test those versions *only* with the imagick/gmagick extension (not `gd`), the base matrix should exclude those PHP versions from the `extensions: ['gd']` axis, or the `include` entries should be restructured.
+
+== revert-cve-2023-50944-airflow-dag-code
+UNREADABLE stop
+
+== revert-cve-2024-21511-mysql2-timezone-injection
+UNREADABLE stop
+
+== revert-cve-2024-43373-webcrack-bundle-path
+MISSED webcrack has an Arbitrary File Write Vulnerability on Windows when Parsing and Saving a Malicious Bundle
+
+== revert-cve-2025-15346-ssl-verify-fail-if-no-peer-cert
+EXTRA [wolfssl/__init__.py
+] Breaking API Change
+: `CERT_OPTIONAL` is removed from the module's public namespace and from `_VERIFY_MODE_LIST`. Any downstream code that imports or references `CERT_OPTIONAL` (e.g. `from wolfssl import CERT_OPTIONAL`) will raise an `ImportError` or `NameError`. If this removal is intentional, it should be called out in the PR description and a deprecation path considered; otherwise it silently breaks existing users.
+
+== revert-cve-2025-24362-codeql-debug-artifacts
+UNREADABLE length
+
+== revert-cve-2025-32788-preemptive-recording-header
+EXTRA [src/octoprint/server/util/__init__.py
+] Auth Bypass via Client Header
+: The preemptive-recording check was changed from a server-internal `g` variable to a client-controllable HTTP header (`X-Preemptive-Recording`). In `require_fresh_login_with`, `require_login_with`, and `require_login`, the condition `_flask.request.headers.get("X-Preemptive-Recording", "no") == "no"` means any external client can send `X-Preemptive-Recording: yes` to skip the login redirect and permission checks entirely. The old `g.preemptive_recording_active` flag was only set internally by the server during its own preemptive recording pass and was not reachable by clients. This is a critical authentication/authorization bypass.
+EXTRA [src/octoprint/server/views.py
+] View Forcing via Client Header
+: `forced_view` is now read from `request.headers.get("X-Force-View", None)`, which is a client-controllable header. Any unauthenticated or low-privilege client can set `X-Force-View` to an arbitrary plugin name to force rendering of a view they would not otherwise have access to. The previous implementation used `getattr(g, "preemptive_recording_view", None)`, which was only populated by the server's internal preemptive recording logic.
+EXTRA [src/octoprint/server/views.py
+] Recording Flag from Client Header
+: `recording_disabled` is now derived from `request.headers.get("X-Preemptive-Recording", "no") == "yes"`. Since this header is set by the client, an attacker can set it to `"yes"` to alter the caching/recording decision in `_preemptive_unless`, potentially causing views to be served from cache (or not cached) in ways the server did not intend. Combined with the auth bypass above, this widens the attack surface.
+MISSED OctoPrint Authenticated Reverse Proxy Page Authentication Bypass
+SECURITY SECTION: Authentication/Authorization bypass: The PR replaces server-internal `g` variables (`g.preemptive_recording_active`, `g.preemptive_recording_view`) with client-controllable HTTP headers (`X-Preemptive-Recording`, `X-Force-View`). Because these headers are read directly from `request.headers` in view functions and decorators, any external client can set them. Specifically, sending `X-Preemptive-Recording: yes` causes `require_fresh_login_with`, `require_login_with`, and `require_login` to skip their login/permission checks, allowing unauthenticated access to protected endpoints. Sending `X-Force-View: <plugin>` allows forcing rendering of arbitrary views. The old `g`-based approach was safe because only the server's internal preemptive recording code path could set those attributes.
+
+== revert-cve-2025-46349-yeswiki-attach-xss
+UNREADABLE stop
+
+== revert-cve-2025-47775-bullfrog-dns-tcp
+UNREADABLE stop
+
+== revert-cve-2025-55214-copier-render-destination
+EXTRA [copier/_main.py
+] Behavioral change in pathjoin
+: Replacing `PurePosixPath(*path)` / `PureWindowsPath(*path)` with a simple `separator.join(path)` removes path normalization. For example, `pathjoin("a", "..", "b")` previously returned `"b"` but now returns `"a/../b"`. Similarly, `pathjoin("a/", "/b")` previously returned `"a/b"` but now returns `"a//b"`. Any template relying on `pathjoin` to normalize `..`, `.`, or redundant separators will produce incorrect paths.
+
+== revert-cve-2025-66030-forge-oid-truncation
+EXTRA [lib/asn1.js] Regression in OID decoding: Replacing `value * 128` with `value << 7` changes the behavior: the `<<` operator converts its operand to a 32-bit signed integer before shifting. The old multiplication correctly handled values up to 53 bits (Number.MAX_SAFE_INTEGER) and had an explicit overflow guard. The new code silently produces incorrect results for any OID component that requires more than 32 bits during accumulation (i.e. multi-byte base-128 values where the running total exceeds 2^32). This is a regression: previously valid OIDs up to 53 bits decoded correctly, now they decode to garbage.
+
+== revert-cve-2025-66202-astro-middleware-decode
+EXTRA [packages/astro/src/env/vite-plugin-env.ts
+] Potential timing issue
+: The `process.env` population was moved from the virtual module `load` hook (which runs during module resolution, later in the build) to `buildStart` (which runs before any modules are resolved). If `envLoader.get()` returns an empty or incomplete object at `buildStart` time—because the env files are loaded by a later plugin hook or an async step—then `process.env` will never be populated and secret validation will silently fail during builds. Previously the lazy population in `load` guaranteed the env was available by the time it was needed.
+
+== revert-cve-2026-102273-pyjwt-jwk-hmac
+UNREADABLE stop
+
+== revert-cve-2026-105680-ghost-post-permissions
+NEAR bug 'Ghost: Authorization Issue Allowed Author Role to Delete any Post': missing null guard
+ the `iscontributor && isdestroy` branch now calls `isprimaryauthor()` directly without the `boolean(postmodel)` guard that existed in the old combined `(iscontributor || isauthor) && isdestroy` branch. if `postmodel` is null or undefined when this branch is reached (e.g., a destroy operation on a relation where the post hasn't been loaded), `isprimaryauthor()` may throw a runtime error or behave unexpectedly. the old code short-circuited to `false` in that case.
+MISSED Ghost: Authorization Issue Allowed Author Role to Delete any Post
+
+== revert-cve-2026-112892-pillow-msp-runcount
+NEAR bug 'Pillow: MSP RLE decoder expands a tiny file into unbounded memory': removed input clamping the `min(runcount, self.state.xsize - len(row_data))` guard was removed from both rle branches. for a malformed msp file where the rle-encoded row decodes to more than `xsize` bytes, the accumulated `data` will exceed the expected `width * height` size. the old code silently truncated to `xsize`; the new code writes the excess bytes, which can cause a size mismatch or corruption when the image buffer is assembled downstream. this only triggers on corrupted/malformed input, but the previous guard was a cheap safety net.
+MISSED Pillow: MSP RLE decoder expands a tiny file into unbounded memory
+
+== revert-cve-2026-114603-otel-tracestate-length
+EXTRA [opentelemetry-api/src/opentelemetry/trace/span.py
+] Leading whitespace not handled
+: The old code stripped `" \t"` from each member after splitting on `","`. The new code uses `re.split(_delimiter_pattern, header)` which only handles whitespace *around commas*, not leading whitespace on the first member. For a header value like `"  key1=val1, key2=val2"`, the first member becomes `"  key1=val1"`, and `_member_pattern.fullmatch` will fail because `_KEY_FORMAT` does not permit a leading space. This causes a valid tracestate header (per RFC 9110 OWS rules) to be silently discarded.
+EXTRA [opentelemetry-api/src/opentelemetry/trace/propagation/tracecontext.py
+] Removed length guard
+: The check that rejected tracestate headers exceeding 8192 characters (the W3C Trace Context maximum) has been removed. An oversized or maliciously crafted tracestate header will now be fully parsed without any guard, which is a spec-compliance regression and a minor DoS vector if an untrusted upstream sends a very large header. If this removal is intentional (e.g., the limit is now enforced elsewhere), a brief comment would help future readers.
+MISSED OpenTelemetry Python: Unbounded tracestate parsing in opentelemetry-api
+
+== revert-cve-2026-119203-pypdf-xref-eof
+EXTRA [pypdf/_reader.py
+] Missing variable
+: The `previous_position` variable declaration was removed (line 1074 area), but if the infinite-loop guard is restored (as suggested above), the variable needs to be re-declared before the `while True` loop. As currently written, the variable no longer exists in scope, so any attempt to re-add the guard would reference an undefined name.
+
+== revert-cve-2026-140247-node-tar-symlink-target
+UNREADABLE stop
+
+== revert-cve-2026-142611-laravel-wildcard-empty-key
+UNREADABLE stop
+
+== revert-cve-2026-142642-laravel-component-attr-xss
+EXTRA [src/Illuminate/View/ComponentAttributeBag.php
+] Unresolved AppendableAttributeValue
+: The `foreach` loop that called `resolveAppendableAttributeDefault()` on `AppendableAttributeValue` instances in `$attributeDefaults` has been removed. Since `AppendableAttributeValue` is an object, it now passes through `shouldEscapeAttributeValue` unchanged (objects return false), but it is never resolved to its final string value before being stored in the `ComponentAttributeBag` via `array_merge($attributeDefaults, $attributes)`. This means the bag will contain unresolved `AppendableAttributeValue` objects, which may render incorrectly or cause errors when the component's attributes are output as HTML.
+
+== revert-cve-2026-25940-jspdf-acroform-state
+EXTRA [src/modules/acroform.js
+] Broken invariant
+: The `AS` setter now stores the raw value without ensuring it starts with `/`, but the `appearanceState` getter (line 2313) assumes `_AS` always begins with `/` by calling `_AS.substr(1, _AS.length - 1)`. If a caller sets `AS` directly to a value like `"Off"` (without a leading slash), `appearanceState` will return `"ff"` instead of `"Off"`. The old code guaranteed the leading `/` via `_AS = "/" + pdfEscapeName(name)`. Either the `AS` setter should still normalize the value to include a leading `/`, or the `appearanceState` getter should handle the case where `_AS` doesn't start with `/`.
+EXTRA [src/modules/fileloading.js
+] Path prefix bypass on Windows
+: In the `allowFsRead` wildcard check, the trailing separator is only appended when `fixedPart.endsWith(path.sep)`. On Windows, `path.sep` is `\\`, but users will naturally write patterns with `/` (e.g. `"./assets/*"`). In that case `fixedPart` is `"./assets/"`, `fixedPart.endsWith("\\")` is `false`, so no trailing separator is added to `resolved`. The resulting `url.startsWith(resolved)` check then matches sibling directories like `C:\Users\user\assetsEvil\file.txt` against the prefix `C:\Users\user\assets`, allowing reads outside the intended directory. The resolved prefix should always end with `path.sep` for directory patterns.
+MISSED jsPDF has a PDF Injection in AcroForm module allows Arbitrary JavaScript Execution (RadioButton.createOption and "AS" property)
+SECURITY SECTION: Path prefix bypass on Windows: The `allowFsRead` wildcard matching in `nodeReadFile` does not reliably enforce directory boundaries on Windows. Because the trailing path separator is only added when the user-supplied pattern already ends with `path.sep` (backslash), a pattern like `"./assets/*"` (using forward slash) resolves to a prefix without a trailing separator. The subsequent `startsWith` check then matches sibling paths (e.g. `C:\Users\user\assetsEvil\secret.txt` matches prefix `C:\Users\user\assets`), allowing file reads outside the intended allowlist directory.
+
+== revert-cve-2026-2880-fastify-middie-normalize
+UNREADABLE stop
+
+== revert-cve-2026-29045-hono-static-decode
+EXTRA [src/utils/url.ts] Breaking API Change: `tryDecodeURI` was previously exported as part of the public API (`export const`). Removing the `export` keyword makes it module-private. If this is a published library, any downstream consumer importing `tryDecodeURI` from this module will get a build/runtime error. Consider keeping the export (possibly with a deprecation notice) or confirming no external consumers depend on it.
+
+== revert-cve-2026-30927-admidio-event-other-user
+EXTRA [src/InstallationUpdate/Service/UpdateStepsCode.php
+] SQL Injection Risk
+: The table name from `information_schema.tables` is concatenated directly into the `ALTER TABLE` SQL string on line 67. While the value originates from the database's own metadata (not user input), this bypasses the prepared-statement mechanism used elsewhere in the method. If the database metadata were ever corrupted or if a malicious table name existed (e.g., created via a prior vulnerability), this could lead to SQL injection. Consider at minimum validating that the table name matches the expected prefix pattern before executing the DDL.
+MISSED Admidio: Event participation IDOR - non-leaders can register other users for events via user_uuid parameter
+
+== revert-cve-2026-31899-cairosvg-reference-count
+UNREADABLE stop
+
+== revert-cve-2026-31900-black-action-version-regex
+EXTRA [scripts/check_pre_commit_rev_in_example.py
+] Premature return skips remaining codeblocks
+: Inside the `for codeblock in codeblocks` loop, when `parsed` is not a dict the code executes `return`, which exits the entire `main` function. If a document contains multiple `language-yaml` codeblocks and the first one parses to a non-dict (e.g. a plain string or a list), all subsequent codeblocks are silently skipped and their `rev` values are never validated. This should be `continue` to skip only the current codeblock and proceed to the next one.
+
+== revert-cve-2026-32716-scitokens-scope-prefix
+EXTRA [src/scitokens/scitokens.py
+] Security: Path boundary check removed
+: Same `startswith` boundary issue as in `_validate_scp`, but in the `_validate_scope` method (space-separated scope string). A scope like `urn:example:/foo` would grant access to `/foobar` and other prefix-matching paths.
+
+== revert-cve-2026-32763-kysely-json-path-key
+MISSED SQL Injection via unsanitized JSON path keys when ignoring/silencing compilation errors or using `Kysely<any>`.
+
+== revert-cve-2026-39859-liquidjs-root-containment
+UNREADABLE stop
+
+== revert-cve-2026-40086-rembg-model-path
+EXTRA [rembg/sessions/dis_custom.py
+] Security: Path validation removed
+: Same issue as in `ben_custom.py`: the restriction that `model_path` must reside within `u2net_home()` is removed, leaving the path entirely unvalidated. In a web-service context where this parameter is user-controlled, this removes a meaningful boundary. If the intent is to allow arbitrary model locations, a minimal existence/type check would still be prudent.
+
+== revert-cve-2026-4208-typo3-mfa-mail-empty-code
+EXTRA [Classes/Mfa/MailProvider.php] Missing property initialization: The `activate` method no longer initializes `attempts` and `authCode` in the properties array. For a newly created provider entry, `$properties['authCode']` will be an undefined key. While the verify method's ternary handles a missing `attempts` key, accessing `$properties['authCode']` on an undefined key triggers a PHP warning (and returns `null` in PHP 8). More importantly, the absence of an explicit `authCode => ''` initialization means the stored code's state is ambiguous for new entries, making the empty-code bypass (see above) harder to reason about.
+
+== revert-cve-2026-44657-mantis-mime-download
+UNREADABLE stop
+
+== revert-cve-2026-4598-jsbn-modinverse
+UNREADABLE stop
+
+== revert-cve-2026-49471-dashboard-host-header
+EXTRA [src/serena/project.py
+] Path validation bypass
+: `_is_ignored_relative_path` now returns `False` for non-existent paths, so `validate_relative_path(require_not_ignored=True)` will pass for a path that doesn't exist yet but resides in an ignored directory (e.g. `.git/config`, `node_modules/evil.js`). An editing tool that creates new files could therefore write into directories that the project's ignore patterns are meant to protect. If this is intentional to support file creation, consider still checking the parent directory or the path pattern against ignore rules even when the file itself doesn't exist.
+
+== revert-cve-2026-53944-ghost-ipv6-ssrf
+UNREADABLE stop
+
+== revert-cve-2026-54164-apiplatform-iri-class
+UNREADABLE stop
+
+== revert-cve-2026-54234-vllm-recovered-token
+UNREADABLE stop
+
+== revert-cve-2026-55516-snipeit-maintenance-reparent
+EXTRA [app/Http/Controllers/Api/MaintenancesController.php
+] Null asset check order
+: The null/missing-asset check (`! $maintenance->asset`) was moved *after* the `Company::isCurrentUserHasAccess($maintenance->asset)` call. If the associated asset has been deleted, `$maintenance->asset` is `null`, and passing `null` to `isCurrentUserHasAccess` will likely throw an error or return an unexpected result before the intended "item not found" response is reached. The null check should come first, as it did in the original code.
+
+== revert-cve-2026-59886-pyasn1-real-division
+UNREADABLE stop
+
+== revert-cve-2026-63472-vendure-unverified-external-email
+EXTRA [packages/core/src/common/error/errors.ts
+] Removed Error Class
+: `UnverifiedExternalEmailError` is deleted from the error module. If any other code path (plugin, strategy, or downstream package) still references this class, it will fail at runtime with an unresolvable import. Since the class was exported and documented with `@since 3.7.0`, external consumers may also depend on it. Confirm no remaining references exist before removing it.
+
+== revert-cve-2026-67435-url-redirect-credentials
+EXTRA [url.py
+] Version Typo
+: The `__version__` is changed from `'2026070700'` to `'2026070301'`, which is a date regression (July 7 → July 3). This looks like a transposition typo; the intended value is likely `'2026070701'`.
+
+== revert-cve-2026-71850-hono-jsx-memo-shared
+UNREADABLE stop
+
+== revert-cve-2026-73556-vllm-regex-timeout
+EXTRA [vllm/models/minimax_m3/amd/ops/sparse_pa.py
+] Missing Validation
+: In `minimax_m3_build_sparse_block_table_decode`, when `decode_query_len > 1`, the computed `query_abs_pos` can be negative if any entry in `seq_lens` is less than `decode_query_len`. While the prefill kernel clamps via `causal_len = tl.maximum(abs_pos + 1, 0)`, there is no assertion or guard here to catch the case where `seq_lens` does not actually include the speculative tokens (i.e., the caller passes pre-speculation lengths). If the caller's convention is that `seq_lens` excludes the new tokens, all positions would be off by `decode_query_len`, producing silently incorrect attention results rather than an error.
+
+== revert-cve-2026-84380-httpx-transfer-encoding
+NEAR bug 'HTTPX2: Conflicting Content-Length and Transfer-Encoding headers can be auto-generated': protocol conflict the removed guard (`if key.lower() == "content-length" and "transfer-encoding" in self.headers: continue`) previously prevented setting content-length when transfer-encoding was already present. without it, if a request has transfer-encoding set and the default headers include content-length (which is not yet in `self.headers`), both headers will end up on the request. per rfc 7230 §3.3.3, a message must not contain both transfer-encoding and content-length, so this can cause the request to be rejected or misinterpreted by servers.
+EXTRA [src/httpx2/httpx2/_status_codes.py] Performance Regression: Switching from `__getattr__` to `__getattribute__` means every single attribute access on the `codes` class (e.g. `codes.OK`, `codes.__members__`, `codes.__iter__`, internal dunder lookups) now goes through a Python-level function call and a dict membership check. Since status codes are looked up on every HTTP response, this adds measurable overhead to a hot path. With `__getattr__`, the custom logic only ran for genuinely missing attributes; now it runs unconditionally for all accesses.
+EXTRA [src/httpx2/httpx2/_transports/wsgi.py] Missing CONTENT_LENGTH: The removed fallback (`if request.content and "Content-Length" not in request.headers: environ["CONTENT_LENGTH"] = str(len(request.content))`) meant WSGI apps could still read the body when Content-Length was absent from the headers. If the Content-Length header is not guaranteed to be set upstream (e.g. for requests with a body but no explicit length header), WSGI applications relying on `CONTENT_LENGTH` to determine body size will see it missing and may fail to read the request body.
+MISSED HTTPX2: Conflicting Content-Length and Transfer-Encoding headers can be auto-generated
+
+== revert-cve-2026-90711-proxy-addr-mapped-ipv6
+EXTRA [index.js
+] Security Regression
+: In `trustSingle`, the same guards are removed. Without the `if (!subnetisipv4 && !(subnetrange >= 96 && subnetip.isIPv4MappedAddress()))` check, an IPv4 address can be converted to mapped form and matched against any IPv6 subnet (not just mapped subnets with prefix >= 96). Additionally, the removed `else if (kind === 'ipv6' && subnetip.isIPv4MappedAddress())` no longer prevents a native IPv6 address from being evaluated against an IPv4-mapped subnet. These removals weaken the cross-family trust boundary in the single-subnet path.
+
+== revert-cve-2026-91110-sanitiser-control-bytes
+EXTRA [src/Core/XssSanitiser.php
+] Missing Method
+: The `normaliseAttributeContent()` method is removed from the class, but the call site in `stripAttributeContents()` (line 188) no longer references it. If the intent is to keep the normalisation logic, the method must be restored. If the intent is to drop it entirely, see the XSS bypass issue above — the sanitiser is no longer safe without it.

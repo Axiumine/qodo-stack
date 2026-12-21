@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "A total that is a few milliseconds newer than the rows is normal for a paged list that changes between requests anyway, and the remark names no wrong result that follows from it."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Offset paging with a limit of page 10000 and 100 rows is the documented design with a cap, and a tenant with so many invoices that it becomes slow is not shown."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "search.ts awaits the rows query on line 65 and then the independent count query on line 73, so each request pays for two round trips in sequence; only latency is affected."}
+]

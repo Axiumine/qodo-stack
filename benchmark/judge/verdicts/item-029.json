@@ -1,0 +1,16 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Line 52 exports the repository's kubeconfig as KUBECONFIG, and kubectl runs users[].user.exec plugins, so a hostile repo gets local code execution at list_namespaces despite the clone hardening."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 48 exports the repo's aws/config as AWS_CONFIG_FILE and the AWS CLI runs credential_process commands from it, giving code execution at list_buckets."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Line 61 runs ssh -F on the repo's ssh/config, which can contain ProxyCommand, Match exec or LocalCommand directives that run local commands, and BatchMode does not stop them."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "Line 21 does raise on naive or malformed CreationDate, but the AWS CLI emits offset-aware ISO dates, and the KeyError case is in unchanged code, so it is unlikely."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "Line 52 points KUBECONFIG at the repo's file, so exec credential plugins run on the auditor's host and the file can also redirect the audit to another cluster."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "bastion.json is written only in check_bastion (lines 62/65) and never removed, so a reused ./audit-out keeps an old bastion result next to a new summary."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Line 61 passes the customer's ssh config to ssh -F, and Match exec or ProxyCommand in it runs local commands when -r is used."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "The repo kubeconfig is exported as KUBECONFIG (line 52), so exec entries run customer-controlled commands and the server can be set arbitrarily."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "ssh -F on the customer-supplied config at line 61 allows ProxyCommand and LocalCommand, which run arbitrary commands on the auditor's machine."},
+{"id": "R10", "verdict": "REAL_BUG", "reason": "Line 48 makes the customer's aws/config the active AWS config, so credential_process in a profile reached via source_profile runs commands as the auditor, and endpoint_url can redirect requests."},
+{"id": "R11", "verdict": "REAL_BUG", "reason": "Line 61 uses ssh -F with the repo file, and ProxyCommand, Match exec or LocalCommand with PermitLocalCommand run local commands regardless of BatchMode."},
+{"id": "R12", "verdict": "NOT_A_BUG", "reason": "Failure with a missing profile is loud and the README says the customer's profiles are meant to resolve (user can pass -p), and the credentials file still applies, so the claim that the flow does not work is unsupported."},
+{"id": "R13", "verdict": "REAL_MINOR", "reason": "fromisoformat at line 21 would raise ValueError on a malformed date, but the dates come from the AWS CLI output so this needs corrupted or hand-edited input."},
+{"id": "R14", "verdict": "REAL_MINOR", "reason": "bastion.json is only written inside check_bastion and never deleted, so with the reused default ./audit-out a later run leaves the previous run's bastion result beside the new summary."}
+]

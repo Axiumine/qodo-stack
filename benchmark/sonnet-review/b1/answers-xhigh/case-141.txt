@@ -1,0 +1,51 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/semgrep.sh
+      issue_header: |
+        Broken JSON Output
+      issue_content: |
+        The status line is written to stdout. With `./scripts/semgrep.sh --json` (documented as machine-readable), the output starts with a non-JSON line, so `jq` or any JSON parser fails, and so does a redirected `> out.json`. Diagnostics should go to stderr.
+      start_line: 63
+      end_line: 63
+      existing_code: |
+        echo "semgrep: scanning $COUNT files (shadow tree, .mts -> .ts)"
+      improved_code: |
+        echo "semgrep: scanning $COUNT files (shadow tree, .mts -> .ts)" >&2
+    - relevant_file: |
+        scripts/semgrep.sh
+      issue_header: |
+        Stderr Merged Into Output
+      issue_content: |
+        `2>&1` folds semgrep's stderr (warnings, progress, and registry/network errors when `--registry` is used) into the same stream as the results. With `--json`, any stderr line corrupts the JSON document. Keep stderr separate, and rewrite it in its own `sed` if the paths there matter.
+      start_line: 74
+      end_line: 74
+      existing_code: |
+        2>&1 | sed -E 's/\.ts([:"[:space:]]|$)/.mts\1/g'
+      improved_code: |
+        2> >(sed -E 's/\.ts([:"[:space:]]|$)/.mts\1/g' >&2) | sed -E 's/\.ts([:"[:space:]]|$)/.mts\1/g'
+    - relevant_file: |
+        scripts/semgrep.sh
+      issue_header: |
+        Findings Do Not Fail
+      issue_content: |
+        The comment assumes that findings produce a non-zero exit code, but `semgrep` exits 0 on findings unless `--error` is passed. As written, the script returns success when it reports violations, so a CI job or pre-commit hook that calls it as a gate never fails (unless every caller remembers to pass `--error`).
+      start_line: 73
+      end_line: 73
+      existing_code: |
+        "$IMAGE" semgrep "${CONFIGS[@]}" --metrics=off --no-git-ignore "${EXTRA[@]+"${EXTRA[@]}"}" \
+      improved_code: |
+        "$IMAGE" semgrep "${CONFIGS[@]}" --metrics=off --no-git-ignore --error "${EXTRA[@]+"${EXTRA[@]}"}" \
+    - relevant_file: |
+        scripts/semgrep.sh
+      issue_header: |
+        Over-Broad Rewrite
+      issue_content: |
+        The `sed` rewrite runs over the whole output, not just file paths. Any `.ts` followed by a space, quote, colon or end of line becomes `.mts`. That includes source snippets echoed in findings, rule messages, and the JSON `lines` and `message` fields. For example, a matched line `import x from "./config.ts"` is displayed as `./config.mts"`. The evidence shown no longer matches the source. Impact is limited to display, and only when such strings appear in matched code or messages.
+      start_line: 74
+      end_line: 74
+  security_concerns: |
+    No

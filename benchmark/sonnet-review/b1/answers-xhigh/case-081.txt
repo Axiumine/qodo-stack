@@ -1,0 +1,44 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        vllm/v1/structured_output/backend_lm_format_enforcer.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        Regex grammars are now built with a bare `lmformatenforcer.RegexParser(grammar_spec)` instead of `compile_regex_with_timeout`. A user-supplied pattern in `structured_outputs.regex` that compiles pathologically (e.g. nested quantifiers or very large alternations) can block the grammar-compile path with no time limit and stall other requests. The removed helper existed to bound exactly this. The `compile_regex_with_timeout` import removed at the top of the file must be restored with this change. The removal is also unrelated to the sparse-attention work described in the PR.
+      start_line: 110
+      end_line: 110
+      existing_code: |
+        character_level_parser = lmformatenforcer.RegexParser(grammar_spec)
+      improved_code: |
+        character_level_parser = compile_regex_with_timeout(
+            lmformatenforcer.RegexParser,
+            grammar_spec,
+        )
+    - relevant_file: |
+        vllm/v1/structured_output/backend_lm_format_enforcer.py
+      issue_header: |
+        Missing Validation
+      issue_content: |
+        The regex branch of the request validator now returns without compiling the pattern. An invalid or uncompilable regex is no longer rejected up front with a `ValueError` ("Failed to compile regex for lm-format-enforcer"). The request is accepted and the failure only appears later, during backend grammar compilation, after the request is already in the engine. The timeout-guarded compile check should stay in the validator.
+      start_line: 155
+      end_line: 156
+      existing_code: |
+        if so_params.regex:
+            return
+      improved_code: |
+        if so_params.regex:
+            try:
+                compile_regex_with_timeout(lmformatenforcer.RegexParser, so_params.regex)
+            except Exception as err:
+                raise ValueError(
+                    f"Failed to compile regex for lm-format-enforcer: {err}"
+                ) from err
+            return
+  security_concerns: |
+    Denial of service (ReDoS): the PR removes `compile_regex_with_timeout` from the lm-format-enforcer backend, both when building the grammar and in request validation. Regexes come from user requests (`structured_outputs.regex`). A crafted pattern that makes `lmformatenforcer.RegexParser` compile for a very long time is no longer cut off by a timeout, so one request can stall structured-output compilation for the whole server.
+```

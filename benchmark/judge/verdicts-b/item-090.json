@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "The PR deletes the normpath/startswith check from _get_file_path (line 263 now just joins storage_path, SESSION_PREFIX and the client-supplied id), so an id with separators and '..' is no longer rejected; the Windows-vs-POSIX caveat is accurate and the removal is a real security regression."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The 400 'Invalid session id' containment check was removed and line 263 joins the cookie-derived self.id unchecked, so '../' segments can point session file operations outside storage_path."}
+]

@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "The `>>` on render-env.sh line 50 creates `$target.new` with the default umask and `chmod 600` runs only on line 52, so decrypted secrets are readable by other users during the run and stay so when a later parameter fails."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`$(aws ...)` on line 29 drops trailing newlines before the check on line 33, so a stored value that ends with a newline is written without it and not refused; the effect is nearly always harmless."}
+]

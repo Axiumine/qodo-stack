@@ -1,0 +1,58 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        file_download.php
+      issue_header: |
+        Stored XSS
+      issue_content: |
+        The block that forced `Content-Type` to `text/plain` for `text/*` types and `application/octet-stream` for other non-inline types is removed. Only `text/html` and `application/x-shockwave-flash` are still forced to attachment. `application/javascript` is also dropped from `$t_mime_force_attachment`. A user who can upload an attachment, for example `application/xhtml+xml`, `text/xml`, `application/xml`, `text/javascript` or `application/javascript`, can now have it served with its original MIME type. Whether it is shown inline depends on the `$t_show_inline` default. Browsers can render or execute these types in the application's origin, which allows stored XSS against anyone who opens the attachment link. Before this change those types were always sent as `text/plain` or `application/octet-stream`.
+      start_line: 207
+      end_line: 211
+      existing_code: |
+        if( in_array( $t_mime_type, $t_mime_force_inline ) ) {
+        	$t_show_inline = true;
+        } else if( in_array( $t_mime_type, $t_mime_force_attachment ) ) {
+        	$t_show_inline = false;
+        }
+      improved_code: |
+        if( in_array( $t_mime_type, $t_mime_force_inline ) ) {
+        	$t_show_inline = true;
+        } else {
+        	if( in_array( $t_mime_type, $t_mime_force_attachment ) ) {
+        		$t_show_inline = false;
+        	}
+        	[$t_type] = explode( '/', $t_mime_type );
+        	if( $t_type == 'text' ) {
+        		$t_content_type = 'text/plain';
+        	} elseif( !in_array( $t_type, ['audio', 'video'] ) ) {
+        		$t_content_type = 'application/octet-stream';
+        	}
+        }
+    - relevant_file: |
+        file_download.php
+      issue_header: |
+        Security Regression
+      issue_content: |
+        `application/javascript` is removed from `$t_mime_force_attachment`. Together with the removal of the `text/plain` and `application/octet-stream` Content-Type override, a JavaScript attachment is no longer forced to download or neutralised. It can be served and interpreted as script from the application's origin, for example when linked from a script tag or opened directly.
+      start_line: 197
+      end_line: 201
+      existing_code: |
+        $t_mime_force_attachment = array(
+        	'application/x-shockwave-flash',
+        	'image/svg+xml', # SVG could contain CSS or scripting, see #30384
+        	'text/html',
+        );
+      improved_code: |
+        $t_mime_force_attachment = array(
+        	'application/x-shockwave-flash',
+        	'application/javascript',
+        	'image/svg+xml', # SVG could contain CSS or scripting, see #30384
+        	'text/html',
+        );
+  security_concerns: |
+    Stored XSS via attachment MIME handling: `file_download.php` no longer rewrites the `Content-Type` of non-inline attachments to `text/plain` or `application/octet-stream`. `application/javascript` is also no longer forced to download. An uploaded `text/xml`, `application/xhtml+xml` or JavaScript file can be served with its own active MIME type from the application's origin. This can run attacker-controlled script in the sessions of users who open the attachment.
+```

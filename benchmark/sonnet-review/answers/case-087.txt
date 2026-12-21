@@ -1,0 +1,15 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Controller/AdminerController.php
+      issue_header: |
+        Authentication Bypass
+      issue_content: |
+        `index()` no longer checks `$_SESSION['frosh_adminer_authenticated']`, and the login method no longer sets it. The route has `auth_required` set to `false`, so anyone who knows the administration path can request `/adminer` and run Adminer without logging in to the administration. With `AdminerLoginPasswordLess` enabled, such a visitor may be able to open database connections, for example to a server that accepts an empty password. Restore both the session flag in the login method and the check in `index()` (including `session_name('adminer_sid')` and `session_start()` before it), returning 403 when the flag is missing.
+      start_line: 52
+      end_line: 58
+  security_concerns: |
+    Authentication bypass: the only visible access check on the Adminer route was removed, while the route is declared with `auth_required => false`. Unauthenticated visitors can now reach the database administration tool, which also has the `AdminerLoginPasswordLess` plugin enabled.

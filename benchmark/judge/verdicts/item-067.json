@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "Line 151 now calls $( options.of ) directly, so a string such as '<img src=x onerror=...>' is parsed as HTML, while the removed code sent strings through $( document ).find() and so treated them only as selectors."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Line 151 passes a string options.of straight to $(), which parses HTML strings and runs onerror handlers, and the removed typeof-string branch with $( document ).find() was the guard against this."}
+]

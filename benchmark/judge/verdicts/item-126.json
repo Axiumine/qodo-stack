@@ -1,0 +1,23 @@
+[
+{"id":"R01","verdict":"NOT_A_BUG","reason":"Line 13 uses `user?.id`, which safely yields undefined for a null user, and no logger failure is derivable from the shown code."},
+{"id":"R02","verdict":"NOT_A_BUG","reason":"The premise is false: the old registerUser lowercased and trimmed on insert, and the diff shows no existing duplicate rows, so the migration-failure claim is speculation."},
+{"id":"R03","verdict":"REAL_MINOR","reason":"The UPDATE at lines 66-69 returns rows[0] unchecked, so a deleted user with a live session gives undefined and a TypeError at user.id in the route, but that case is unlikely."},
+{"id":"R04","verdict":"REAL_MINOR","reason":"Check-then-write at lines 44-47 and 62-69 lets two concurrent requests both pass, and the new unique index raises 23505, which the route rethrows as a 500 instead of 409; integrity is preserved so impact is low."},
+{"id":"R05","verdict":"REAL_MINOR","reason":"changeEmail returns rows[0] and logs success even if the UPDATE matched no row, so a deleted account yields undefined and a 500 in the handler, though only in an unlikely case."},
+{"id":"R06","verdict":"REAL_BUG","reason":"Line 43 stores `input.email.trim()` without lowercasing while login uses normalizeEmail, so a mixed-case registrant is never found by login and case variants pass the duplicate check."},
+{"id":"R07","verdict":"REAL_BUG","reason":"registerUser stores the trimmed but not lowercased email (line 43) while login looks up the lowercased value, so mixed-case accounts cannot log in and duplicates by case are possible."},
+{"id":"R08","verdict":"REAL_MINOR","reason":"Check-then-write without a transaction or 23505 handling means a concurrent duplicate hits the new unique index and surfaces as a 500 rather than 409, with low impact since the index keeps data consistent."},
+{"id":"R09","verdict":"REAL_MINOR","reason":"The INSERT at lines 49-52 can raise a unique violation on a registration race that is not mapped to EmailTakenError, giving a 500 instead of 409, but only under concurrent same-address requests."},
+{"id":"R10","verdict":"REAL_BUG","reason":"The old code did trim().toLowerCase() on insert but line 43 now only trims, so a mixed-case registration is stored verbatim and login (which lowercases) can never match it."},
+{"id":"R11","verdict":"REAL_MINOR","reason":"The routes catch only EmailTakenError and InvalidRegistrationError, so a unique-index violation from a concurrent race is rethrown as a 500 instead of 409, a low-impact race case."},
+{"id":"R12","verdict":"NOT_A_BUG","reason":"assertValidRegistration tests the trimmed email against a shape regex, and lowercasing cannot change whether that regex matches, so no inconsistent validation is possible."},
+{"id":"R13","verdict":"NOT_A_BUG","reason":"Claims the old registerUser was non-normalized, but the old code trimmed and lowercased, and no existing duplicate rows are shown, so the migration failure is unsupported speculation."},
+{"id":"R14","verdict":"REAL_MINOR","reason":"Both registerUser and changeEmail do check-then-write, and a concurrent duplicate raises an unmapped unique violation that becomes a 500 instead of 409, low impact under a rare race."},
+{"id":"R15","verdict":"NOT_A_BUG","reason":"The log line goes to server logs that an attacker cannot read, and the response is identical for unknown user and wrong password, so no enumeration path exists in the shown code."},
+{"id":"R16","verdict":"NOT_A_BUG","reason":"Whether existing duplicate emails exist is not shown, and the old code lowercased on insert, so the migration failure is speculation without a derivable failing case."},
+{"id":"R17","verdict":"REAL_BUG","reason":"Line 43 only trims the email while login and changeEmail lowercase it, so registerUser stores mixed-case addresses and allows case-variant duplicate accounts."},
+{"id":"R18","verdict":"REAL_BUG","reason":"registerUser now stores `input.email.trim()` instead of trim().toLowerCase(), so a mixed-case registrant is unreachable by the lowercased login and reset lookups and a second case-variant account is permitted."},
+{"id":"R19","verdict":"REAL_BUG","reason":"Line 43 uses only trim(), so a mixed-case email is stored as-is and findByEmail(normalizeEmail(...)) in login never matches it."},
+{"id":"R20","verdict":"REAL_MINOR","reason":"changeEmail returns rows[0] with no row check, so a vanished user id gives undefined and a TypeError in the handler, which needs an unlikely deleted-account-with-live-session case."},
+{"id":"R21","verdict":"REAL_BUG","reason":"The stored email is only trimmed (line 43) while lookups lowercase it, so a user registering with a mixed-case address cannot log in."}
+]

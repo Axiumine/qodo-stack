@@ -1,0 +1,13 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "The except IntegrityError at admin_users.py lines 64-65 falls through to the 'granted' log and 201 although nothing was written; the returned role list is still correct."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "A duplicate grant is rolled back but still logged as granted and answered with 201, a misleading yet low-impact result."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "All IntegrityErrors are swallowed at lines 64-65, so a foreign-key failure from a concurrent delete would also be logged and returned as a grant, which is rare."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "get_permissions has lru_cache (permissions.py line 30) and grant_role/revoke_role never clear it, so revoked roles keep working until restart or eviction."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "Neither endpoint invalidates the lru_cache on get_permissions after committing, so granted and revoked roles do not take effect."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Permissions are cached per user id with no TTL or invalidation, so a revoked admin or owner keeps their scopes."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "The unbounded-lifetime lru_cache on get_permissions is cleared only in the test fixture, so revocation is ignored by require_scope."},
+{"id": "R08", "verdict": "REAL_MINOR", "reason": "On a duplicate active role the rollback at line 65 is followed by the normal log and 201 response, so the caller is told of a grant that was a no-op."},
+{"id": "R09", "verdict": "REAL_MINOR", "reason": "After the rollback the handler still logs 'role granted' and returns 201, a false audit entry with limited consequence."},
+{"id": "R10", "verdict": "REAL_MINOR", "reason": "list_roles at lines 49-51 returns 200 with an empty list for an unknown user while the sibling endpoints answer 404, a small inconsistency."},
+{"id": "R11", "verdict": "REAL_BUG", "reason": "grant_role and revoke_role change user_roles without invalidating the cached get_permissions, so a revoked admin keeps roles:write."}
+]

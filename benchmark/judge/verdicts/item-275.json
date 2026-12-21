@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "tax.py line 10 uses `net_cents * rate_bp // 10_000`, which rounds down, while docs/billing/vat.md requires half up, so `vat_cents(5, 1000)` gives 0 instead of 1."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The floor division in `vat_cents` drops any fraction of a cent, so 25 cents at 22% gives 5 instead of the 6 that the documented half-up rule requires."}
+]

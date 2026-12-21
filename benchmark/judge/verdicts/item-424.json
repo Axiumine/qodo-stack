@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`confirmReset` marks only the presented token as used (reset.ts lines 39-41), so other reset tokens of the same user stay valid until their one-hour expiry."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The reset-confirm route (routes.ts lines 90-104) has no limiter, unlike the request route, which is missing hardening that matters only because the tokens are weak."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "ratelimit.ts line 25 ignores the error slot, and `Number(null)` is 0, so a failed INCR would allow the request, but a single failing INCR on this key is very unlikely."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "`newToken` at reset.ts line 14 builds the reset token from Math.random(), whose state can be recovered from outputs, so tokens of other users become predictable."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "`results[1][1]` is the INCR result in ioredis's array of [error, result] pairs, so the count and the comparison are correct."},
+  {"id": "R06", "verdict": "REAL_BUG", "reason": "reset.ts line 14 uses the non-cryptographic Math.random() for a password reset token, which makes account takeover by prediction possible."}
+]

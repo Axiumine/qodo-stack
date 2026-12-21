@@ -1,0 +1,9 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "service.ts line 99 reads stock without FOR UPDATE and line 107 writes available - line.qty, so concurrent checkouts lose a decrement and oversell."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "The separate SELECT and absolute UPDATE at lines 99-111 are not atomic under READ COMMITTED, so two orders can sell the same units."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "Two concurrent checkouts of one cart with different keys can both read the lines before the DELETE at line 120 and create two orders; it needs a client that changes the key, and cartLines is not shown."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "The UPDATE writes a quantity computed in JavaScript from an unlocked read, so concurrent checkouts overwrite each other's decrement."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "The migration builds the unique index without CONCURRENTLY, which blocks writes to orders during the build, a concern only on a large table."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Stock is read without a lock at line 99 and set to an absolute value at line 107, so one of two concurrent decrements is lost."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "The check at line 104 and the write at line 107 are separate statements with no lock or guard, so concurrent orders both pass and oversell."}
+]

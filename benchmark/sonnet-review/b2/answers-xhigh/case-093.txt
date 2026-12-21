@@ -1,0 +1,15 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/views/SearchView.vue
+      issue_header: |
+        Stale Response Race
+      issue_content: |
+        `runSearch` has no guard against out-of-order responses, unlike `loadFacets` in `FacetPanel.vue`, which uses a ticket for this. The debounce is only 250 ms, and the initial `onMounted(runSearch)` call is not debounced. If a request takes longer than that and the user changes a filter, two requests are in flight at once. If the older one resolves last, `result` is overwritten with results for filters that are no longer selected. The shown hits then disagree with the filters and the URL. The first request to finish also sets `loading` to `false` while the newer one is still pending, and an older failure can set `error` over a newer successful result. Track the latest request with a counter or an `AbortController`, and only update `result`, `error` and `loading` for the latest one.
+      start_line: 23
+      end_line: 34
+  security_concerns: |
+    No

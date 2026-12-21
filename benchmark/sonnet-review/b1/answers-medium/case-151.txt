@@ -1,0 +1,39 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        opentelemetry-api/src/opentelemetry/trace/propagation/tracecontext.py
+      issue_header: |
+        Removed Length Limit
+      issue_content: |
+        The check that rejected `tracestate` headers longer than 8192 characters is gone, and so is the `_TRACECONTEXT_MAXIMUM_TRACESTATE_LENGTH` constant in `span.py`. An inbound request can now send very large (or many repeated) `tracestate` headers. `TraceState.from_header` then splits and regex-matches all of them, which costs CPU and memory before the 32-key limit is applied. This undoes an existing DoS guard. Nothing in the PR says the removal is intentional, and no tests cover it.
+      start_line: 57
+      end_line: 61
+    - relevant_file: |
+        opentelemetry-api/src/opentelemetry/trace/span.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The old `member.strip(" \t")` is replaced by a split on `[ \t]*,[ \t]*` and a trailing `[ \t]*` in `_member_pattern`. Leading whitespace at the start of a header value is no longer stripped. A header such as `" a=b"` now fails `fullmatch`, logs a warning and returns an empty `TraceState`. Before this PR it parsed. RFC 9110 allows optional whitespace at both ends of a field value, so valid input is now rejected. A whitespace-only header such as `" "` is also affected, because it becomes a non-empty member that does not match. Previously it was stripped and skipped as empty.
+      start_line: 400
+      end_line: 405
+      existing_code: |
+        members: list[str] = re.split(_delimiter_pattern, header)
+        for member in members:
+      improved_code: |
+        members: list[str] = re.split(_delimiter_pattern, header.strip(" \t"))
+        for member in members:
+    - relevant_file: |
+        opentelemetry-sdk/src/opentelemetry/sdk/resources/__init__.py
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        `service_instance` is now prepended instead of appended, so it is applied before every user-configured detector. If the resources are merged with later detectors taking priority, any detector listed in `OTEL_EXPERIMENTAL_RESOURCE_DETECTORS` that sets `service.instance.id` now overrides the default. Before this PR the default `service_instance` came after the configured ones and won. This change is unrelated to the tracestate changes and has no tests. The PR description ("Update service code") does not mention it.
+      start_line: 682
+      end_line: 683
+  security_concerns: |
+    Denial of service: the maximum `tracestate` length check on incoming headers is removed. Attacker-controlled `tracestate` headers of any size are now fully split and regex-matched before the key-count limit applies. This makes oversized-header CPU and memory abuse easier.
+```

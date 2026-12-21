@@ -1,0 +1,19 @@
+[
+{"id":"R01","verdict":"REAL_BUG","reason":"The key `summary:${month}` (line 5) omits tenantId while the query is tenant-scoped, so a second tenant asking for the same month gets the first tenant's cached totals."},
+{"id":"R02","verdict":"REAL_BUG","reason":"The try/finally was removed, so a throw from balances.get, the frozen check or gateway.charge skips release() at line 12 and the account lock is never freed."},
+{"id":"R03","verdict":"NOT_A_BUG","reason":"Line 11 is `await gateway.charge(...)`, so the promise has resolved before release() runs on line 12; the lock is not released early."},
+{"id":"R04","verdict":"NOT_A_BUG","reason":"The remark misreads the parse as only expired-vs-revoked and suggests AND, missing that the unparenthesized OR bypasses the tenant_id filter, so its named mechanism and fix are wrong."},
+{"id":"R05","verdict":"REAL_BUG","reason":"AND binds tighter than OR, so the WHERE is (tenant AND expired) OR revoked, which deletes every tenant's revoked sessions on each run."},
+{"id":"R06","verdict":"REAL_BUG","reason":"With the finally block gone, release() at line 12 is skipped when balances.get rejects, the account is frozen (line 9) or gateway.charge throws, leaving the account lock held forever."},
+{"id":"R07","verdict":"REAL_BUG","reason":"Line 8 uses `options.retries || 3`, so an explicit retries: 0 becomes 3 and contradicts the new doc comment, which can duplicate non-idempotent calls."},
+{"id":"R08","verdict":"REAL_BUG","reason":"canAccess is async, and line 11 uses `!canAccess(...)` without await, so the Promise is truthy, the 403 never fires and any user can download any document."},
+{"id":"R09","verdict":"REAL_BUG","reason":"release() is called after gateway.charge with no finally, so a gateway throw leaves the account lock held and blocks later charges."},
+{"id":"R10","verdict":"REAL_BUG","reason":"The unparenthesized OR makes the predicate (tenant AND expires) OR revoked, so revoked sessions of all tenants are deleted."},
+{"id":"R11","verdict":"REAL_BUG","reason":"Changing `?? 3` to `|| 3` makes retries: 0 fall back to 3, so retries cannot be disabled as the new comment states."},
+{"id":"R12","verdict":"REAL_BUG","reason":"canAccess returns a Promise, and `!canAccess(...)` on line 11 is always false, so the 403 branch never runs and access control is bypassed."},
+{"id":"R13","verdict":"REAL_BUG","reason":"The SQL parses as (tenant_id = $1 AND expires_at < now()) OR revoked_at IS NOT NULL, so all tenants' revoked sessions are deleted."},
+{"id":"R14","verdict":"REAL_BUG","reason":"The cache key holds only the month while the query is filtered by tenant_id, so tenants share cached results and see each other's totals."},
+{"id":"R15","verdict":"NOT_A_BUG","reason":"log.info and return at 4 spaces sit after the with block but inside the function, which is valid Python, and rows is still defined there, so there is no syntax error or undefined variable."},
+{"id":"R16","verdict":"REAL_BUG","reason":"`options.retries || 3` turns an explicit 0 into 3, contradicting the doc comment that 0 disables retries; `??` was the old behaviour."},
+{"id":"R17","verdict":"REAL_BUG","reason":"`||` on line 8 makes retries: 0 fall back to 3, so callers of non-idempotent requests that pass 0 still get retried and may duplicate the operation."}
+]

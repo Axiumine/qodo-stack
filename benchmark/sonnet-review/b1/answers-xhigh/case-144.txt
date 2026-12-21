@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/pull_requests.yaml
+      issue_header: |
+        Typo In Env Var
+      issue_content: |
+        The env variable is defined as `PR_NUMNBER` (misspelled), but the `run` step reads `$PR_NUMBER`. `PR_NUMBER` is never set, so the command expands to `gh pr merge --rebase --auto ""` with an empty selector. `gh` then falls back to looking up the current branch (a detached checkout in a `pull_request` run) and the step fails. As a result, auto-merge is never enabled for Weblate PRs. This is a regression from the previous inline expression, which worked.
+      start_line: 29
+      end_line: 29
+      existing_code: |
+        PR_NUMNBER: ${{ github.event.pull_request.number }}
+      improved_code: |
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+  security_concerns: |
+    No
+```

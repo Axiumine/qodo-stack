@@ -1,0 +1,26 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/Webkul/Shop/src/Http/Controllers/Customer/Account/OrderController.php
+      issue_header: |
+        Broken Access Control
+      issue_content: |
+        The ownership check was removed. `reorder` now loads any order by id, so it no longer verifies that the order belongs to the logged-in customer. Any authenticated customer can request `reorder/{id}` with another customer's order id. The other customer's products and their `additional` options are then added to the requester's cart, which leaks order contents (an IDOR). The previous code scoped the lookup to `customer_id` and returned 404 otherwise. Restore that scoping.
+      start_line: 65
+      end_line: 65
+      existing_code: |
+        $order = $this->orderRepository->findOrFail($id);
+      improved_code: |
+        $order = $this->orderRepository->findOneWhere([
+            'customer_id' => auth()->guard('customer')->id(),
+            'id'          => $id,
+        ]);
+
+        abort_if(! $order, 404);
+  security_concerns: |
+    Insecure direct object reference: `OrderController::reorder` no longer restricts the order lookup to the authenticated customer. Any logged-in customer can pass another customer's order id and have that order's items and options copied into their own cart. This exposes other customers' purchase data.
+```

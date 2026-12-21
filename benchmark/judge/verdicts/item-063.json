@@ -1,0 +1,10 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "The try/finally was removed, so release() at line 12 is skipped when gateway.charge (line 11) throws, leaving the account lock held."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Lines 7-11 can throw (balances.get, frozen throw at line 9, gateway.charge) before release() at line 12, so the lock acquired at line 6 leaks on every failure path."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "release() only runs on the success path at line 12; any throw after acquire at line 6 (including the frozen error or a TypeError on balance) leaves the lock held."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "The old finally guaranteed release(); the new code calls it only after gateway.charge succeeds, so throws from balances.get, the frozen check or the gateway leak the lock."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "If gateway.charge throws at line 11, release() on line 12 never runs because the try/finally was removed, leaving the lock held."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "A frozen account (line 9 throw) or a rejection from balances.get or gateway.charge exits before release() at line 12, so the lock stays held."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Any throw between the acquire at line 6 and release() at line 12, including the new frozen throw at line 9, leaves the lock held; the try/finally is gone."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "The removed try/finally means the balances.get failure, the frozen throw at line 9 and a gateway rejection all skip release() at line 12, holding the per-account lock."}
+]

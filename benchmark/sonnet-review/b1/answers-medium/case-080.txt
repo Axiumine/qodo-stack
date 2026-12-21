@@ -1,0 +1,27 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        public/auth/webservice/auth.php
+      issue_header: |
+        Authentication Bypass
+      issue_content: |
+        The user lookup no longer filters on `auth => 'webservice'`, `deleted => 0` and `suspended => 0`. Any local account can now pass `user_login_webservice` if the password matches. This includes accounts that use a different auth plugin, accounts that are suspended, and accounts that are deleted. A suspended or deleted user, or a user who should not have web service access, can authenticate to web service endpoints with their normal password. The removed conditions are access-control checks and should stay.
+      start_line: 76
+      end_line: 76
+      existing_code: |
+        if ($user = $DB->get_record('user', array('username'=>$username, 'mnethostid'=>$CFG->mnet_localhost_id))) {
+      improved_code: |
+        if ($user = $DB->get_record('user', [
+            'username' => $username,
+            'auth' => 'webservice',
+            'deleted' => 0,
+            'suspended' => 0,
+            'mnethostid' => $CFG->mnet_localhost_id,
+        ])) {
+  security_concerns: |
+    Authentication bypass: `user_login_webservice` now accepts any user record matching username and mnethostid. It no longer requires `auth = 'webservice'`, a non-deleted account, or a non-suspended account. Suspended, deleted, or non-webservice-auth users can authenticate through the web service login path using their regular password.
+```

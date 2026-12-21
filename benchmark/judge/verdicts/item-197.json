@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "Nothing in the diff writes the legacy address columns after the backfill; replaceAddress and ensureAddress work on customer_addresses, so a late legacy writer is speculation."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "The failure of an interrupted CREATE INDEX CONCURRENTLY and its recovery are documented at the top of the 0061 migration, so this is a known and accepted limit."}
+]

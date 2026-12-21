@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "fs.copyFileSync at worker.ts line 45 blocks the event loop for the whole copy, a real performance cost only for large exports."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "runBatch starts all jobs at once through jobs.map(runExport) at line 59 with no limit, a robustness gap only for large batches."}
+]

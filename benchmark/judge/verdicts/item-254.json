@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`addCents` asserts `a` and `b` on lines 10-11 but returns `a + b` unchecked, so a sum can pass MAX_CENTS silently; this needs amounts near 10 billion EUR."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`sumCents` reduces with `addCents`, whose result is not asserted, so the final total may exceed the documented MAX_CENTS limit, but only for unrealistic amounts."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`assertCents` only checks integer and absolute size, so `chargeInvoice` on line 28 of charge.ts lets a zero or negative total through to POST /charges."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "`DOMException.prototype` inherits from `Error.prototype` by specification and in Node, so `error instanceof Error` on psp.ts line 37 is true for the TimeoutError of AbortSignal.timeout."}
+]

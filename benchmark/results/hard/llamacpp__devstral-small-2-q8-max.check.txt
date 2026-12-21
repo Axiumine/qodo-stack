@@ -1,0 +1,184 @@
+== cache-invalidation-bulk-path
+EXTRA [src/catalog/cache.ts
+] Possible Bug
+: The `invalidateMany` function does not handle the case where `ids` is an empty array. While the check `if (ids.length > 0)` prevents unnecessary operations, it might be clearer to explicitly handle the empty array case or document this behavior.
+
+== clean-ci-quoted-shell
+EXTRA [scripts/deploy.sh
+] Possible Bug
+: The `restart` function uses `printf -v remote_path '%q' "$DEPLOY_PATH"` to quote the path for the remote shell, but the path is then expanded on the remote side with `cd "$1"`. If `DEPLOY_PATH` contains spaces or special characters, this could lead to unexpected behavior or errors. The quoting might not be sufficient for all cases.
+EXTRA [scripts/deploy.sh
+] Possible Bug
+: The `cleanup` function removes the staging directory on exit, but it does not check if the directory still exists or if it is writable. If the directory is already deleted or permissions are changed, this could cause an error.
+
+== clean-cors-url-parse
+EXTRA [apps/gateway/src/cors/origins.ts
+] Possible Bug
+: The `parseOrigin` function does not handle the case where the input is an empty string or `null`. This could lead to unexpected behavior or errors when processing invalid origins.
+EXTRA [apps/gateway/src/cors/origins.ts
+] Possible Bug
+: The `inAllowedDomain` function does not handle the case where the hostname is an empty string or `null`. This could lead to unexpected behavior or errors when processing invalid origins.
+
+== clean-money-integer-cents
+EXTRA [src/billing/invoice.ts
+] Possible Bug
+: The `buildInvoice` function does not validate that `line.qty` is a non-negative integer, which could lead to incorrect calculations or negative amounts if invalid data is provided.
+EXTRA [src/billing/money.ts
+] Possible Bug
+: The `toCents` function does not handle the case where the input string is an empty string or contains only whitespace, which could lead to unexpected behavior.
+
+== clean-python-list-materialised
+EXTRA [reports/export_invoices.py
+] Possible Bug
+: The `write_chunk` function does not handle the case where the `rows` parameter is empty. This could lead to writing an empty CSV file with only headers, which might not be the intended behavior. Consider adding a check to skip writing the file if the chunk is empty.
+EXTRA [reports/rows.py
+] Possible Bug
+: The `chunked` function does not handle the case where the input sequence is empty. While the current implementation returns an empty iterator, which is correct, it might be worth documenting this behavior explicitly or adding a check to ensure the input sequence is not empty if that is a requirement.
+
+== clean-rn-hooks-refactor
+EXTRA [src/api/orders.ts
+] Possible Bug
+: The `loadOrders` function does not handle the case where the response data might not contain the `orders` field, which could lead to a runtime error if the API response structure changes or is malformed.
+EXTRA [src/hooks/useOrders.ts
+] Possible Bug
+: The `mergeById` function does not handle the case where `current` or `incoming` arrays might be undefined or null, which could lead to a runtime error if the state is not properly initialized.
+
+== clean-sort-whitelist
+EXTRA [src/orders/repository.ts
+] SQL Injection Risk
+: The `buildWhere` function constructs SQL queries by directly interpolating user-provided filter values into the SQL string. This can lead to SQL injection if the `filters` object is not properly sanitized. The `params` array is used for parameterized queries, but the way the SQL string is built with `${where}` and `${orderByClause(sort)}` could still be vulnerable if these functions are not carefully implemented.
+EXTRA [src/orders/repository.ts
+] Potential SQL Injection in orderByClause
+: The `orderByClause` function is used to dynamically generate the `ORDER BY` clause in the SQL query. If this function is not properly sanitized or if it allows user input to influence the SQL generation, it could lead to SQL injection. The function should ensure that only predefined, safe SQL fragments are used.
+EXTRA [src/orders/filters.ts
+] Type Safety Issue in parseFilters
+: The `parseFilters` function uses type assertion (`as OrderStatus[]`) to convert the filtered statuses array to `OrderStatus[]`. This bypasses TypeScript's type checking and could lead to runtime errors if the validation is not thorough. The validation should ensure that all statuses are valid before the assertion.
+
+== clean-ssrf-guarded-webhook
+EXTRA [apps/api/src/integrations/safe-fetch.ts
+] Possible Bug
+: The `readLimited` function does not properly handle the case where the response body is larger than `maxBytes`. The function reads chunks until `total < maxBytes`, but if the last chunk exceeds the remaining bytes, it still adds the entire chunk to `chunks` before truncating. This could lead to reading more data than intended, especially if the last chunk is significantly larger than the remaining bytes.
+EXTRA [apps/api/src/integrations/safe-fetch.ts
+] Possible Bug
+: The `isBlockedV6` function does not correctly handle all IPv6 addresses. Specifically, it checks for unique local addresses (`fc00::/7`) and link-local addresses (`fe80::/10`), but it does not account for other reserved or special-use IPv6 addresses (e.g., `::ffff:0:0/96` for IPv4-mapped addresses, `2001:db8::/32` for documentation, etc.). This could allow some non-public addresses to bypass the blocklist.
+
+== clean-upsert-membership
+EXTRA [src/teams/seats.ts
+] Possible Bug
+: The `reserveSeat` function does not handle the case where the `orgs` array is empty after the `FOR UPDATE` query. While it throws an error, this could lead to unexpected behavior if the organization does not exist. Consider returning a more specific error or handling this case more gracefully.
+EXTRA [src/teams/accept-invite.ts
+] Possible Bug
+: The `acceptInvite` function does not handle the case where the `rows` array is empty after the `FOR UPDATE` query. This could lead to unexpected behavior if the invitation does not exist. Consider returning a more specific error or handling this case more gracefully.
+
+== cors-regex-unanchored
+EXTRA [src/http/cors.ts
+] Possible Bug
+: The `isAllowedOrigin` function does not handle the case where `config.devOrigins` is not an array. If `process.env.CORS_DEV_ORIGINS` is an empty string or contains invalid data, `config.devOrigins` could be an array with non-string elements, leading to unexpected behavior in the `includes` check.
+EXTRA [src/http/cors.ts
+] Possible Bug
+: The `corsMiddleware` function does not handle the case where `config.corsMaxAgeSeconds` is not a number. If `process.env.CORS_MAX_AGE` is not a valid number, `config.corsMaxAgeSeconds` could be `NaN`, leading to an invalid `Access-Control-Max-Age` header.
+MISSED origin allow-list regex has no end anchor, so https://example.com.evil.io is accepted with credentials
+
+== cursor-equal-timestamps
+EXTRA [src/feed/cursor.ts
+] Possible Bug
+: The `decodeCursor` function may return `null` for valid timestamps that are not in ISO 8601 format. This could lead to unexpected behavior when decoding cursors that were encoded from non-standard timestamp formats.
+EXTRA [src/feed/import.ts
+] Possible Bug
+: The `importActivities` function does not handle the case where `items` is empty. This could lead to unnecessary database operations and logging.
+MISSED keyset pagination compares only created_at with a strict less-than, so rows sharing the cursor timestamp are skipped
+
+== dst-day-boundary
+EXTRA [src/reports/queries.ts
+] Possible Bug
+: The `buildUsageQuery` function constructs a SQL query with dynamic parameter indexing. If `filter.meter` is provided, it pushes the meter value to `params` and then uses `params.length` to determine the parameter index. However, if `filter.meters` is also provided, the `params.push(filter.meters)` operation will increment `params.length`, causing the subsequent `where.push` for `filter.meter` to use an incorrect parameter index. This can lead to SQL parameter mismatches and potential security issues.
+EXTRA [src/routes/usage.ts
+] Possible Bug
+: The `parseRange` function does not validate that the `from` and `to` dates are within a reasonable range. This could allow malicious users to request an extremely large date range, potentially causing performance issues or denial of service by overwhelming the database with large queries.
+
+== email-case-uniqueness
+EXTRA [src/auth/login.ts
+] Possible Bug
+: The `log.info` call on line 13 may fail if `user` is null, as the `user?.id` access is safe but the object passed to `log.info` could still cause issues if the logger expects specific properties. This could lead to runtime errors if the logger is not defensive.
+
+== gha-github-script-injection
+EXTRA [.github/scripts/triage.js
+] Possible Bug
+: The `isBreaking` function may incorrectly identify non-conventional commit titles with a bang (!) as breaking changes. This could lead to false positives when labeling PRs.
+EXTRA [.github/workflows/pr-triage.yml
+] Possible Bug
+: The branch name check regex may incorrectly flag valid branch names that include underscores or other special characters. The regex `^[a-z0-9._-]+$` allows underscores, but the warning message suggests a stricter pattern.
+MISSED the PR title is interpolated into the github-script source, so a title containing a quote runs arbitrary JavaScript with the job token (script injection)
+
+== jwt-aud-includes-substring
+EXTRA [src/auth/verify.ts
+] Possible Bug
+: The `scopesOf` function does not handle the case where `payload.scope` is `undefined` or `null`. This could lead to unexpected behavior or errors when processing tokens that do not include a `scope` claim.
+MISSED audience is checked with includes on a value that may be a plain string, which is a substring match, so billing-api-staging passes for billing-api
+
+== money-cents-float
+EXTRA [src/invoicing/totals.ts
+] Possible Bug
+: The `sumNet` function uses `parseFloat(item.unitPrice) * item.qty` for summing, which may introduce floating-point precision errors. This could lead to slight inaccuracies in the net amount, especially with large quantities or prices. Consider using a more precise method for financial calculations.
+
+== non-idempotent-payment-retry
+EXTRA [src/payments/client.ts
+] Possible Bug
+: The `request` function does not handle the case where `response.json()` might throw an error (e.g., if the response body is not valid JSON). This could lead to unhandled promise rejections.
+EXTRA [src/payments/retry.ts
+] Possible Bug
+: The `withRetry` function does not handle the case where the `fn` parameter is not a function. This could lead to a runtime error if called incorrectly.
+MISSED createCharge is wrapped in withRetry but sends no Idempotency-Key, so a timeout after the PSP processed the charge triggers a second charge
+
+== order-by-injection
+EXTRA [src/customers/routes.ts
+] Default Sort Column
+: The default sort column for the `/customers` endpoint is hardcoded as `'c.created_at'`, which may not be a valid key in the `CONTACT_SORT_COLUMNS` map. This could lead to undefined behavior or errors if the column does not exist in the database.
+
+== promise-all-partial-failure
+EXTRA [src/checkout/checkout.ts
+] Possible Bug
+: The `releaseStock` call in the error handler does not await the promise. This could lead to stock not being released properly if the `releaseStock` function is asynchronous, causing inventory inconsistencies.
+EXTRA [src/checkout/checkout.ts
+] Possible Bug
+: The error handler does not distinguish between different types of errors. It wraps all errors in a `CheckoutError`, which might hide important error details and make debugging harder.
+MISSED reserve, charge and ship now run in parallel, so a stock failure after the charge leaves a paid order with no refund
+
+== python-generator-twice
+EXTRA [etl/normalise.py
+] Possible Bug
+: The `parse_timestamp` function does not handle invalid ISO format strings gracefully, which could cause the program to crash if the input contains malformed timestamps.
+
+== rn-stale-effect-deps
+EXTRA [src/api/orders.ts
+] Possible Bug
+: The `loadOrders` function does not handle the case where the API response might not include the `orders` field in `response.data`. This could lead to a runtime error if the API response structure changes or if there's an unexpected response format.
+
+== shell-rsync-quoted-flags
+NEAR bug 'EXCLUDES holds single quotes inside a string and is expanded unquoted, so the quotes become part of the patterns and nothing is excluded: the git directory and the env file are uploaded and the host's own files are deleted': possible bug
+ the `upload` function uses `rsync` with `--delete` flag, which will delete files on the remote host that are not present locally. this could be dangerous if the local directory is not a complete representation of the remote directory, leading to unintended data loss.
+EXTRA [scripts/deploy.sh
+] Security Concern
+: The `restart` function executes `npm ci --omit=dev && pm2 reload app` on the remote host without verifying the integrity or origin of the files being deployed. This could lead to arbitrary code execution if the deployed files are compromised.
+MISSED EXCLUDES holds single quotes inside a string and is expanded unquoted, so the quotes become part of the patterns and nothing is excluded: the git directory and the env file are uploaded and the host's own files are deleted
+
+== ssrf-webhook-test
+EXTRA [src/webhooks/redeliver.ts
+] Possible Bug
+: The `deliver` function does not handle the case where `response.text()` might throw an error for non-text responses (e.g., binary responses). This could lead to unhandled promise rejections.
+EXTRA [src/webhooks/routes.ts
+] Possible Bug
+: The `handle` function does not properly handle errors that are not instances of `UnsafeUrlError`. These errors are passed to `next(error)`, but the function does not ensure that the error is properly propagated or logged.
+EXTRA [src/webhooks/url-guard.ts
+] Possible Bug
+: The `isNonPublicAddress` function does not handle IPv6 addresses that are not in the expected formats (e.g., compressed addresses like `::1`). This could lead to incorrect classification of addresses.
+MISSED the webhook test endpoint fetches a user-supplied URL and follows redirects without assertPublicUrl, so tenants can reach internal services
+
+== toctou-seat-limit
+EXTRA [src/invitations/accept.ts
+] Possible Bug
+: The function `acceptInvitation` does not handle the case where `orgs` is empty (i.e., no organization is found with the given `invite.orgId`). This could lead to a runtime error when trying to access `orgs[0].plan`.
+EXTRA [src/invitations/accept.ts
+] Possible Bug
+: The function `acceptInvitation` does not handle the case where `seatsUsed` is negative or exceeds the `seatLimit` after incrementing. This could lead to inconsistent state if the database query returns an unexpected value.
+MISSED seat limit is checked with a separate count and the membership inserted afterwards, outside a transaction or lock

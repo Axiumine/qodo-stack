@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "getopts 'p:' accepts -p \"\" so DEPLOY_PATH becomes empty (line 68) and upload (line 49) runs rsync --delete to \"$DEPLOY_HOST:/\", a real unvalidated-input gap, but it needs an explicit empty argument and only deletes what the SSH user may remove."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The script only calls addLabels (lines 34-43) and the trigger now includes edited, so changing 'feat!:' to 'feat:' leaves the 'breaking' label in place; real but low impact."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Same as R01: -p \"\" sets DEPLOY_PATH to empty past the ':-' default (line 68), so rsync --delete targets \"host:/\" at line 49; real but requires an explicit empty value."}
+]

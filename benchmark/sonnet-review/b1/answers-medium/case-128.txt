@@ -1,0 +1,72 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 4
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        jwt/algorithms.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The `parse_int=lambda _: 0` guard was removed from `json.loads`. On CPython, an integer literal longer than the int-string conversion limit (4300 digits by default) makes `json.loads` raise `ValueError`. That error is caught below and sets `jwk_obj = None`. An attacker can append a huge integer member to a JWK, for example `{"kty":"oct","k":"...","x":<5000 digits>}`. The JWK is then no longer detected, so it is accepted as a raw HMAC secret, which is the algorithm-confusion path this check is meant to block.
+      start_line: 370
+      end_line: 370
+      existing_code: |
+        jwk_obj = json.loads(key_bytes)
+      improved_code: |
+        jwk_obj = json.loads(key_bytes, parse_int=lambda _: 0)
+    - relevant_file: |
+        jwt/algorithms.py
+      issue_header: |
+        Weaker JWK Detection
+      issue_content: |
+        The detection now only matches a top-level dict containing `kty`. The removed code walked nested dicts and lists. A JWK Set such as `{"keys":[{"kty":"oct","k":"..."}]}`, or a JSON array of JWKs, is no longer rejected. It is accepted as an HMAC secret, so the check is weaker than before this PR.
+      start_line: 387
+      end_line: 387
+      existing_code: |
+        if isinstance(jwk_obj, dict) and "kty" in jwk_obj:
+      improved_code: |
+        objects_to_check = [jwk_obj]
+        contains_jwk_member = False
+        while objects_to_check:
+            obj = objects_to_check.pop()
+            if isinstance(obj, dict):
+                if "kty" in obj:
+                    contains_jwk_member = True
+                    break
+                objects_to_check.extend(obj.values())
+            elif isinstance(obj, list):
+                objects_to_check.extend(obj)
+        if contains_jwk_member:
+    - relevant_file: |
+        jwt/algorithms.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        In the `RecursionError` fallback, `decoded_key.lstrip()` does not remove a leading BOM (`﻿`), which the removed code did strip. Deeply nested JSON with a BOM prefix therefore bypasses the check. The fallback also no longer detects a JSON array that contains a `kty` member, because the `[` branch was removed.
+      start_line: 378
+      end_line: 378
+      existing_code: |
+        if decoded_key.lstrip().startswith("{"):
+      improved_code: |
+        if decoded_key.lstrip("﻿ \t\r\n").startswith("{"):
+    - relevant_file: |
+        jwt/jwks_client.py
+      issue_header: |
+        Lock Held During I/O
+      issue_content: |
+        `get_signing_key` holds `_client_lock` for the whole body, including the blocking network fetch in `get_signing_keys`. Every concurrent caller is serialized behind the lock, even callers that would be served from the cache. While one thread waits on a slow or unresponsive JWKS endpoint, all other threads block for up to `timeout` seconds, so auth latency can spike.
+      start_line: 246
+      end_line: 267
+    - relevant_file: |
+        jwt/jwks_client.py
+      issue_header: |
+        Cooldown Skipped
+      issue_content: |
+        The cooldown only applies when `jwk_set_cache is not None`. With `cache_jwk_set=False`, an attacker can send tokens with random `kid` values to force a network fetch on each request. The first `get_signing_keys()` call already fetches, and the unknown-`kid` path then fetches again. This limits the DoS protection `cooldown_duration` is meant to give.
+      start_line: 251
+      end_line: 255
+  security_concerns: |
+    Algorithm confusion protection weakened: the JWK-as-HMAC-secret check in `HMACAlgorithm.prepare_key` is now bypassable. An oversized integer member makes `json.loads` raise `ValueError`, which is swallowed. Nested JWK Sets and arrays of JWKs are also no longer detected, and a BOM-prefixed deeply nested key bypasses the recursion fallback.
+```

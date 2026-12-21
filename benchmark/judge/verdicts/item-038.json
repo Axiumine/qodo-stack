@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "Lines 353 and 356 replace the equals form with two argv tokens, and the removed comment shows a dash-leading resume value is then parsed as flags, so an externally supplied ID like --dangerously-skip-permissions can inject CLI options."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Lines 353 and 356 revert to two-token --resume/--session-id, which the removed comment says leaves a dash-leading value unbound and parsed as flags, enabling option injection from a forwarded ID."}
+]

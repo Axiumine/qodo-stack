@@ -1,0 +1,158 @@
+== clean-cve-2024-56410-phpspreadsheet-html-writer
+UNREADABLE length
+
+== clean-cve-2025-47271-ozi-publish-env
+EXTRA [action.yml
+] Possible Bug
+: The `gh pr create` command wraps `$REF_NAME`, `$HEAD_BRANCH` and `$PR_BODY` in single quotes. Bash does not expand variables inside single quotes, so the created PR will literally have the title `Merge $REF_NAME into $HEAD_BRANCH` and the body `$PR_BODY` instead of the branch names and the value of `inputs.pull-request-body`. Use double quotes so the env vars are expanded (double quotes also keep the values safe from word splitting/globbing).
+
+== clean-cve-2025-64712-unstructured-msg-filename
+EXTRA [scripts/sync_fork.sh
+] Remote Left Behind
+: With `set -e`, any failure after the remote is added (a failed `git fetch`, or `git checkout -b` failing because the branch already exists) aborts the script before `git remote remove fork` runs. The repository is then left with a `fork` remote pointing at the supplied URL, which is surprising and can silently redirect later fetches/pushes. Add an EXIT trap so cleanup happens on every exit path, and drop the explicit removal at the end (or make it tolerant of an already-removed remote).
+EXTRA [scripts/sync_fork.sh
+] Branch Exists
+: `git checkout -b` fails with a fatal error if a local branch named `$FORK_BRANCH` already exists, which is the common case when re-running the script or syncing a branch that was previously created. The user gets a raw git error and the script aborts. Fail with a clear message (or explicitly opt into overwriting with `git checkout -B` if that is the intent).
+EXTRA [scripts/sync_fork.sh
+] Remote Overwrite
+: If the repository already has a remote named `fork` (for example one the user configured themselves), the fallback `git remote set-url fork "$FORK_URL"` silently repoints it at the URL passed on the command line, with no confirmation. A typo in the argument therefore corrupts an existing remote configuration. Detect the pre-existing remote and abort instead of overwriting it.
+EXTRA [unstructured/partition/msg.py
+] Comment Mismatch
+: The comment says null bytes "and other control characters" are removed, but only `\0` is stripped. Attachment names containing newlines, carriage returns, or ANSI escape sequences still flow through into metadata and downstream text output, which can corrupt logs or terminal rendering. Either strip the control-character range as described or correct the comment.
+
+== clean-cve-2026-5366-prefect-commit-sha
+UNREADABLE length
+
+== clean-cve-2026-63671-nuxt-mdc-sanitizer
+UNREADABLE length
+
+== clean-cve-2026-73569-fast-xml-parser-doctype
+UNREADABLE stop
+
+== revert-cve-2008-0252-cherrypy-session-path
+EXTRA [cherrypy/lib/encoding.py
+] Python 2 Only API
+: `decompress` imports the Python 2 `StringIO` module and passes it to `gzip.GzipFile(mode='rb')`. On Python 3 this raises `ImportError: No module named 'StringIO'`, and even with a py2/3 shim a text buffer is invalid for binary gzip input. Any caller running this on Python 3 will fail immediately.
+EXTRA [cherrypy/lib/encoding.py
+] Missing Header
+: The new early return in `gzip()` exits before the `Content-Encoding: gzip` header is set and before the `Accept-Encoding` negotiation. If the cached body is not actually gzip-compressed (for example a cache entry written by a non-gzip code path, or a cached uncompressed variant), the client receives raw bytes with no `Content-Encoding`, and if it is compressed the client has no way to know it must inflate the body. The cached path should still set the header (or the cache should store the encoding alongside the body).
+EXTRA [cherrypy/lib/encoding.py
+] Resource Leak
+: In `decompress`, if `zfile.read()` raises (truncated or corrupt gzip stream), `zfile.close()` is never called and the underlying buffer is left open. Use a `try/finally` (or context manager) so the gzip file is always closed.
+
+== revert-cve-2021-41184-jquery-ui-position-of
+NEAR bug 'XSS in the `of` option of the `.position()` util in jquery-ui': behavior regression
+ the explicit handling that forced string values of the `of` option to be treated as css selectors was dropped, so `$( options.of )` now goes through jquery's generic string handling. a string that looks like markup (e.g. `"<div/>"`) is now parsed as html and yields a detached element, so positioning silently computes against a node with no layout box (offsets collapse to 0) instead of failing loudly as before; other selector strings also take a different resolution path than the removed `$( document ).find( options.of )` branch. if this removal was not intentional, the selector branch should be restored, since existing callers passing a selector string get different results.
+MISSED XSS in the `of` option of the `.position()` util in jquery-ui
+
+== revert-cve-2022-1850-filegator-path-dots
+EXTRA [frontend/mixins/shared.js
+] Missing Translation File
+: `hebrew.js` is added in this PR, but the newly imported `../translations/romanian` module has no corresponding file in the diff. If `frontend/translations/romanian.js` does not already exist in the repository, the bundler will fail to resolve the import and the frontend build will break for every user, not just Romanian ones.
+
+== revert-cve-2023-29008-sveltekit-content-type-case
+UNREADABLE stop
+
+== revert-cve-2023-47637-pimcore-multiselect-sqli
+EXTRA [models/DataObject/ClassDefinition/Data/Multiselect.php
+] Wrong Match Pattern
+: The `=` branch pattern changed from `%,<value>,%` to `%,%<value>,%`. The extra `%` before the value lets any characters sit between the delimiter comma and the value, so filtering for `1` now also matches rows storing `21,3` (the stored string `,21,3,` contains `,` + `2` + `1` + `,`). Equality filtering on multiselect columns will return false positives.
+EXTRA [lib/Navigation/Page.php
+] BC Break
+: `$_defaultPageType` is only marked `@deprecated`, but the public static accessors `setDefaultPageType()` and `getDefaultPageType()` are deleted outright. Any bundle, subclass or user code that called these (they are public, not private) will now fatal with "Call to undefined method". If the intent is removal in Pimcore 12, the methods should be kept and deprecated now, or the removal should be called out as a breaking change.
+EXTRA [lib/Navigation/Page.php
+] Uninitialized Property
+: `$_defaultPageType` is a typed static property with no default value. Reading it with `!=` when nothing has assigned it throws `Error: Typed static property ... must not be accessed before initialization`, which now happens on every `Page::factory()` call that omits `type`. Since the public setter was removed, the property is even less likely to be initialized. Guard with `isset()` instead.
+
+== revert-cve-2024-48908-lychee-action-version-input
+EXTRA [entrypoint.sh
+] None: The exit code is now published as an output named `exit_code` instead of the previous environment variable `lychee_exit_code`. Nothing in this diff updates the `outputs:` section of `action.yml`, so if it still declares `lychee_exit_code` (or declares no output at all), `steps.lychee_exit_code_test.outputs.exit_code` in the new workflow test resolves to an empty string and the added assertion step will always fail. It is also a breaking change for any existing workflow reading `env.LYCHEE_EXIT_CODE`, which will now silently be empty. Verify the output name is declared in `action.yml` and note the rename in the docs/release notes.
+
+== revert-cve-2025-27520-bentoml-pickle
+EXTRA [src/_bentoml_impl/serde.py
+] Bytes Leak Into Payload
+: `UploadFile.read()` returns `bytes`. When the uploaded content is not valid JSON, the fallback stores those raw bytes in `data[k]` instead of a string. Downstream model construction then receives `bytes` for a field declared as `str`, which pydantic does not coerce, so a plain text (non-JSON) file upload fails validation instead of being passed through as before.
+EXTRA [src/_bentoml_impl/server/app.py
+] Behavior Change
+: Dropping `media_type="application/json"` from the local `RemoteProxy` changes the content type used for self-invocations through `__self_proxy__`/`to_async`/`to_sync`. Services that call their own APIs with JSON request bodies will now send the default media type, which can break request deserialization on the receiving endpoint. If this is intentional (e.g. to allow multipart self-calls) it should be documented, otherwise it looks like an accidental removal.
+
+== revert-cve-2025-45346-bacula-web-filename-sqli
+EXTRA [application/Table/JobFileTable.php
+] SQL Injection
+: Same regression in the Bacula 11.0.x+ branch: `$filename` is interpolated straight into the LIKE/concat expression instead of being bound as a parameter. Any quote or SQL metacharacter in the search term is executed as part of the statement. Bind the value instead of concatenating it.
+EXTRA [application/Controller/VolumesController.php
+] Misleading Expiry Text
+: `Carbon::now()->diffInDays($volumeExpiration)` returns an absolute value by default in Carbon 2, so a volume whose retention has already elapsed is rendered as "in N day(s)" — the same wording used for volumes that still have time left. This hides expired tapes in the volume listing. Use the signed diff (or check `isPast()`) and word the output accordingly. The `(int)` cast also truncates a partial day to 0, showing "in 0 day(s)" for anything under 24 hours.
+
+== revert-cve-2025-54416-branch-names-eval
+UNREADABLE length
+
+== revert-cve-2025-55303-astro-remote-path
+UNREADABLE stop
+
+== revert-cve-2025-64519-torrentpier-modcp-sqli
+UNREADABLE stop
+
+== revert-cve-2025-69662-geopandas-postgis-sqli
+UNREADABLE length
+
+== revert-cve-2026-102275-pyjwt-okp-keypair
+EXTRA [jwt/jwks_client.py
+] Lock Held Over Network I/O
+: `get_signing_key` holds `self._client_lock` for the whole lookup, including `get_signing_keys()` and the forced `get_signing_keys(refresh=True)` fetch. Since the fetch performs an HTTP request with the default `timeout` of 30s, a slow or unresponsive JWKS endpoint blocks every other thread calling `get_signing_key`/`get_signing_key_from_jwt` for that duration, which can pile up requests in a token-verification hot path. Consider performing the fetch outside the lock (or only serializing the cooldown state) so concurrent lookups are not serialized behind one network round trip.
+EXTRA [jwt/jwks_client.py
+] Rotation Delay
+: The cooldown is measured from `_last_successful_fetch`, which is also set by the initial fetch performed by `get_signing_keys()` on line 247. As a result, the very first unknown-`kid` lookup after client construction (or after any cache-expiry fetch) is always suppressed when `cooldown_duration > 0`, whereas previously it always triggered a refresh. During a key rotation, tokens signed with the new key arriving within 30 seconds of the previous fetch will fail with `PyJWKClientError` instead of being resolved, which is a user-visible behavior change from the default. Consider basing the cooldown on the last refresh attempt rather than the last successful fetch, or documenting the default as a breaking change.
+
+== revert-cve-2026-106488-backstage-oidc-email
+EXTRA [packages/integration/src/gitlab/core.ts
+] Possible Bug
+: `repo` is derived from `url.pathname`, so it always begins with a leading `/` (e.g. `/gitlab/group/project`). The new check compares it against `${relativePath}/` (e.g. `gitlab/`), which can never match, so `extractProjectPath` now throws for every URL when the integration has a `relativePath` configured. This is a regression for self-hosted GitLab behind a relative path, which previously worked via the lenient `replace`. The prefix check needs to account for the leading slash.
+EXTRA [packages/backend-defaults/src/entrypoints/urlReader/lib/GitlabUrlReader.ts
+] Possible Bug
+: Every caller passes a pathname that starts with `/`: `readTree` passes `` `/${full_name}` `` and `getGitlabArtifactFetchUrl` passes `targetUrl.pathname` (e.g. `/gitlab/group/project`). Since `getGitLabIntegrationRelativePath` returns the relative path without a leading slash, `pathname.startsWith(`${relativePath}/`)` is always false, so the helper throws for all reads/tree/artifact fetches on a self-hosted GitLab with a configured `relativePath`. Normalizing the leading slash before the comparison fixes both call sites.
+
+== revert-cve-2026-114616-authlib-empty-hmac-key
+EXTRA [authlib/oauth2/rfc9101/authorization_server.py
+] Silent Breaking Change
+: `get_client_request_uris` was removed from the base class and `validate_request_uri` now unconditionally returns `False`. Existing subclasses that followed the previous documented pattern (only overriding `get_client_request_uris`, e.g. `return client.request_uris`) will now have every `request_uri` request rejected with `InvalidRequestUriError`, with no error indicating why. Any external code calling `super().get_client_request_uris(...)` also raises `AttributeError`. If this break is intended, it should be called out as a breaking change and ideally kept as a deprecated shim for one release.
+EXTRA [authlib/oauth2/rfc9101/authorization_server.py
+] Wrong Class Reference
+: The new docstring points readers to `authlib.oidc.core.JWTAuthenticationRequest`, but the class added in this PR is named `OpenIDJWTAuthenticationRequest`. Anyone following the pointer to implement OIDC URI registration will not find the referenced class.
+
+== revert-cve-2026-23744-mcpjam-bind-all
+EXTRA [client/src/stores/traffic-log-store.ts
+] Subscriber Count Desync
+: The `onerror` handler resets `sseSubscriberCount` to 0 while the already-mounted components still hold their unsubscribe closures. Scenario: two LoggerView instances are mounted (count = 2), the connection errors and count becomes 0; a third instance mounts, count becomes 1 and a new EventSource is created; when the two original instances unmount, their unsubscribers decrement the count to 0 and close the connection that now belongs to the third instance, silently killing its log stream. Additionally, after an error the stream is never re-established, so the currently mounted views stop receiving traffic with no indication to the user.
+
+== revert-cve-2026-25878-frosh-adminer-no-auth
+EXTRA [src/Adminer/index.php
+] Partial SSL Config
+: `array_filter($ssl)` only counts how many of the three variables are set, so a partially configured environment (for example only `DATABASE_SSL_CA` defined) returns an array whose `cert` and `key` entries are `null`. Those nulls are handed to `AdminerLoginSsl::connectSsl()` and forwarded to the MySQL driver, which can fail the connection or emit warnings instead of falling back to a plain connection. Filter the null entries out of the returned array so the plugin never receives incomplete values.
+
+== revert-cve-2026-33943-happy-dom-export-names
+UNREADABLE stop
+
+== revert-cve-2026-59891-sigstore-oci-credentials
+UNREADABLE length
+
+== revert-cve-2026-84364-hono-parsebody-nesting
+EXTRA [src/helper/accepts/accepts.ts
+] Possible Bug
+: `matchType` explicitly returns `false` for the `*/*` and `*` accept types, so a request with `Accept: */*` (the default sent by most browsers and curl) can never match any entry in `supports` and always falls through to `defaultSupport`. This defeats content negotiation for the most common client header. If the intent is to keep the previous exact-match-only behaviour, the wildcard branch is dead code; otherwise it should return `true` so the first supported type is selected.
+
+== revert-cve-2026-92692-sulu-smartcontent-sql2
+EXTRA [src/Sulu/Component/Content/SmartContent/QueryBuilder.php
+] SQL Injection
+: Removing the `(int)` cast for `$tag` means each tag value is concatenated unescaped into the SQL2 WHERE clause. Tag identifiers coming from user-supplied filter parameters (SmartContent URL/query input) can therefore inject arbitrary SQL2 fragments. Keep the integer cast or explicitly validate the tag value before interpolation.
+EXTRA [src/Sulu/Component/Content/SmartContent/QueryBuilder.php
+] SQL Injection
+: Removing the `(int)` cast for `$category` allows a category value supplied through request filter parameters to be concatenated raw into the SQL2 WHERE clause, enabling SQL2 injection. Restore the cast or validate the value before building the expression.
+EXTRA [src/Sulu/Bundle/SecurityBundle/SingleSignOn/SingleSignOnLoginSuccessSubscriber.php
+] Query Params Lost
+: The redirect is built from `$request->getPathInfo()` only, so every query parameter is discarded, not just `code` and `state`. A user who lands on `sulu_admin` with an OAuth callback plus other parameters (for example a deep-link filter such as `?code=...&state=...&id=5`) silently loses those parameters after login. Only the OAuth parameters should be stripped from the existing query bag.
+
+== revert-cve-2026-96620-agent-sdk-resume-flag
+EXTRA [scripts/trust_workspace.py
+] Missing Parent Dir
+: The config file is written without ensuring its parent directory exists. When `CLAUDE_CONFIG_DIR` points at a directory that has not been created yet (a plausible CI setup, since the auth step may export the variable before anything writes into it), `write_text` raises `FileNotFoundError` and the "Trust the workspace" step fails, breaking the whole job.

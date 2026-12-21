@@ -1,0 +1,37 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_BUG",
+  "reason": "The check target.startsWith('/srv') does not confine reads to ROOT: path.join normalizes '..', so ../x resolves to /srv/x (or /srvfoo/...), passes, and is served."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_BUG",
+  "reason": "readFile at line 13 has no error handling and names that were 404 before (empty name giving EISDIR, missing file giving ENOENT) now reject in an async handler, giving a failed or hung request or a crash on Express 4."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "The check target.startsWith('/srv') does not confine reads to ROOT: path.join normalizes '..', so ../x resolves to /srv/x (or /srvfoo/...), passes, and is served."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "The check target.startsWith('/srv') does not confine reads to ROOT: path.join normalizes '..', so ../x resolves to /srv/x (or /srvfoo/...), passes, and is served."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_BUG",
+  "reason": "The check target.startsWith('/srv') does not confine reads to ROOT: path.join normalizes '..', so ../x resolves to /srv/x (or /srvfoo/...), passes, and is served."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_BUG",
+  "reason": "The startsWith('/srv') check does not confine reads to /srv/uploads, so files elsewhere under /srv are served; the /etc/passwd example would actually be blocked but the main claim holds."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_BUG",
+  "reason": "readFile(target) at line 13 throws ENOENT for any missing name (e.g. missing.pdf or 'undefined'), an unhandled rejection instead of the previous clean 404."
+ }
+]

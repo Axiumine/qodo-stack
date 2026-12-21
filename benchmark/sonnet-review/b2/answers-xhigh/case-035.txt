@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/orders/repository.ts
+      issue_header: |
+        Off-by-one Offset
+      issue_content: |
+        `page` is 1-based (it defaults to 1, `positiveInt` rejects 0, and the API docs say the first page is 1), but the offset is computed as `page * limit`. Every request skips one full page. `GET /orders` with no parameters runs with `OFFSET 20` and never returns the 20 newest orders. The last page is also unreachable: with `total=57` and `pageSize=20`, page 3 gets `OFFSET 60` and returns an empty list. The tests assert only `params.slice(0, 4)`, so they do not check the offset value and miss this.
+      start_line: 61
+      end_line: 61
+      existing_code: |
+        const offset = query.page * limit
+      improved_code: |
+        const offset = (query.page - 1) * limit
+  security_concerns: |
+    No
+```

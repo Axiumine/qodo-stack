@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`cart.total * 100` at CheckoutView.vue line 19 multiplies a float euro total without rounding, so ordinary prices produce a non-integer `amount_cents` in the payment request."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The new guard at payments.ts line 9 only tests `<= 0`, so the fractional amounts that CheckoutView can compute pass it, although the cause lies in the caller."}
+]

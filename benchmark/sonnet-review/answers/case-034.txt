@@ -1,0 +1,37 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/pr-triage.yml
+      issue_header: |
+        Script Injection
+      issue_content: |
+        The PR title is expanded with `${{ }}` directly into the `github-script` source. A title containing `"` can break out of the string and run arbitrary JavaScript with the job's token, which has `pull-requests: write`. An ordinary title with quotes, such as `fix: handle "empty" cart`, also makes the step fail with a syntax error. Pass the title through `env` and read it from `process.env`.
+      start_line: 38
+      end_line: 41
+      existing_code: |2
+                uses: actions/github-script@v7
+                with:
+                  script: |
+                    const title = "${{ github.event.pull_request.title }}"
+      improved_code: |2
+                uses: actions/github-script@v7
+                env:
+                  PR_TITLE: ${{ github.event.pull_request.title }}
+                with:
+                  script: |
+                    const title = process.env.PR_TITLE
+    - relevant_file: |
+        .github/workflows/pr-triage.yml
+      issue_header: |
+        Stale Labels
+      issue_content: |
+        The workflow now reruns on `edited`, but this step only adds labels. Retitling a PR from `feat!: x` to `fix: x` leaves `type:feat` and `breaking` in place next to `type:fix`. `sync-labels` on the labeler step does not cover these title-based labels. Remove any existing `type:*` or `breaking` label that is no longer in `labels`, including when `labels` is empty.
+      start_line: 52
+      end_line: 59
+  security_concerns: |
+    Script injection: `github.event.pull_request.title` is controlled by the PR author and is interpolated into the JavaScript run by `actions/github-script`. A title such as `"; <arbitrary code>; //` executes on the runner with access to the authenticated `github` client, which has `pull-requests: write` for same-repository PRs (fork PRs normally receive a read-only token). Anyone able to edit a PR title can trigger it through the `edited` event.
+```

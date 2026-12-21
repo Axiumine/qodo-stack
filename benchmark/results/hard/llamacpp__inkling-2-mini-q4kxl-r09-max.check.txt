@@ -1,0 +1,90 @@
+== cache-invalidation-bulk-path
+UNREADABLE length
+
+== clean-ci-quoted-shell
+UNREADABLE length
+
+== clean-cors-url-parse
+UNREADABLE length
+
+== clean-money-integer-cents
+UNREADABLE length
+
+== clean-python-list-materialised
+UNREADABLE length
+
+== clean-rn-hooks-refactor
+UNREADABLE length
+
+== clean-sort-whitelist
+UNREADABLE length
+
+== clean-ssrf-guarded-webhook
+UNREADABLE length
+
+== clean-upsert-membership
+UNREADABLE length
+
+== cors-regex-unanchored
+UNREADABLE length
+
+== cursor-equal-timestamps
+UNREADABLE length
+
+== dst-day-boundary
+UNREADABLE length
+
+== email-case-uniqueness
+UNREADABLE length
+
+== gha-github-script-injection
+UNREADABLE length
+
+== jwt-aud-includes-substring
+UNREADABLE length
+
+== money-cents-float
+UNREADABLE length
+
+== non-idempotent-payment-retry
+UNREADABLE length
+
+== order-by-injection
+UNREADABLE length
+
+== promise-all-partial-failure
+UNREADABLE length
+
+== python-generator-twice
+UNREADABLE length
+
+== rn-stale-effect-deps
+UNREADABLE length
+
+== shell-rsync-quoted-flags
+EXTRA [scripts/deploy.sh
+] Unquoted EXCLUDES expansion
+: $EXCLUDES is expanded unquoted, so the words are split on spaces and the literal single quotes from the definition are passed to rsync as part of the pattern. Use "${EXCLUDES[@]}" so each argument is passed intact.
+EXTRA [scripts/deploy.sh
+] ssh command injection
+: DEPLOY_PATH is expanded locally inside the double-quoted ssh command, so a path containing $(...) or backticks is executed on the local machine, and a single quote in the path breaks the remote quoting, allowing arbitrary commands on the host. Shell-escape the path instead.
+EXTRA [scripts/deploy.sh
+] Unvalidated DEPLOY_PATH
+: -p "" or -p / sets DEPLOY_PATH to an empty or root path, and rsync then targets host:/ with --delete, deleting everything on the host root. Validate DEPLOY_PATH after parsing.
+EXTRA [scripts/healthcheck.sh
+] Healthcheck timing mismatch
+: The docs say /health is polled for up to 30 seconds, but each attempt can take up to 5s (curl --max-time 5) plus a 3s sleep, so the worst case is ~80s. The loop also sleeps after the final failed attempt. Skip the sleep on the last attempt and fix the doc.
+
+== ssrf-webhook-test
+UNREADABLE length
+
+== toctou-seat-limit
+EXTRA [src/invitations/accept.ts
+] Unguarded Org Lookup
+: orgs[0] is dereferenced without checking it exists, so a missing organization row throws a TypeError (500). Separately, orgs[0].plan is untyped (any), so an unknown plan value makes seatLimitFor return undefined; seatsUsed >= undefined is false, silently disabling the seat limit for that org.
+EXTRA [src/invitations/accept.ts
+] Non-Atomic Insert
+: The membership INSERT and markAccepted are separate statements. If markAccepted fails after the INSERT succeeds, the invitation stays pending while the membership row exists; a retry then inserts a duplicate membership. The two writes should be in one transaction.
+EXTRA [src/invitations/accept.ts
+] Duplicate Membership
+: There is no check that the user is not already a member of the org before the raw INSERT. Re-accepting an invitation (e.g. after a partial failure) or inviting an existing member creates a duplicate membership row, inflating seatsUsed and bypassing the limit accounting.

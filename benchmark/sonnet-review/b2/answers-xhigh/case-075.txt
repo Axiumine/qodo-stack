@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/views/CheckoutView.vue
+      issue_header: |
+        Fractional Cents
+      issue_content: |
+        `cart.total` is a floating-point euro sum, and `cart.total * 100` is passed to `createPaymentIntent` without rounding. Many totals do not convert to whole cents. For example, a single item priced `0.57` gives `56.99999999999999`, and `1.15` gives `114.99999999999999`. The request then sends a non-integer `amount_cents`. The payment backend may reject it or truncate it, so the charge can be one cent short. The new guard in `createPaymentIntent` only rejects `<= 0`, so it does not catch this. Round to an integer before calling the API.
+      start_line: 19
+      end_line: 19
+      existing_code: |
+        const intent = await createPaymentIntent(cart.total * 100, 'EUR')
+      improved_code: |
+        const intent = await createPaymentIntent(Math.round(cart.total * 100), 'EUR')
+  security_concerns: |
+    No

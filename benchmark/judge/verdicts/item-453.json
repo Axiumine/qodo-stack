@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The prefix has 48 random bits and a UNIQUE constraint, and the insert at routes.ts line 30 has no retry, so a very rare collision gives a 500."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`Promise.all` at routes.ts line 47 includes `redis.hgetall`, so a Redis outage makes the key list fail although only the usage counts are missing."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`header.startsWith('ApiKey ')` at keys.ts line 35 is case-sensitive while HTTP authentication schemes are not, so a client that sends another case gets a 401."}
+]

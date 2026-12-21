@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/invites/service.ts
+      issue_header: |
+        Unit Mismatch
+      issue_content: |
+        `createInvite` stores `expires_at` in milliseconds (`Date.now() + INVITE_TTL_MS`), but `acceptInvite` compares it with `now`, which is in seconds (`Math.floor(Date.now() / 1000)`). Epoch seconds (about 1.7e9) are always far smaller than epoch milliseconds (about 1.7e12), so `now > Number(invite.expires_at)` is never true. The 410 "invitation expired" branch is unreachable, and every invitation stays acceptable forever, even though the TTL is meant to be 7 days. The test fixture also uses a millisecond `expires_at` and has no expired-invite case, so the tests do not catch this. Compare in milliseconds. Keep the seconds value only for `to_timestamp($2)`. Add a test for an expired invite.
+      start_line: 69
+      end_line: 69
+      existing_code: |
+        if (now > Number(invite.expires_at)) {
+      improved_code: |
+        if (Date.now() > Number(invite.expires_at)) {
+  security_concerns: |
+    Invitation expiry bypass: because of the seconds/milliseconds mismatch in `acceptInvite`, expired invitations are never rejected. A leaked or forgotten invite token stays valid indefinitely for as long as the invited email matches the user's account. The 256-bit token and the email check limit the exposure, but the 7-day expiry is not enforced.
+```

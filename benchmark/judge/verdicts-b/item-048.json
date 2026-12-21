@@ -1,0 +1,10 @@
+[
+{"id":"R01","verdict":"NOT_A_BUG","reason":"The added conditions are static SQL literals in the template string with no interpolation, and tenantId is passed as parameter $1, so there is no injection path."},
+{"id":"R02","verdict":"REAL_BUG","reason":"Lines 6-8 parse as (tenant_id=$1 AND expires_at<now()) OR revoked_at IS NOT NULL, so revoked sessions of all tenants are deleted on any call."},
+{"id":"R03","verdict":"REAL_BUG","reason":"AND binds tighter than OR, so the OR revoked_at IS NOT NULL branch ignores tenant_id and deletes every tenant's revoked sessions."},
+{"id":"R04","verdict":"REAL_BUG","reason":"Correctly identifies that the unparenthesized OR on line 8 makes the DELETE remove revoked sessions across all tenants."},
+{"id":"R05","verdict":"REAL_BUG","reason":"The OR branch on line 8 is not scoped by tenant_id, so each run deletes all revoked sessions in the table; the fix of parenthesizing is correct."},
+{"id":"R06","verdict":"REAL_BUG","reason":"The WHERE parses as (tenant AND expired) OR revoked, so any row with revoked_at set is deleted regardless of tenant_id."},
+{"id":"R07","verdict":"REAL_BUG","reason":"Same precedence defect: line 8's OR is outside the tenant filter, deleting other tenants' revoked sessions."},
+{"id":"R08","verdict":"REAL_BUG","reason":"The OR revoked_at IS NOT NULL clause is not tenant-scoped due to AND/OR precedence, causing cross-tenant deletion."}
+]

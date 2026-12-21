@@ -1,0 +1,10 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Line 382 now concatenates $category raw into the JCR-SQL2 string after the PR removed the (int) cast, so a non-numeric or crafted category value (filters can come from request params) alters or breaks the query."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 295 returns 'page.[...] = ' . $targetGroupId with the (int) cast removed, so a client-influenced or empty target group value yields an invalid or manipulated condition."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Same defect at line 295: the removed (int) cast leaves $targetGroupId unsanitised in the query, so a non-numeric value can alter or invalidate the condition."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "Line 382 appends $category without the former (int) cast, so a non-numeric value changes the filter or causes a syntax error."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "Line 336 concatenates $tag unquoted after the (int) cast was removed, so a value like '0 OR ...' changes the query logic and a non-numeric value breaks it."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Line 336 now inserts $tag raw into the query without the (int) cast, so non-numeric input breaks the query and injected conditions can change the returned pages."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "Line 46 redirects to getPathInfo(), which omits the base URL, so a subdirectory or /index.php deployment loses its prefix after SSO login, but the case is uncommon and only affects the redirect target."},
+{"id": "R08", "verdict": "REAL_MINOR", "reason": "Line 46 uses getPathInfo() without getBaseUrl(), so the SSO redirect drops a subdirectory or front-controller prefix; this is real but limited to non-standard deployments."}
+]

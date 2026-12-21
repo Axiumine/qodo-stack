@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The message says 'latest from {actor}', so a latest commenter without a display name correctly becomes 'someone' via digest.ts line 25; skipping NULLs would name a person who is not the latest commenter."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "format.ts line 85 formats numbers with the requested `locale` while line 76 uses `messageLocale`, so a fallback English text would show '1.234', but every key in the shown catalog exists in all locales, so it is latent."}
+]

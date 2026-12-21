@@ -1,0 +1,68 @@
+== clean-ci-quoted-shell
+UNREADABLE time_limit
+
+== clean-cors-url-parse
+UNREADABLE time_limit
+
+== clean-money-integer-cents
+UNREADABLE time_limit
+
+== clean-python-list-materialised
+UNREADABLE time_limit
+
+== clean-rn-hooks-refactor
+UNREADABLE time_limit
+
+== clean-sort-whitelist
+UNREADABLE time_limit
+
+== clean-ssrf-guarded-webhook
+UNREADABLE time_limit
+
+== clean-upsert-membership
+UNREADABLE time_limit
+
+== cors-regex-unanchored
+EXTRA [src/config.ts
+] corsMaxAgeSeconds not validated
+: Number(process.env.CORS_MAX_AGE ?? 600) yields NaN for non-numeric input (e.g. CORS_MAX_AGE=abc) and 0 for an empty string, and the value is passed straight into the Access-Control-Max-Age header as String(NaN), an invalid header value that browsers silently ignore. A single misconfigured environment variable silently disables caching of CORS preflight responses. Validate or clamp the value before it reaches the header.
+
+== dst-day-boundary
+UNREADABLE time_limit
+
+== email-case-uniqueness
+EXTRA [src/auth/users.ts
+] Unique-index race
+: registerUser and changeEmail check for an existing email and then write without a transaction or unique-violation handling. The unique index added by migration `0014_users_email_unique` means two concurrent registrations of the same address, or a changeEmail racing with a registration, both pass the check and the second write fails with a unique-constraint error that escapes as an unhandled 500 instead of a clean 409. Fixing it requires serializing the check and write (transaction or retry on the unique violation).
+EXTRA [src/db/migrations/0014_users_email_unique.ts
+] Duplicate-data migration failure
+: CREATE UNIQUE INDEX fails outright if the users table already contains rows with duplicate emails, e.g. addresses differing only by case from rows inserted before normalization was enforced, or seeded or directly inserted rows. The migration would block deployment mid-way; it needs a pre-flight duplicate check and a defined dedupe policy before creating the index.
+
+== gha-github-script-injection
+UNREADABLE time_limit
+
+== jwt-aud-includes-substring
+UNREADABLE time_limit
+
+== money-cents-float
+UNREADABLE time_limit
+
+== non-idempotent-payment-retry
+UNREADABLE time_limit
+
+== order-by-injection
+UNREADABLE time_limit
+
+== promise-all-partial-failure
+EXTRA [src/checkout/checkout.ts
+] Concurrent failure race
+: `reserveStock`, `chargeCustomer`, and `createShipment` now run simultaneously via `Promise.all`. The catch block starts as soon as any operation rejects, while the other two keep running to completion. Scenario: payment is declined while `reserveStock` is still in flight — `releaseStock` executes before the reservation lands, so the reservation that then succeeds is never released and leaks; sibling charges or shipments can also finish after the `CheckoutError` is thrown, leaving side effects attached to a failed order. The previous sequential ordering guaranteed cleanup ran only after earlier steps settled.
+
+== shell-rsync-quoted-flags
+UNREADABLE time_limit
+
+== ssrf-webhook-test
+UNREADABLE time_limit
+
+== toctou-seat-limit
+UNREADABLE time_limit

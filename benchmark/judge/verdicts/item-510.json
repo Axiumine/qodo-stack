@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`loading` is set to true only in the effect at useOrderEvents.ts line 17, so after a change of `orderId` the events of the previous order are shown for one short render."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Two events with the same status and the same timestamp are an assumed API fault, and the key at line 28 is already more specific than the old one, which used only the status."}
+]

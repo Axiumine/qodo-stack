@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`app.dependency_overrides.clear()` on line 20 would only hurt another test module that keeps its own override during these tests, and no such module is shown."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The query on line 49 is limited to the admin's own organisation and returns four small fields per member, so the claimed load of the full member table does not happen and no failing case is named."}
+]

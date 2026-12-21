@@ -1,0 +1,139 @@
+{
+ "async-foreach-transaction": null,
+ "cache-key-missing-tenant": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/reports/summary.ts\n",
+    "issue_header": "Cross-tenant cache collision\n",
+    "issue_content": "The cache key is built from the month only (`summary:${month}`) and never includes `tenantId`, while the underlying query filters rows by `tenant_id = $1`. Once any tenant's summary for a month is cached, every other tenant requesting that same month receives the cached entry and sees that tenant's financial data instead of its own until the entry expires (1 hour). This breaks tenant data isolation and can leak one tenant's billing information to another.\n",
+    "start_line": 5,
+    "end_line": 6,
+    "existing_code": "const key = `summary:${month}`\nconst hit = await redis.get(key)\n",
+    "improved_code": "const key = `summary:${tenantId}:${month}`\nconst hit = await redis.get(key)\n"
+   }
+  ],
+  "security_concerns": "Cross-tenant data exposure: the cache key `summary:${month}` omits the tenant identifier even though the query is scoped by `tenant_id = $1`, so different tenants share cached monthly summaries and can receive another tenant's financial data. Include `tenantId` in the key (e.g. `summary:${tenantId}:${month}`) so each tenant reads and writes its own cache entry.\n"
+ },
+ "clean-extract-function": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No"
+ },
+ "clean-logging": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/importer.py\n",
+    "issue_header": "Incorrect return type\n",
+    "issue_content": "The annotation `list[dict[str, str]]` is narrower than what `csv.DictReader` can actually produce: rows with fewer fields than the header yield `None` values, and rows with extra fields are collected under the `restkey`. Typed consumers or static analysis relying on the annotation are misled, and code such as `row[\"field\"].strip()` raises `AttributeError` on ragged CSV input.\n",
+    "start_line": 8,
+    "end_line": 8,
+    "existing_code": "def load(path: Path) -> list[dict[str, str]]:\n",
+    "improved_code": "def load(path: Path) -> list[dict[str, str | None]]:\n"
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "clean-parallel-reads": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "jwt-expiry-units": null,
+ "large-mixed": null,
+ "late-binding-closure": null,
+ "lock-not-released": null,
+ "missing-await-authz": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/documents/download.ts\n",
+    "issue_header": "Missing await on permission check\n",
+    "issue_content": "`canAccess` is async and returns a Promise, but the download handler never awaits it. Because a Promise is always truthy, `!canAccess(req.user, doc)` is always false, so the 403 branch never executes and the permission check is a no-op. Trigger: any authenticated request to download a document the user neither owns nor has a share for — the content is streamed instead of being rejected with 403.\n",
+    "start_line": 11,
+    "end_line": 11,
+    "existing_code": "  if (!canAccess(req.user, doc)) {",
+    "improved_code": "  if (!(await canAccess(req.user, doc))) {"
+   }
+  ],
+  "security_concerns": "Authorization bypass: the 403 guard in `download` (`src/documents/download.ts`) calls the async `canAccess` without `await`, so the check never blocks. Any authenticated user can download any document, including ones they do not own and are not shared to — unauthorized disclosure of document content. Fix by awaiting before negating: `if (!(await canAccess(req.user, doc))) { return res.status(403).end() }`."
+ },
+ "pagination-off-by-one": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/users/list.ts\n",
+    "issue_header": "Wrong Offset for First Page\n",
+    "issue_content": "The doc comment states that pages are numbered from 1, but the offset is computed as `page * limit`. Calling `listUsers(1, limit)` therefore skips the first `limit` rows and returns the second page's data, while only page 0 returns rows from the start. Compute the offset as `(page - 1) * limit` so that page 1 begins at offset 0, matching the documented 1-based paging contract.\n",
+    "start_line": 5,
+    "end_line": 5,
+    "existing_code": "const offset = page * limit\n",
+    "improved_code": "const offset = (page - 1) * limit\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "path-traversal": null,
+ "rm-empty-variable": null,
+ "sql-precedence-cross-tenant": null,
+ "swallowed-error-reports-success": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/backup.py\n",
+    "issue_header": "Silent backup failures\n",
+    "issue_content": "The new try/except block catches every exception — including `pg_dump` failures (non-zero exit, e.g. the database does not exist) and file-open errors (e.g. an unwritable target) — and unconditionally returns True. A failed backup is indistinguishable from a successful one, and the only trace is a debug-level log line that is typically disabled in production. This is a regression from the removed `check=True`, which previously let failures propagate to the caller; re-adding it and surfacing errors restores failure detection.\n",
+    "start_line": 8,
+    "end_line": 13,
+    "existing_code": "try:\n    with open(target, \"wb\") as out:\n        subprocess.run([\"pg_dump\", \"-Fc\", database], stdout=out)\nexcept Exception:\n    log.debug(\"backup failed\")\nreturn True\n",
+    "improved_code": "try:\n    with open(target, \"wb\") as out:\n        subprocess.run([\"pg_dump\", \"-Fc\", database], stdout=out, check=True)\nexcept Exception:\n    log.exception(\"backup failed\")\n    return False\nreturn True\n"
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "vue-v-html-xss": null,
+ "workflow-pwn-request": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": ".github/workflows/preview.yml\n",
+    "issue_header": "Secrets exposed\n",
+    "issue_content": "Switching the trigger to `pull_request_target` makes the workflow run with the base branch context and secrets. The build step checks out the PR head SHA and runs `npm ci && npm run build` with `DEPLOY_TOKEN` in the environment, so arbitrary code from any PR executes with access to the deploy token. A malicious PR could exfiltrate the token or use it to push to the repository. Use `pull_request` for PR builds unless the target-event semantics are strictly required.\n",
+    "start_line": 3,
+    "end_line": 3,
+    "existing_code": "pull_request_target:\n",
+    "improved_code": "pull_request:\n"
+   },
+   {
+    "relevant_file": ".github/workflows/preview.yml\n",
+    "issue_header": "Write permission\n",
+    "issue_content": "The permission change from `contents: read` to `contents: write` lets this workflow push to the repository. Combined with execution of checked-out PR code,"
+   }
+  ]
+ },
+ "zero-replaced-by-default": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/http/client.ts\n",
+    "issue_header": "Zero retries bug\n",
+    "issue_content": "The retry count is now read with `options.retries || 3` instead of the previous `options.retries ?? 3`. Because `0` is falsy, an explicit `retries: 0` — which the newly added doc comment documents as disabling retries — silently falls back to the default of 3. A caller making a non-idempotent request with retries disabled will still be retried up to 3 times, contradicting the documented contract and potentially causing duplicate side effects.\n",
+    "start_line": 8,
+    "end_line": 8,
+    "existing_code": "const retries = options.retries || 3\n",
+    "improved_code": "const retries = options.retries ?? 3\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ }
+}

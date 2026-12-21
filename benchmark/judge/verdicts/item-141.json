@@ -1,0 +1,11 @@
+[
+{"id":"R01","verdict":"REAL_BUG","reason":"cache.set runs on every successful verify (line 17) and nothing evicts entries, so each distinct token stays in the Map forever, a real memory leak on an auth hot path."},
+{"id":"R02","verdict":"REAL_BUG","reason":"JWT exp is in seconds while Date.now() is in milliseconds, so cached.exp > Date.now() on line 13 is never true: the cache never hits yet keeps growing."},
+{"id":"R03","verdict":"REAL_BUG","reason":"Comparing exp in seconds to Date.now() in milliseconds makes the condition on line 13 always false, so the cache never serves a hit but still stores every token."},
+{"id":"R04","verdict":"REAL_BUG","reason":"The Map has no size limit or eviction, and entries for tokens that later expire are never removed, so memory grows with every distinct token verified."},
+{"id":"R05","verdict":"NOT_A_BUG","reason":"As written the cache never hits because exp (seconds) is never greater than Date.now() (milliseconds), so jwt.verify always runs and revoked tokens are not served from cache."},
+{"id":"R06","verdict":"REAL_BUG","reason":"cached.exp > Date.now() compares seconds with milliseconds and is always false, so the cache never works while still storing every verified token."},
+{"id":"R07","verdict":"NOT_A_BUG","reason":"The cache-hit branch is unreachable because the exp-seconds versus Date.now()-milliseconds comparison is always false, so every call still re-runs jwt.verify and revocation or rotation takes effect."},
+{"id":"R08","verdict":"NOT_A_BUG","reason":"Line 13 does check cached.exp against the current time before returning a cached entry, and with the unit mismatch an expired entry is never returned; the claim misreads the code."},
+{"id":"R09","verdict":"REAL_BUG","reason":"Entries are added on every successful verification and never deleted, so the module-level Map grows without bound in a long-running service."}
+]

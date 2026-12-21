@@ -1,0 +1,51 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/_bentoml_impl/server/app.py
+      issue_header: |
+        Remote Code Execution
+      issue_content: |
+        The check that rejected `application/vnd.bentoml+pickle` on the main server was removed. The serde is still chosen from the client-controlled `Content-Type` header, so anyone who can reach an API endpoint can send a crafted pickle payload and have it deserialized, which allows arbitrary code execution. Restore the guard, and make sure internal calls to the main server do not rely on pickle.
+      start_line: 648
+      end_line: 648
+      existing_code: |2
+                media_type = media_type.split(";")[0].strip()
+      improved_code: |2
+                media_type = media_type.split(";")[0].strip()
+
+                if self.is_main and media_type == "application/vnd.bentoml+pickle":
+                    from http import HTTPStatus
+
+                    raise BentoMLException(
+                        "application/vnd.bentoml+pickle is not allowed in main server",
+                        error_code=HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+                    )
+    - relevant_file: |
+        src/_bentoml_impl/server/app.py
+      issue_header: |
+        Serialization Change
+      issue_content: |
+        Dropping `media_type="application/json"` makes the local self proxy use the `RemoteProxy` default, while the `BENTOCLOUD_DEPLOYMENT_URL` branch still uses JSON. If that default is pickle, as the guard removal suggests, self calls depend on the main server accepting pickle and would be rejected once the guard is restored.
+      start_line: 299
+      end_line: 299
+      existing_code: |2
+                    proxy = RemoteProxy("http://localhost:3000", service=self.service, app=app)
+      improved_code: |2
+                    proxy = RemoteProxy("http://localhost:3000", service=self.service, app=app, media_type="application/json")
+    - relevant_file: |
+        src/_bentoml_impl/serde.py
+      issue_header: |
+        Unhandled Exception
+      issue_content: |
+        `await v.read()` returns bytes, and `json.loads` on bytes that cannot be decoded (e.g. a binary file uploaded for a non-list, non-file field) raises `UnicodeDecodeError`. This is not caught by `except json.JSONDecodeError`, so the request fails with an unhandled error instead of passing the raw value on to validation.
+      start_line: 225
+      end_line: 225
+      existing_code: |2
+                        except json.JSONDecodeError:
+      improved_code: |2
+                        except (json.JSONDecodeError, UnicodeDecodeError):
+  security_concerns: |
+    Insecure deserialization (remote code execution): removing the `self.is_main` check lets external clients select the pickle serde on the main server by sending `Content-Type: application/vnd.bentoml+pickle`. Unpickling an attacker-controlled request body can execute arbitrary code on the server.

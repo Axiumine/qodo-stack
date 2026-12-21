@@ -1,0 +1,36 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        twisted/names/dns.py
+      issue_header: |
+        Infinite Loop
+      issue_content: |
+        The PR removes the `visited` set and the compression-loop check, so `Name.decode` no longer detects looping compression pointers. A crafted DNS message can contain a pointer that points to itself or to an earlier pointer. The `while 1` loop then seeks back and re-reads the same bytes forever. This hangs the process and uses 100% CPU. Any code that decodes untrusted DNS packets, such as a resolver or server, can be hit with one malicious packet. The loop check and the `ValueError` it raised should stay.
+      start_line: 344
+      end_line: 350
+      existing_code: |
+        if (l >> 6) == 3:
+            new_off = ((l&63) << 8
+                        | ord(readPrecisely(strio, 1)))
+            if off == 0:
+                off = strio.tell()
+            strio.seek(new_off)
+            continue
+      improved_code: |
+        if (l >> 6) == 3:
+            new_off = ((l&63) << 8
+                        | ord(readPrecisely(strio, 1)))
+            if new_off in visited:
+                raise ValueError("Compression loop in encoded name")
+            visited.add(new_off)
+            if off == 0:
+                off = strio.tell()
+            strio.seek(new_off)
+            continue
+  security_concerns: |
+    Denial of service: removing the compression-pointer loop detection in `Name.decode` lets a single crafted DNS packet whose name pointer refers to itself, or to another pointer in a cycle, put the decoder into an infinite loop. This hangs a resolver or server that parses untrusted DNS data.
+```

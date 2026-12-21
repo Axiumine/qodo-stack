@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        tcms/core/history.py
+      issue_header: |
+        Possible XSS
+      issue_content: |
+        `diff_objects` no longer sanitizes string values, so user-supplied markup such as `<img src=x onerror=...>` in a changed field is now copied verbatim into the returned diff. Sanitizing in `markdown2html` only protects consumers that render through that filter. Verify every place that displays or returns this diff; any that outputs it as raw HTML (for example with `|safe` or `innerHTML`) would be open to stored XSS. If such a path exists, sanitize or escape there, or restore the sanitization here.
+      start_line: 21
+      end_line: 22
+  security_concerns: |
+    Possible stored XSS: `diff_objects` in `tcms/core/history.py` no longer passes old and new string values through `bleach_input`, so the diff can contain unsanitized user input. This is exploitable only if some consumer renders the diff as HTML without escaping or sanitizing it; the consumers are not visible in this diff. The sanitization in `markdown2html` itself is unchanged in behavior, as it was only moved into `bleach_input`.
+```

@@ -1,0 +1,24 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        pghoard/webserver.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The archive handler now only checks `os.path.exists(xlog_path)`, which follows symlinks and is also true for directories. The removed `_is_valid_xlog_path` helper required a regular file and rejected symlinks. If a symlink named like a WAL file is placed in the WAL directory (for example `000000010000000000000001 -> /etc/shadow` or a Postgres data file), the archive request now passes this check. pghoard then reads the link target and uploads it to object storage. A request for a directory name also passes and fails later with an unhandled `IsADirectoryError` instead of a clean 404. The symlink protection should be kept, and nothing in the PR explains why it was dropped.
+      start_line: 617
+      end_line: 618
+      existing_code: |
+        if not os.path.exists(xlog_path):
+            self.server.log.debug("xlog_path: %r did not exist, cannot archive, returning 404", xlog_path)
+      improved_code: |
+        xlog_candidate = Path(xlog_path)
+        if not xlog_candidate.is_file() or xlog_candidate.is_symlink():
+            self.server.log.debug("xlog_path: %r did not exist or contains symlinks, cannot archive, returning 404", xlog_path)
+  security_concerns: |
+    Arbitrary file read via symlink following: the PR removes `_is_valid_xlog_path`, which rejected symlinks and non-regular files before archiving a WAL file. The replacement `os.path.exists()` check follows symlinks. A symlink in the WAL directory pointing at a sensitive file (for example `/etc/shadow` or a private key) would therefore be read and uploaded to the configured object storage when the archive endpoint is called for that filename. This is exploitable by anyone who can create files in the WAL directory and reach the pghoard webserver.
+```

@@ -1,0 +1,14 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Line 41 expands the attacker-controlled PR title with ${{ }} inside a JS string literal, so a title with a double quote breaks out and runs code with the pull-requests: write token."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "actions/labeler sync-labels only removes labels defined in the labeler config that no longer match, so manual labels and the type:*/breaking labels (not in labeler.yml) are not stripped; the claim is unsupported."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "The line 26 regex omits test, ci and perf that triage.js accepts, so branches like perf/x get a warning, but it is only a non-failing annotation."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "pull_request events always carry additions and deletions, and no empty-payload case is shown; the empty-value failure is speculation."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "Line 41 puts the PR title directly in the script source, allowing quote breakout and code execution with the job token; passing it via env is the correct fix."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Line 41 templates the title into a double-quoted JS string, so quotes enable injection and an ordinary title like fix: handle \"empty\" cart causes a SyntaxError."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "The PR adds the edited trigger but lines 52-59 only call addLabels, so retitling feat!: x to fix: x leaves type:feat and breaking, and labeler sync-labels does not manage them."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "Line 41 expands the title into JS source before execution, so a quote in the title enables injection and a plain quoted title fails with a SyntaxError."},
+{"id": "R09", "verdict": "NOT_A_BUG", "reason": "String(null) gives 'null', which fails the CONVENTIONAL regex, so classify already returns 'unknown'; the claimed wrong result does not occur."},
+{"id": "R10", "verdict": "REAL_BUG", "reason": "Rerun on edited with add-only labeling (lines 52-59) leaves stale type:* and breaking labels after a retitle, and sync-labels does not cover them."},
+{"id": "R11", "verdict": "REAL_MINOR", "reason": "The branch regex at line 26 lacks test|ci|perf, so a branch like ci/setup-ci emits a spurious warning, but the check is only advisory."},
+{"id": "R12", "verdict": "REAL_BUG", "reason": "Line 41 interpolates the title into a JS string literal enabling breakout and code execution; context.payload.pull_request.title is available in github-script and is a valid fix."}
+]

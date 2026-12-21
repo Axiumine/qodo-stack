@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`redeemCoupon` locks an order and a coupon of the same tenant before the INSERT at redeem.ts line 111, so no wrong row can be derived, and deleting orders is not shown."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "It applies only to a build target below ES2015, which nothing in the PR shows and the remark itself makes a condition."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "redeem.ts lines 110-116 store a redemption and count a use even when `discountFor` returns 0, which wastes the coupon, but only on orders of a few cents."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "Adding the column with an inline CHECK at line 24 makes PostgreSQL scan the existing orders table under an exclusive lock, which blocks it for the time of the scan."}
+]

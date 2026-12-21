@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "A retention file whose YAML is a bare number makes `set(data)` at retention.py line 28 raise TypeError instead of the function's ValueError, which only affects a malformed operator file."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`data[\"shop_id\"]` and `data[\"created_at\"]` at snapshots.py lines 43-44 raise KeyError when missing, unlike every other rejection in the function, which raises ValueError."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "`pickle.loads` at snapshots.py line 53 only runs on data whose HMAC tag and purpose were verified by `unseal`, so it depends on a leaked key or on imagined future code."}
+]

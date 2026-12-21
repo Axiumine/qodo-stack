@@ -1,0 +1,37 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        django/contrib/gis/db/backends/postgis/operations.py
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        The integer check on `lookup.band_lhs` was removed, but the value is still interpolated directly into the SQL template with `"%s, %s" % (template_params["lhs"], lookup.band_lhs)`. If the band index comes from user-controlled input (for example a raster lookup such as `rast__contains=(geom, band, ...)` built from request data), a string like `"1) OR 1=1 --"` is written into the query unescaped. This reopens a SQL injection hole on PostGIS raster lookups. Restore the `isinstance(..., int)` validation before the value is formatted into the SQL.
+      start_line: 53
+      end_line: 53
+      existing_code: |
+        if lookup.band_lhs is not None and lhs_is_raster:
+      improved_code: |
+        if lookup.band_lhs is not None and lhs_is_raster:
+            if not isinstance(lookup.band_lhs, int):
+                name = lookup.band_lhs.__class__.__name__
+                raise TypeError(f"Band index must be an integer, but got {name!r}.")
+    - relevant_file: |
+        django/contrib/gis/db/backends/postgis/operations.py
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        The integer check on `lookup.band_rhs` was also removed, so the right-hand band index is formatted straight into the SQL string with no type validation. A non-integer value (for example a string containing SQL) supplied through a raster lookup's band index reaches the database as raw SQL. Restore the `isinstance(..., int)` check for the rhs band.
+      start_line: 64
+      end_line: 64
+      existing_code: |
+        if lookup.band_rhs is not None and rhs_is_raster:
+      improved_code: |
+        if lookup.band_rhs is not None and rhs_is_raster:
+            if not isinstance(lookup.band_rhs, int):
+                name = lookup.band_rhs.__class__.__name__
+                raise TypeError(f"Band index must be an integer, but got {name!r}.")
+  security_concerns: |
+    SQL injection: removing the `isinstance(lookup.band_lhs, int)` and `isinstance(lookup.band_rhs, int)` checks in `PostGISOperator` lets arbitrary non-integer band indices be interpolated unescaped into the generated SQL (`"%s, %s" % (template_params["lhs"], lookup.band_lhs)`). Raster lookups that take a band index from untrusted input, such as a string like `"1); SELECT pg_sleep(10) --"`, can then inject SQL.

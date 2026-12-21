@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/hooks-drift-check-selftest.sh
+      issue_header: |
+        Fixture Leak
+      issue_content: |
+        The reset in `build` uses the glob `"${FIXTURES}"/*`, which does not match dotfiles. The root repo's `.git` and `.githooks` therefore survive every rebuild, because the root is `$FIXTURES/.` and its hooks live in `$FIXTURES/.githooks`. In case 2 (`build unindexed`) the root's hooks stay in the index from case 1's `git add`. Only the seven submodules are really unindexed, so the case does not prove the check handles an unindexed root. Root index state also carries between all later cases. A regression in the check's root handling (for example, a wrong index lookup for the root) could pass this self-test unnoticed.
+      start_line: 65
+      end_line: 65
+      existing_code: |
+        rm -rf "${FIXTURES:?}"/* "${FIXTURES:?}"/.gitmodules
+      improved_code: |
+        find "${FIXTURES:?}" -mindepth 1 -delete
+  security_concerns: |
+    Untrusted code on self-hosted runner: the `codeql.yml` workflow triggers on `pull_request` and runs on persistent `[self-hosted, Linux, X64]` runners. The `if` guard is lifted automatically once the repository is public, so from then on PRs from forks are checked out and analysed on the owner's own machine. GitHub advises against using self-hosted runners with public repositories. Use a GitHub-hosted runner for this job, or restrict `pull_request` runs to non-fork PRs, or require approval for all outside contributors.
+```

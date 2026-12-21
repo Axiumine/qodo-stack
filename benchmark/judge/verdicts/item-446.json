@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "client.ts line 20 ignores the token returned by `refreshTokens()` and line 21 resends `request` with the old Authorization header, so the retry gets another 401 and the user is signed out."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "With an access token but no refresh token, `requestNewTokens` throws at tokens.ts line 32 outside the try block, so the rejected access token is never cleared, but both tokens are normally saved together."}
+]

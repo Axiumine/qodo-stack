@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "pr-triage.yml line 41 inserts the pull request title into the script source, so a title with a quote runs code of the author in the workflow."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "With `sync-labels` the labeler removes only labels that are defined in labeler.yml, so the `type:` and `breaking` labels stay."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "actions/github-script resolves relative paths in `require` from the working directory, which is the checked-out repository, so line 42 finds the module."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "The title step at lines 52-59 only adds labels, so after an edit from `feat:` to `fix:` both type labels remain on the pull request."}
+]

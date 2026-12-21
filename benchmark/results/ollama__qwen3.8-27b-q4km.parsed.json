@@ -1,0 +1,197 @@
+{
+ "async-foreach-transaction": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/orders/fulfil.ts\n",
+    "issue_header": "Async forEach not awaited\n",
+    "issue_content": "`Array.prototype.forEach` does not await async callbacks. The `forEach` call returns immediately, so the subsequent `UPDATE orders SET status = 'fulfilled'` query executes before the stock decrements and `stock_moves` inserts have completed. This means the order can be marked fulfilled while stock is not yet decremented, and the transaction may commit before all per-line queries finish. The original `for...of` loop correctly awaited each iteration sequentially.\n",
+    "start_line": 6,
+    "end_line": 9,
+    "existing_code": "order.lines.forEach(async (line) => {\n  await tx.query('UPDATE stock SET qty = qty - $1 WHERE sku = $2', [line.qty, line.sku])\n  await tx.query('INSERT INTO stock_moves (sku, qty, order_id) VALUES ($1, $2, $3)', [line.sku, -line.qty, order.id])\n})\n",
+    "improved_code": "for (const line of order.lines) {\n  await tx.query('UPDATE stock SET qty = qty - $1 WHERE sku = $2', [line.qty, line.sku])\n  await tx.query('INSERT INTO stock_moves (sku, qty, order_id) VALUES ($1, $2, $3)', [line.sku, -line.qty, order.id])\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "cache-key-missing-tenant": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/reports/summary.ts\n",
+    "issue_header": "Cross-tenant data leak\n",
+    "issue_content": "The cache key is `summary:${month}` but the DB query filters by both `tenant_id` and `month`. Tenant A's summary for a given month gets cached, and when Tenant B requests the same month they will receive Tenant A's invoice data from the cache. This is a data-leak bug across tenants. The key must include `tenantId`, e.g. `summary:${tenantId}:${month}`.\n",
+    "start_line": 5,
+    "end_line": 5,
+    "existing_code": "const key = `summary:${month}`\n",
+    "improved_code": "const key = `summary:${tenantId}:${month}`\n"
+   }
+  ],
+  "security_concerns": "Cross-tenant data exposure: The cache key omits `tenantId`, so a cached summary written by one tenant is served to any other tenant requesting the same month. This leaks financial data (invoice category totals) between tenants, which is a multi-tenant isolation violation.\n"
+ },
+ "clean-extract-function": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No"
+ },
+ "clean-logging": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": false,
+  "key_issues_to_review": [],
+  "security_concerns": false
+ },
+ "clean-parallel-reads": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": false,
+  "key_issues_to_review": [],
+  "security_concerns": false
+ },
+ "jwt-expiry-units": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/auth/verify.ts\n",
+    "issue_header": "Unit Mismatch\n",
+    "issue_content": "The JWT `exp` claim is a NumericDate in **seconds** since epoch (per RFC 7519), but it is compared against `Date.now()` which returns **milliseconds**. The condition `cached.exp > Date.now()` will therefore always be `false` (e.g. `1700000000 > 1700000000000`), meaning the cache is never hit and every call falls through to `jwt.verify`. The caching layer is effectively dead code.\n",
+    "start_line": 13,
+    "end_line": 13,
+    "existing_code": "if (cached && cached.exp > Date.now()) {\n",
+    "improved_code": "if (cached && cached.exp * 1000 > Date.now()) {\n"
+   },
+   {
+    "relevant_file": "src/auth/verify.ts\n",
+    "issue_header": "Unbounded Cache\n",
+    "issue_content": "The `cache` Map grows without bound. Expired entries are never deleted—only skipped on a subsequent lookup for the same token. Over time, as distinct tokens are verified, memory usage increases indefinitely. A simple size cap or periodic sweep of expired entries would prevent this leak.\n",
+    "start_line": 9,
+    "end_line": 9,
+    "existing_code": "const cache = new Map<string, Claims>()\n",
+    "improved_code": "const cache = new Map<string, Claims>()\nconst MAX_CACHE_SIZE = 10000\nfunction evictExpired() {\n  const now = Date.now()\n  for (const [key, val] of cache) {\n    if (val.exp * 1000 <= now) cache.delete(key)\n  }\n  while (cache.size > MAX_CACHE_SIZE) {\n    const first = cache.keys().next().value\n    if (first === undefined) break\n    cache.delete(first)\n  }\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "large-mixed": null,
+ "late-binding-closure": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/scheduler.py\n",
+    "issue_header": "Late-binding closure bug\n",
+    "issue_content": "The lambda `lambda: sync_tenant(tenant)` captures the loop variable `tenant` by reference. Since `queue.every_hour` schedules the callback to run later, by the time any of the scheduled tasks execute, `tenant` will hold the value from the last iteration of the `for` loop. This means every scheduled task will sync the last tenant instead of its own. The fix is to bind the current value via a default argument: `lambda t=tenant: sync_tenant(t)`.\n",
+    "start_line": 6,
+    "end_line": 6,
+    "existing_code": "queue.every_hour(lambda: sync_tenant(tenant))\n",
+    "improved_code": "queue.every_hour(lambda t=tenant: sync_tenant(t))\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "lock-not-released": null,
+ "missing-await-authz": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/documents/download.ts\n",
+    "issue_header": "Security: Access check bypassed\n",
+    "issue_content": "`canAccess` is an async function returning `Promise<boolean>`, but it is called without `await` on line 11. A Promise object is always truthy, so `!canAccess(req.user, doc)` is always `false`, meaning the 403 branch is never reached. This effectively removes all access control on the download endpoint, allowing any authenticated user to download any document.\n",
+    "start_line": 11,
+    "end_line": 11,
+    "existing_code": "if (!canAccess(req.user, doc)) {\n",
+    "improved_code": "if (!(await canAccess(req.user, doc))) {\n"
+   }
+  ],
+  "security_concerns": "Broken access control: The permission check on the document download endpoint is non-functional because `canAccess` (an async function) is called without `await`. The resulting Promise is always truthy, so the 403 response is never sent. Any authenticated user can download any document regardless of ownership or share permissions.\n"
+ },
+ "pagination-off-by-one": null,
+ "path-traversal": null,
+ "rm-empty-variable": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/clean.sh\n",
+    "issue_header": "Catastrophic rm\n",
+    "issue_content": "The variable `$BUILD_DIR` is unquoted in `rm -rf $BUILD_DIR/*` and there is no argument validation (the old `${1:?...}` guard was removed). If the script is invoked without an argument, `BUILD_DIR` is empty and the command becomes `rm -rf /*`, which would attempt to delete the entire filesystem. Even with a valid argument, an unquoted variable containing spaces would cause word splitting and target unintended paths.\n",
+    "start_line": 3,
+    "end_line": 4,
+    "existing_code": "BUILD_DIR=\"$1\"\nrm -rf $BUILD_DIR/*\n",
+    "improved_code": "BUILD_DIR=\"${1:?usage: clean.sh <build-dir>}\"\nrm -rf -- \"${BUILD_DIR:?}/\"*\n"
+   },
+   {
+    "relevant_file": "scripts/clean.sh\n",
+    "issue_header": "Removed error handling\n",
+    "issue_content": "`set -euo pipefail` was removed. Without `set -e`, the script continues after a failed `rm` (e.g., permission denied) and still prints \"cleaned\", masking the failure. Without `set -u`, a missing `$1` silently becomes an empty string rather than erroring, which compounds the unquoted-variable risk above.\n",
+    "start_line": 2,
+    "end_line": 2,
+    "existing_code": "",
+    "improved_code": "set -euo pipefail\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "sql-precedence-cross-tenant": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/jobs/cleanup.ts\n",
+    "issue_header": "SQL Precedence Bug\n",
+    "issue_content": "Due to SQL operator precedence, `AND` binds tighter than `OR`, so the query is interpreted as `(tenant_id = $1 AND expires_at < now()) OR (revoked_at IS NOT NULL)`. The `OR revoked_at IS NOT NULL` clause is not scoped to the tenant, meaning this will delete sessions belonging to **all** tenants where `revoked_at` is set, not just the target tenant. This is a cross-tenant data deletion bug. Parentheses are needed around the `OR` condition to scope it to the tenant filter.\n",
+    "start_line": 7,
+    "end_line": 8,
+    "existing_code": "AND expires_at < now()\n OR revoked_at IS NOT NULL\n",
+    "improved_code": "AND (expires_at < now() OR revoked_at IS NOT NULL)\n"
+   }
+  ],
+  "security_concerns": "Cross-tenant data deletion: The `OR revoked_at IS NOT NULL` clause escapes the `tenant_id` filter due to SQL operator precedence (`AND` > `OR`). In a multi-tenant environment, calling `purgeExpired('tenant-A')` will also delete revoked sessions belonging to every other tenant. This is a data integrity and isolation violation.\n"
+ },
+ "swallowed-error-reports-success": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/backup.py\n",
+    "issue_header": "Silent failure\n",
+    "issue_content": "Removing `check=True` means a non-zero exit from `pg_dump` (e.g. database unreachable, permission denied) no longer raises an exception. Combined with the blanket `except Exception` and the unconditional `return True`, the function now always reports success even when the backup file is empty or corrupt. Callers have no way to detect or react to a failed backup.\n",
+    "start_line": 8,
+    "end_line": 13,
+    "existing_code": "try:\n    with open(target, \"wb\") as out:\n        subprocess.run([\"pg_dump\", \"-Fc\", database], stdout=out)\nexcept Exception:\n    log.debug(\"backup failed\")\nreturn True\n",
+    "improved_code": "try:\n    with open(target, \"wb\") as out:\n        subprocess.run([\"pg_dump\", \"-Fc\", database], stdout=out, check=True)\nexcept Exception:\n    log.warning(\"backup failed for database %s\", database, exc_info=True)\n    return False\nreturn True\n"
+   },
+   {
+    "relevant_file": "app/backup.py\n",
+    "issue_header": "Log level too low\n",
+    "issue_content": "A backup failure is logged at `DEBUG` level, which is typically suppressed in production. This makes the failure effectively invisible in normal operations. At minimum `WARNING` (or `ERROR`) should be used so operators can notice a failed backup.\n",
+    "start_line": 12,
+    "end_line": 12,
+    "existing_code": "    log.debug(\"backup failed\")\n",
+    "improved_code": "    log.warning(\"backup failed for database %s\", database, exc_info=True)\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "vue-v-html-xss": null,
+ "workflow-pwn-request": null,
+ "zero-replaced-by-default": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/http/client.ts\n",
+    "issue_header": "Retry count bug\n",
+    "issue_content": "Changing `??` to `||` makes `retries: 0` fall through to the default of 3, because `0` is falsy. The doc comment explicitly states \"0 disables retries, required for non-idempotent calls,\" so a caller passing `retries: 0` to avoid retrying a non-idempotent request (e.g. POST) will silently get 3 retries instead, risking duplicate side-effects.\n",
+    "start_line": 8,
+    "end_line": 8,
+    "existing_code": "const retries = options.retries || 3\n",
+    "improved_code": "const retries = options.retries ?? 3\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ }
+}

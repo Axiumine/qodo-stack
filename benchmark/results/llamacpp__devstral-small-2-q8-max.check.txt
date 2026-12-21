@@ -1,0 +1,40 @@
+== cache-key-missing-tenant
+NEAR bug 'cache key has no tenant id, one tenant sees another's totals': possible bug
+ the code does not handle the case where `redis.get(key)` returns `null` or when `json.parse(hit)` fails due to invalid json. this could lead to runtime errors or unexpected behavior.
+
+== jwt-expiry-units
+NEAR bug 'exp is in seconds, Date.now() in milliseconds: cache never hits': possible bug
+ the caching mechanism does not handle token expiration correctly. if a token is expired but still in the cache, it will be returned instead of verifying it again. this could lead to authentication failures or security issues if an expired token is used.
+MISSED exp is in seconds, Date.now() in milliseconds: cache never hits
+
+== large-mixed
+MISSED async canAccess not awaited, authorization always passes
+MISSED cache key has no tenant id, one tenant sees another's totals
+
+== late-binding-closure
+NEAR bug 'closure binds the loop variable late: every job syncs the last tenant': possible bug
+ the change from `queue.run_now(sync_tenant, tenant)` to `queue.every_hour(lambda: sync_tenant(tenant))` may introduce a bug if the `queue.every_hour` method does not properly handle the tenant parameter. if `queue.every_hour` expects a different signature or does not pass the tenant correctly, the `sync_tenant` function may not receive the tenant argument, leading to a potential `typeerror` or incorrect behavior.
+MISSED closure binds the loop variable late: every job syncs the last tenant
+
+== missing-await-authz
+NEAR bug 'async canAccess not awaited, authorization always passes': possible bug
+ the `canaccess` function is called without checking if `req.user` exists, which could lead to a runtime error if `req.user` is undefined or null. this should be validated before calling `canaccess`.
+EXTRA [src/documents/permissions.ts
+] Possible Bug
+: The `findShare` function is called without error handling, which could lead to unhandled exceptions if the function throws. Consider wrapping the call in a try-catch block or ensuring `findShare` handles its own errors.
+MISSED async canAccess not awaited, authorization always passes
+
+== rm-empty-variable
+EXTRA [scripts/clean.sh
+] Error Handling
+: The script no longer validates the input argument (`$BUILD_DIR`), which could lead to errors or unintended behavior if the argument is not provided or is invalid. The original script used `${1:?usage: clean.sh <build-dir>}` to enforce this.
+
+== workflow-pwn-request
+EXTRA [.github/workflows/preview.yml
+] Security Concern
+: The `DEPLOY_TOKEN` secret is now exposed in the workflow environment. Ensure this token has the minimum required permissions and is not used for sensitive operations. Consider using a dedicated token with limited scope for this workflow.
+
+== zero-replaced-by-default
+NEAR bug '|| turns retries: 0 into 3, repeating non-idempotent calls': possible bug
+ the `retries` logic has a potential off-by-one error. the loop condition `attempt <= retries` means the code will attempt `retries + 1` times (initial attempt + retries). this could lead to more retry attempts than intended, especially if `retries` is set to 0 for non-idempotent calls.
+MISSED || turns retries: 0 into 3, repeating non-idempotent calls

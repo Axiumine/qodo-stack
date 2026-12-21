@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "The inner SELECT on lines 18-22 has no `email_normalized IS NULL` condition, so each batch picks the same lowest ids and `run_backfill` never sees a short batch when the table has at least one full batch."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The backfill skips rows with `email IS NULL` on line 20, while step 3 of the runbook plans `NOT NULL` on the new column, which would fail on such rows; it concerns a later release and fails loudly."}
+]

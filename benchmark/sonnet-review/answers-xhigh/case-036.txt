@@ -1,0 +1,31 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/astro/src/vite-plugin-astro-server/plugin.ts
+      issue_header: |
+        Broken Cache
+      issue_content: |
+        The version check reads `config.version`, but the config written below stores it at `config.workspace.version`. The check therefore fails even for a freshly written file, so every request to this endpoint rewrites the cache with a new `uuid`. The workspace identity is never stable across requests.
+      start_line: 168
+      end_line: 168
+      existing_code: |
+        						if (config.version !== pluginVersion) throw new Error('Cached config is outdated.');
+      improved_code: |
+        						if (config.workspace?.version !== pluginVersion) throw new Error('Cached config is outdated.');
+    - relevant_file: |
+        packages/internal-helpers/src/path.ts
+      issue_header: |
+        Remote Detection
+      issue_content: |
+        The new inline regex drops the `\/\/` alternative of the old `URL_PROTOCOL_REGEX`, so protocol-relative URLs such as `//example.com/image.png` are now classified as local paths. Callers will handle them as local files, and any remote-domain restriction gated on `isRemotePath` would be skipped for them.
+      start_line: 105
+      end_line: 105
+      existing_code: |
+        	return /^(?:http|ftp|https|ws):?\/\//.test(src) || src.startsWith('data:');
+      improved_code: |
+        	return /^(?:(?:http|ftp|https|ws):?\/\/|\/\/)/.test(src) || src.startsWith('data:');
+  security_concerns: |
+    Remote allowlist bypass: `isRemotePath` no longer recognizes protocol-relative URLs (`//host/path`) as remote. Any caller that relies on it to decide whether to enforce allowed domains or patterns (for example, before fetching or serving a user-supplied image URL) would treat `//attacker.example/x` as a trusted local path, which could enable SSRF or loading of unapproved remote content. The callers are not visible in this diff, so the exact exposure depends on how they use the result.

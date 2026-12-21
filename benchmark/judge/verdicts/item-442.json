@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "service.ts lines 99-111 read the stock without a lock and write back a computed value, so two checkouts of the same product lose one decrement and oversell."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The plain SELECT followed by `UPDATE stock SET qty = $1` with a value computed in the application is a lost update when checkouts for the same item run at once."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`cartLines` at line 75 does not lock the cart, so two simultaneous requests with different keys both order the same cart, although clients are told to reuse one key per attempt."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "The unique index on the existing orders table is built without CONCURRENTLY (migration line 3), which blocks writes to orders while it is built."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "The DELETE at line 120 runs only after `cartLines` found lines for this tenant and cart, and the remark itself concedes that the failure needs a future change."}
+]

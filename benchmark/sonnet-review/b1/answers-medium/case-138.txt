@@ -1,0 +1,48 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        url.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The `_install_safe_redirect_stripping` wrapper is removed, but the client is still created with `follow_redirects: True`. httpx only strips `Authorization` and `Cookie` on a cross-origin redirect. Custom credential headers, such as Redfish's `X-Auth-Token` or an API key, are sent again to the redirect target. If a BMC or API endpoint, or anything on the path, returns a redirect to another host, the session token is leaked to that host. This is the leak the deleted helper was written to prevent. The same PR adds `build_url` in `redfish.py` to stop requests going to attacker-chosen hosts, so dropping this protection works against that goal.
+      start_line: 486
+      end_line: 486
+      existing_code: |
+        client = httpx.Client(**client_kwargs)
+      improved_code: |
+        client = _install_safe_redirect_stripping(httpx.Client(**client_kwargs))
+    - relevant_file: |
+        redfish.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `build_url` rebuilds the URL from only the scheme and netloc of `base_url`, so any path in the operator-supplied base URL is dropped. For example, `https://host/proxy/bmc` plus `/redfish/v1/Systems/1` becomes `https://host/redfish/v1/Systems/1`, which points at the wrong resource. This only affects setups where the Redfish endpoint sits under a path prefix, such as behind a reverse proxy or gateway. It may be intended, but it differs from the plain concatenation it replaces.
+      start_line: 419
+      end_line: 420
+      existing_code: |
+        parts = urllib.parse.urlsplit(base_url)
+        return True, f'{parts.scheme}://{parts.netloc}{odata_id}'
+      improved_code: |
+        parts = urllib.parse.urlsplit(base_url)
+        prefix = parts.path.rstrip('/')
+        return True, f'{parts.scheme}://{parts.netloc}{prefix}{odata_id}'
+    - relevant_file: |
+        url.py
+      issue_header: |
+        Version Downgrade
+      issue_content: |
+        `__version__` in `url.py` goes from `2026070700` to `2026070301`, which is a lower value. The `redfish.py` version moves the other way, from `2026070300` to `2026070700`. The two version strings look swapped, and any tooling that compares versions will treat the `url.py` change as a downgrade.
+      start_line: 14
+      end_line: 14
+      existing_code: |
+        __version__ = '2026070301'
+      improved_code: |
+        __version__ = '2026070700'
+  security_concerns: |
+    Sensitive information exposure: removing `_install_safe_redirect_stripping` while `follow_redirects` stays `True` means credential headers other than `Authorization` and `Cookie` (for example `X-Auth-Token`) are forwarded to a different host when a server answers with a cross-origin redirect.
+```

@@ -1,0 +1,54 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        geopandas/io/sql.py
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        The `Find_SRID` query now interpolates `schema_name`, `name` and `geom_name` into the SQL string, replacing the bound parameters. With `if_exists="append"` on an existing table, a value containing a single quote breaks the query, and an externally supplied table, schema or column name can inject SQL.
+      start_line: 434
+      end_line: 434
+      existing_code: |
+        text(f"SELECT Find_SRID('{schema_name}', '{name}', '{geom_name}');")
+      improved_code: |
+        text(
+            "SELECT Find_SRID(:schema_name, :name, :geom_name);"
+        ).bindparams(
+            schema_name=schema_name, name=name, geom_name=geom_name
+        )
+    - relevant_file: |
+        geopandas/geodataframe.py
+      issue_header: |
+        Subclass Lost
+      issue_content: |
+        After `del frame[col]`, the class is unconditionally set to `GeoDataFrame`. If `frame` is an instance of a `GeoDataFrame` subclass, calling `set_geometry` with `drop=True` on this path turns it into a plain `GeoDataFrame`, losing the subclass's methods and behavior.
+      start_line: 452
+      end_line: 452
+      existing_code: |
+        frame.__class__ = GeoDataFrame
+      improved_code: |
+        frame.__class__ = type(self)
+    - relevant_file: |
+        geopandas/geodataframe.py
+      issue_header: |
+        Unintended Downcast
+      issue_content: |
+        `__delitem__` downcasts to `DataFrame` whenever no geometry-dtype column remains after the deletion, even if there was none before it. For a `GeoDataFrame` that has no geometry column yet, deleting any ordinary column silently turns it into a `DataFrame`, although no geometry was removed.
+      start_line: 1919
+      end_line: 1921
+      existing_code: |
+        super().__delitem__(key)
+        if (self.dtypes == "geometry").sum() == 0:
+            self.__class__ = DataFrame
+      improved_code: |
+        had_geometry = (self.dtypes == "geometry").any()
+        super().__delitem__(key)
+        if had_geometry and not (self.dtypes == "geometry").any():
+            self.__class__ = DataFrame
+  security_concerns: |
+    SQL injection: in `_write_postgis`, `schema_name`, `name` and `geom_name` are now formatted directly into the `Find_SRID` query instead of being bound as parameters. If any of these come from untrusted input, such as a user-chosen table name containing a single quote followed by SQL, it can alter the executed statement when appending to an existing table.
+```

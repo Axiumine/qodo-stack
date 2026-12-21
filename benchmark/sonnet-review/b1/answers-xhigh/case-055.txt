@@ -1,0 +1,37 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        airflow/api_connexion/endpoints/dag_source_endpoint.py
+      issue_header: |
+        Authorization Bypass
+      issue_content: |
+        The per-file DAG permission check was removed. The endpoint now relies only on `requires_access_dag("GET", DagAccessEntity.CODE)`, which is not scoped to a `dag_id`. The deleted code compared the DAGs defined in the file against `get_readable_dags()` and raised `PermissionDenied` if any was not readable. A user with read access to only some DAGs can now take a `file_token` from a DAG they may read and fetch the full source of a file that also defines DAGs they must not see. Restore the check, which needs `session`, `DagModel`, `get_readable_dags` and `PermissionDenied` again.
+      start_line: 37
+      end_line: 38
+    - relevant_file: |
+        dev/breeze/src/airflow_breeze/commands/release_management_commands.py
+      issue_header: |
+        Behavior Regression
+      issue_content: |
+        Removing `--suffix` changes the fallback suffix from `rc1` to an empty string. Without `--only-available-in-dist`, no package is found in dist, so `package_suffix` is empty. Every `ProviderPRInfo.suffix` is then `""`, and the generated issue content most likely refers to final versions (for example `1.2.3`) instead of the release candidates to test (`1.2.3rc1`). Anyone or any script that still passes `--suffix` will now fail with "No such option". If dropping the option is intended, keep a sensible default for the RC suffix.
+      start_line: 1694
+      end_line: 1694
+      existing_code: |
+        suffix=package_suffix if package_suffix else "",
+      improved_code: |
+        suffix=package_suffix if package_suffix else "rc1",
+    - relevant_file: |
+        dev/breeze/src/airflow_breeze/commands/release_management_commands.py
+      issue_header: |
+        URL Length Limit
+      issue_content: |
+        `create_github_issue_url` puts the whole issue body, including every PR line and the user list, into a query string. For a typical providers wave the percent-encoded body is tens of kilobytes. GitHub rejects very long URLs (roughly 8 KB), and terminals and browsers also struggle with them. The prefill link will often fail for exactly the large releases it is meant for. Consider checking the URL length and warning, or truncating the body and telling the user to paste the rest.
+      start_line: 1587
+      end_line: 1590
+  security_concerns: |
+    Missing authorization check: `get_dag_source` no longer verifies that the user can read all DAGs defined in the requested file. Only the generic `requires_access_dag("GET", DagAccessEntity.CODE)` decorator remains, with no `dag_id`. A user with access to a subset of DAGs can read the source code of other DAGs that live in the same file by using a file token obtained for a DAG they are allowed to see. This exposes code the user was not granted access to, including any secrets or internal logic embedded in it.
+```

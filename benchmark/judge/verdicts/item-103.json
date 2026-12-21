@@ -1,0 +1,27 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_BUG",
+  "reason": "AND binds tighter than OR, so the predicate is (tenant_id = $1 AND expires_at < now()) OR revoked_at IS NOT NULL, and revoked sessions of every tenant are deleted."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_BUG",
+  "reason": "The OR on line 8 sits outside the tenant filter, so any session with revoked_at set is deleted for all tenants."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "Because AND precedes OR, the tenant condition does not cover revoked_at IS NOT NULL, so one tenant's purge wipes other tenants' revoked sessions."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "The missing parentheses make the revoked_at condition apply to every tenant, so all revoked sessions are deleted."
+ },
+ {
+  "id": "R05",
+  "verdict": "NOT_A_BUG",
+  "reason": "The query is a fixed string with a bound $1 parameter, and nothing is concatenated, so there is no injection path."
+ }
+]

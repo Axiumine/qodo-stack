@@ -1,0 +1,47 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Serializer/AbstractItemNormalizer.php
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The removed check that the resource returned by `getResourceFromIri()` is an instance of the expected resource class was an explicit type-confusion guard. Without it, a client can send an IRI of a different resource type (for example `/users/1` where a `Book` is expected) in a string payload. The wrong object is then returned and used as the denormalized result. Depending on the target property types this causes a `TypeError` (HTTP 500) or, for untyped, interface or union-typed targets, silently links or persists the wrong entity. The PR gives no reason for dropping the guard, so it should be restored.
+      start_line: 230
+      end_line: 230
+      existing_code: |
+        return $this->iriConverter->getResourceFromIri($data, $context + ['fetch_data' => true]);
+      improved_code: |
+        $item = $this->iriConverter->getResourceFromIri($data, $context + ['fetch_data' => true]);
+
+        // Type-confusion guard: declared resource class must match the IRI's resource.
+        if (!is_a($item, $resourceClass)) {
+            throw new InvalidArgumentException(\sprintf('The iri "%s" does not reference the correct resource.', $data));
+        }
+
+        return $item;
+    - relevant_file: |
+        src/Serializer/AbstractItemNormalizer.php
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The relation denormalization path no longer checks that the resource resolved from the IRI matches the declared relation class (`$className`). A client can submit an IRI for an unrelated resource type as a relation value. That object is then passed on to the property accessor and assigned to the relation. This gives a `TypeError` (500) on strictly typed properties, or a wrong-type association on loosely typed ones. The same guard was removed from the top-level path, so both removals are one defect.
+      start_line: 618
+      end_line: 618
+      existing_code: |
+        return $this->iriConverter->getResourceFromIri($value, $context + ['fetch_data' => true]);
+      improved_code: |
+        $item = $this->iriConverter->getResourceFromIri($value, $context + ['fetch_data' => true]);
+
+        // Type-confusion guard: declared relation class must match the IRI's resource.
+        if (!is_a($item, $className)) {
+            throw new InvalidArgumentException(\sprintf('The iri "%s" does not reference the correct resource.', $value));
+        }
+
+        return $item;
+  security_concerns: |
+    Type confusion / missing input validation: the PR deletes the guards in `denormalize()` and `denormalizeRelation()` that rejected IRIs resolving to a resource of a different class than the declared one. Any client that can submit an IRI string in a payload can now make the serializer return or assign an object of an unexpected resource type. For example, an IRI of a more privileged or unrelated resource can be put in a relation field. Impact ranges from unhandled `TypeError`s (500 responses) to wrong-entity associations on untyped, interface or union-typed properties.
+```

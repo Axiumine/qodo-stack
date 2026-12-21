@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "prune-releases.sh line 17 takes `keep` without the `require_uint` check or a minimum, so KEEP_RELEASES=0 gives `tail -n +1` on line 40 and deletes every release, also the live one."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Pruning runs only from deploy.sh after `current` was switched to the new release, which has the newest name, so the next healthy deploy after a manual rollback does not delete the live release."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "`previous` is the release that is live when the deploy starts and pruning always keeps the newest one, so a missing target needs someone to delete the live directory by hand."}
+]

@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Lines are floored one by one (line 14) while netCents is floored from the float sum (lines 23, 25), so they can disagree (e.g. 0.70 and 0.10 give lines 70+10 but net 0.7999999999999999 -> 79, or sub-cent unit prices), although the cited 9.99 x2 example actually reconciles."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Line 10 floors a float product: 19.99*100 is 1998.9999999999998 so toCents(\"19.99\") returns 1998, and the wrong cents flow into netCents, grossCents and the gateway charge."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "0.29*100 is 28.999999999999996 so Math.floor on line 10 gives 28 for an exact two-decimal price, and lineTotal passes through the same path, so the claim holds."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "Charging grossCents instead of Math.round(gross*100) loses up to a cent per invoice (floor is documented as intended, line 7) plus the float cent loss, but the claim that the undercharge grows with invoice size is wrong; the loss is at most about a cent."},
+  {"id": "R05", "verdict": "REAL_BUG", "reason": "Line 10 floors 19.99*100 = 1998.999... to 1998, undercharging common decimal prices; the tests only use exactly representable values (10.00, 5.50, 2.5) so they miss it."},
+  {"id": "R06", "verdict": "REAL_BUG", "reason": "toCents floors the raw float product (19.99 -> 1998), and sumNet's float sum 0.7+0.1 = 0.7999999999999999 gives netCents 79 while the lines show 70 and 10, so line, net, tax and charged gross are corrupted."}
+]

@@ -1,0 +1,55 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Serializer/AbstractItemNormalizer.php
+      issue_header: |
+        Type Confusion
+      issue_content: |
+        The check that the resource returned by `getResourceFromIri()` is an instance of the declared resource class has been removed. A client can now send an IRI that points to a different resource type than the one declared for the property or the denormalized class. The wrong object is then returned and assigned, which can cause a TypeError later or link the wrong entity. The `InvalidArgumentException` for this case is no longer thrown. Nothing in the diff replaces the check. The PR description ("Update service code") does not mention removing a security guard.
+      start_line: 230
+      end_line: 230
+      existing_code: |
+        return $this->iriConverter->getResourceFromIri($data, $context + ['fetch_data' => true]);
+      improved_code: |
+        $item = $this->iriConverter->getResourceFromIri($data, $context + ['fetch_data' => true]);
+
+        // Type-confusion guard: declared resource class must match the IRI's resource.
+        if (!is_a($item, $resourceClass)) {
+            throw new InvalidArgumentException(\sprintf('The iri "%s" does not reference the correct resource.', $data));
+        }
+
+        return $item;
+    - relevant_file: |
+        src/Serializer/AbstractItemNormalizer.php
+      issue_header: |
+        Type Confusion
+      issue_content: |
+        `denormalizeRelation` no longer checks that the resource resolved from the IRI is an instance of the declared relation class (`$className`). An IRI that points to an unrelated resource type is now accepted as the relation value. This can attach the wrong entity to a property, or fail later with a less clear error when the property is set. This applies to any API relation property that accepts IRIs.
+      start_line: 618
+      end_line: 618
+      existing_code: |
+        return $this->iriConverter->getResourceFromIri($value, $context + ['fetch_data' => true]);
+      improved_code: |
+        $item = $this->iriConverter->getResourceFromIri($value, $context + ['fetch_data' => true]);
+
+        // Type-confusion guard: declared relation class must match the IRI's resource.
+        if (!is_a($item, $className)) {
+            throw new InvalidArgumentException(\sprintf('The iri "%s" does not reference the correct resource.', $value));
+        }
+
+        return $item;
+    - relevant_file: |
+        src/Metadata/IdentifiersExtractor.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The new `item_uri_template` branch reads the identifier from `$item` with `propertyAccessor->getValue()` when `$operation->getClass() === $class`, but `$item` is not an instance of `$class` here (the earlier `instanceof` branch did not match). It also runs before the `$toProperty` handling, so a link that has `toProperty` set and a matching class skips the `"$toProperty.$property"` lookup. It reads `$property` directly from an unrelated object, which can return the wrong value or throw. The `NoSuchPropertyException` message may then mislead.
+      start_line: 111
+      end_line: 117
+  security_concerns: |
+    Type confusion / missing validation: the PR removes the checks in `AbstractItemNormalizer::denormalize` and `denormalizeRelation` that make sure the resource resolved from a client-supplied IRI matches the declared resource or relation class. A client can now supply an IRI for a different resource type and have it accepted as the value of a typed relation or resource.
+```

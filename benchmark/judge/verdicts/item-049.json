@@ -1,0 +1,11 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Lines 53-54 pass trust_remote_code=True for a user-supplied --model-repo id with no revision pin, so a submitted repo's Python runs on the eval host."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "Line 17 does log a warning on the fp16 fallback (not silent), and the claimed NaN overflow is model-dependent speculation, not a defect shown in the code."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Lines 53-54 load any repo id from the CLI with trust_remote_code=True for tokenizer and model, giving arbitrary code execution with no opt-in or guard."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "device_map_for (line 23) only acts on max_gpus == 1, so --max-gpus 2 or 0 silently returns 'auto' and uses all GPUs, though the help text only promises the value 1."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "count('/') != 1 (line 49) accepts '/name' and 'org/', which then fail later inside from_pretrained instead of raising the clear ValueError, with low impact."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "cli.py line 26 accepts any int for --max-gpus but device_map_for only honors 1, so other values silently fall back to 'auto' on all GPUs."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "Lines 53-54 call from_pretrained without a revision, so runs of the same repo id can use different weights over time, hurting reproducibility, though results record no revision."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "Lines 53-54 pass trust_remote_code=True for any org/name id from the submission queue, so submitter code runs with the harness user's privileges."},
+{"id": "R09", "verdict": "REAL_MINOR", "reason": "cli.py line 26 accepts any int for --max-gpus while device_map_for only acts on 1, so 2 or 0 silently spread the model over every visible GPU."}
+]

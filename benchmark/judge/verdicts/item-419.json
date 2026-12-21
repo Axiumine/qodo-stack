@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Posting the full plan as a comment is the documented purpose of the workflow, and no resource with an unmarked secret and no public repository is shown."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "jq is preinstalled on the ubuntu-latest runner that the plan job uses."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "`$actions[]` yields one array per resource, and jq's `index(\"create\")` on an array with a scalar argument returns the position or null, so the select works without an error."}
+]

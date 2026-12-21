@@ -1,0 +1,41 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        vllm/multimodal/media/audio.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The `max_duration_s=envs.VLLM_MAX_AUDIO_DECODE_DURATION_S` argument was dropped from the `load_audio` call, so audio decoding is no longer bounded. A request with a very long or highly compressed audio payload (inline base64 or fetched via `load_base64`/`load_bytes`) is now decoded in full, which can exhaust server memory or CPU. The change is unrelated to the Rust sampling-params work in this PR and looks like an accidental revert of a safeguard. Restore the argument and the `import vllm.envs as envs` import that was removed with it.
+      start_line: 238
+      end_line: 238
+      existing_code: |
+        return load_audio(BytesIO(data), sr=None)
+      improved_code: |
+        return load_audio(
+            BytesIO(data),
+            sr=None,
+            max_duration_s=envs.VLLM_MAX_AUDIO_DECODE_DURATION_S,
+        )
+    - relevant_file: |
+        vllm/multimodal/media/audio.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        Same regression for audio loaded from a path: `load_file` no longer passes the decode duration cap, so an arbitrarily long audio file is decoded without any limit and can cause excessive memory/CPU use. This requires the `import vllm.envs as envs` import to be restored as well.
+      start_line: 248
+      end_line: 248
+      existing_code: |
+        return load_audio(filepath, sr=None)
+      improved_code: |
+        return load_audio(
+            filepath,
+            sr=None,
+            max_duration_s=envs.VLLM_MAX_AUDIO_DECODE_DURATION_S,
+        )
+  security_concerns: |
+    Denial of service: the `VLLM_MAX_AUDIO_DECODE_DURATION_S` cap is removed from `AudioMediaIO.load_bytes` and `AudioMediaIO.load_file`, so a client can submit a very long or highly compressed audio input and force the server to decode it in full, exhausting memory or CPU.
+```

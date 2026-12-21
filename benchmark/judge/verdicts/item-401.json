@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`CREATE UNIQUE INDEX` without CONCURRENTLY at line 4 does block writes to memberships while it builds, which only matters for a short time unless the table is large."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The plain Error at seats.ts line 13 covers an invitation whose organization is gone, a state nothing in the PR produces, and failing with an internal error there is reasonable."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "The old acceptInvite inserted memberships without any duplicate check, so existing duplicate (org_id, user_id) rows are possible and would make the index creation at line 4 fail loudly."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "accept-invite.ts line 29 returns `invite.role` even when `seat.inserted` is false and the member keeps another role, so the outcome reports a wrong role next to the alreadyMember flag."}
+]

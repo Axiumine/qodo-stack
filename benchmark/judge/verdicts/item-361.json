@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The migration creates `audit_events` itself and calls the function in the same file, so no job can work on that table before the migration is done, and the race between deploy and job cannot happen."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The job is registered with `schedule(...)` exactly like the existing purge job, and the missing rejection handler is a guess about scheduler code that is not shown."}
+]

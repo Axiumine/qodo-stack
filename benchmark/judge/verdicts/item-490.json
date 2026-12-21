@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`verify_entry` at signing.py lines 50-54 ignores `signed.key_id` and uses the signer of the current key, so entries signed before a key change cannot be verified any more."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`int(entry[\"amount_cents\"])` at signing.py line 35 silently drops a fraction, so a non-integer amount is signed as another value, which needs an unusual input for a cents field."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The check allows about 90 seconds before the container counts as unhealthy, and nothing shows that this application needs longer to start."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "Dockerfile line 7 installs with `--extra-index-url`, so pip also looks for `acme-ledger-signer` on public PyPI, where anybody can publish a package of that name and version."}
+]

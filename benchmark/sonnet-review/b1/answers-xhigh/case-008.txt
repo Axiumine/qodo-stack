@@ -1,0 +1,63 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        marketplace-docker-DBs/init/rbac-probe.js
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The `user` collection already exists when this assertion runs: the earlier `insertOne` created it implicitly and `deleteOne` only removes the document. MongoDB passes authorization for `createCollection` and then rejects it with `NamespaceExists` (code 48) for an existing collection. `mustAllow` treats any exception as a failure, so the probe records "should have been allowed" and exits 1 even when `roles.js` is correct. Accept code 48 as success (authorization passed), or run this check before the first insert.
+      start_line: 97
+      end_line: 99
+      existing_code: |
+        	mustAllow('create the granted collection', function () {
+        		target.createCollection(PROBE_GRANTED)
+        	})
+      improved_code: |
+        	mustAllow('create the granted collection', function () {
+        		try {
+        			target.createCollection(PROBE_GRANTED)
+        		} catch (e) {
+        			// Already created implicitly by the insert above; authorization passed.
+        			if (e.code !== 48) throw e
+        		}
+        	})
+    - relevant_file: |
+        marketplace-docker-DBs/rbac-probe.sh
+      issue_header: |
+        Quoting Bug
+      issue_content: |
+        The account password is spliced unescaped into a single-quoted JS string in the generated script. A `MONGO_ROOT_PWD` containing `'` or `\` (for example `pa'ss`) produces a SyntaxError, or a different password than intended, so the `setup` and `teardown` passes fail before touching the database. mongosh's syntax-error output can also echo the offending line, including the root password, to the terminal or CI log. This differs from the environment-variable approach the header says `shell.sh` and `up.sh` use. Escape `\` and `'`, or pass the password with `-e` and read it from `process.env`.
+      start_line: 59
+      end_line: 59
+      existing_code: |
+        		printf "if (!db.auth('%s', '%s').ok) {\n" "$user" "$secret"
+      improved_code: |
+        		printf "if (!db.auth('%s', '%s').ok) {\n" "$user" "$(printf '%s' "$secret" | sed -e "s/[\\\\']/\\\\&/g")"
+    - relevant_file: |
+        marketplace-docker-DBs/init/rbac-probe.js
+      issue_header: |
+        Incomplete Cleanup
+      issue_content: |
+        Low severity, only after a partial setup. The `teardown` phase drops the user, role and database in sequence without guarding each step, while `setup` wraps the same drops in `try/catch` because they throw when the object is absent. If setup is interrupted or fails after `createRole` but before `createUser`, `dropUser` throws and the role and database are never dropped. That contradicts the "nothing outlives the run" guarantee, and the `|| true` in the trap hides it. Guard each drop independently.
+      start_line: 146
+      end_line: 148
+      existing_code: |
+        	target.dropUser(CFG.probeUser)
+        	target.dropRole(roleNameFor(CFG.probeUser))
+        	target.dropDatabase()
+      improved_code: |
+        	// Each step is independent: a partial setup may have created only some of them.
+        	try {
+        		target.dropUser(CFG.probeUser)
+        	} catch (e) {} // eslint-disable-line no-empty
+        	try {
+        		target.dropRole(roleNameFor(CFG.probeUser))
+        	} catch (e) {} // eslint-disable-line no-empty
+        	target.dropDatabase()
+  security_concerns: |
+    No
+```

@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The documented deployment creates the folder for the service user, and with an inaccessible cache folder the rebuild would fail at `staging_dir()` as well, so catching OSError in `lookup` would not help."},
+  {"id": "R02", "verdict": "STYLE", "reason": "Both paths at export.py line 50 are quoted with shlex.quote, as the remark admits, so replacing the shell by an argument list is a preference."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Only this module creates entries with these names, folders as `.staging-*` and files as `*.csv.gz`, and docs/reports.md says the sweep fails on any other problem on purpose."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "deploy/tmpfiles.d creates the folder owned by `ledger`, so the chmod at cache.py line 35 works; a folder owned by another user contradicts the documented setup."}
+]

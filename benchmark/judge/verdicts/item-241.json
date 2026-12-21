@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "redeemCoupon always inserts the id of a coupon selected with the same tenant_id, so a mixed row needs a hypothetical future code path or manual insert."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "redeemCoupon at lines 110-115 records a use and binds the order even when discountFor gives 0, which happens only for a subtotal of a few cents."}
+]

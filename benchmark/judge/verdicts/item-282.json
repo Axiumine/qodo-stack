@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The PR shows no other process that reads the receipts, so a consumer under another uid that mode 0600 would block is speculation."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`int(payload[\"amount_cents\"])` on tasks.py line 31 does cut a float such as 12990.7 to 12990 without an error, but a producer must send a fractional value in a cents field."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Nothing in the PR deletes invoices, and under READ COMMITTED the SELECT sees the conflicting committed row, so the missing row on repository.py line 30 has no shown path."}
+]

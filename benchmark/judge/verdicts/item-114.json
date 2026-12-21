@@ -1,0 +1,57 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_MINOR",
+  "reason": "state['step'] (line 32) raises KeyError if a train_config checkpoint lacks step, a robustness gap for checkpoints deviating from the expected format."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_BUG",
+  "reason": "torch.load(weights_only=False) (line 29) unpickles arbitrary objects from any --repo or --local .pt/.pth/.bin file, enabling code execution."
+ },
+ {
+  "id": "R03",
+  "verdict": "NOT_A_BUG",
+  "reason": "Unnormalized weights are allowed by design as explicit user input and default weights are normalized, so no defect is shown."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "The *.bin/*.pt suffix patterns pull in training_args.bin that crashes the loader, and repos with both safetensors and pytorch_model.bin are now merged twice, skewing weights."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_MINOR",
+  "reason": "Assuming step/model exist when train_config is present raises KeyError for other layouts, a robustness gap."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_MINOR",
+  "reason": "Non-dict payloads like training_args.bin raise TypeError at line 30 and missing step raises KeyError, though the claimed silent optimizer merge would actually crash in tensor.to."
+ },
+ {
+  "id": "R07",
+  "verdict": "NOT_A_BUG",
+  "reason": "snapshot_download returns an existing local snapshot folder, and no failing case is shown for a nonexistent directory."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_BUG",
+  "reason": "torch.load(weights_only=False) allows arbitrary code execution from untrusted checkpoints supplied via --repo or --local."
+ },
+ {
+  "id": "R09",
+  "verdict": "REAL_BUG",
+  "reason": "weights_only=False plus the new pickle-based *.pt/*.pth/*.bin patterns runs code from any hub repo on the merge host."
+ },
+ {
+  "id": "R10",
+  "verdict": "REAL_MINOR",
+  "reason": "Missing step or learning_rate makes the log.info on line 32 raise and abort the merge, only for checkpoints deviating from the expected format."
+ },
+ {
+  "id": "R11",
+  "verdict": "REAL_BUG",
+  "reason": "torch.load with weights_only=False unpickles arbitrary objects from --local or --repo checkpoints, allowing code execution."
+ }
+]

@@ -1,0 +1,13 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Lines 34 and 41 log 'product updated'/'product deleted' unconditionally, even when rows[0] is undefined or rowCount is 0, so the log can claim a change that did not happen; low impact."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Line 23 only checks for a non-negative integer, while service.ts line 54 casts to ::int[], so a value above 2147483647 makes Postgres reject the whole statement instead of returning a 400; only for unrealistically large prices."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "The regex is case-insensitive but the Map at line 26 keys on the raw string, so upper- and lowercase forms of the same uuid give two rows in unnest and UPDATE ... FROM applies an unspecified one, breaking 'last wins'; requires unusual mixed-case duplicates."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "No upper bound at line 23 means a value above 2^31-1 fails the $2::int[] cast and the route only maps BulkPriceError to 400, so the batch fails with a DB error; unlikely input."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "Validation at lines 23-25 has no maximum while the query casts to int[], so an out-of-range value passes validation and fails in Postgres; unlikely input with whole-batch failure."},
+  {"id": "R06", "verdict": "REAL_BUG", "reason": "bulkUpdatePrices (lines 45-60) updates the DB without calling invalidateMany (added but unused and not imported), so getProduct serves the old cached price for up to 3600s after a bulk update."},
+  {"id": "R07", "verdict": "NOT_A_BUG", "reason": "Whether a rethrown error in an async handler hangs depends on the Express version, which the diff does not show, and the existing async handlers in the file use the same pattern; the claim is conditional speculation."},
+  {"id": "R08", "verdict": "REAL_MINOR", "reason": "Dedup at line 26 compares raw strings although the UUID regex is case-insensitive, so case-variant duplicates become the same uuid in the UPDATE ... FROM and an arbitrary price is applied; needs unusual mixed-case input."},
+  {"id": "R09", "verdict": "REAL_BUG", "reason": "bulkUpdatePrices never invalidates the cache and invalidateMany is unused, so already cached products keep returning the old priceCents for up to an hour."},
+  {"id": "R10", "verdict": "REAL_BUG", "reason": "bulkUpdatePrices writes prices to the DB without invalidating cached products, so getProduct returns stale prices until the 3600s TTL expires; invalidateMany exists but is not imported or called."},
+  {"id": "R11", "verdict": "REAL_BUG", "reason": "bulkUpdatePrices never calls invalidateMany(ids) after the query, so cached products keep their old price for one hour after a bulk update."}
+]

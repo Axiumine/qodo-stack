@@ -1,0 +1,30 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        tracking/client.py
+      issue_header: |
+        Missing Timeout
+      issue_content: |
+        `post_status` calls `requests.post` without a `timeout`, and `requests` has no default timeout. If the CRM gateway accepts the connection but never answers, `push_status_to_crm` blocks its Celery worker process indefinitely. Enough stuck tasks can exhaust the worker pool. This PR adds `TIMEOUT` to `get_status` for exactly this reason but leaves the new CRM call without one. `test_post_status_sends_the_status_to_the_crm` cannot catch it, because `fake_post` accepts `**kwargs` and never checks for `timeout`.
+      start_line: 29
+      end_line: 33
+      existing_code: |2
+            response = requests.post(
+                f"{settings.CRM_URL}/shipments/{quote(reference, safe='')}/status",
+                json={"status": status},
+                headers={"Authorization": f"Bearer {settings.CRM_TOKEN}"},
+            )
+      improved_code: |2
+            response = requests.post(
+                f"{settings.CRM_URL}/shipments/{quote(reference, safe='')}/status",
+                json={"status": status},
+                headers={"Authorization": f"Bearer {settings.CRM_TOKEN}"},
+                timeout=TIMEOUT,
+            )
+  security_concerns: |
+    No
+```

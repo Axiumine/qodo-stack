@@ -1,0 +1,44 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        file_download.php
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The PR deletes the Content-Type neutralization for downloaded attachments (`text/*` forced to `text/plain`, every other non-inline, non-audio/video type forced to `application/octet-stream`). Only the `Content-Disposition` flag is now touched, and only for the short `$t_mime_force_attachment` list. Any other uploaded type is now served with its own MIME type, for example `text/xml`, `application/xhtml+xml` or `text/javascript`. If such a file is delivered inline, which depends on the `$t_show_inline` value set earlier in the script and not visible here, the browser renders or executes it from the tracker's origin. A user who can upload an attachment to an issue can then run script in other users' sessions (stored XSS). Restore the Content-Type override for types that are not in the force-inline list.
+      start_line: 209
+      end_line: 211
+      existing_code: |
+        } else if( in_array( $t_mime_type, $t_mime_force_attachment ) ) {
+        	$t_show_inline = false;
+        }
+      improved_code: |
+        } else {
+        	$t_show_inline = $t_show_inline && !in_array( $t_mime_type, $t_mime_force_attachment );
+        	$t_type = explode( '/', $t_mime_type )[0];
+        	if( $t_type == 'text' ) {
+        		$t_content_type = 'text/plain';
+        	} elseif( !in_array( $t_type, ['audio', 'video'] ) ) {
+        		$t_content_type = 'application/octet-stream';
+        	}
+        }
+    - relevant_file: |
+        file_download.php
+      issue_header: |
+        Security Regression
+      issue_content: |
+        `application/javascript` is dropped from `$t_mime_force_attachment` with no replacement. Uploaded JavaScript files are no longer forced to download, and together with the removed Content-Type override they are served as `application/javascript`. This weakens the existing defense against script content being delivered inline from the tracker's origin. Keep the entry in the force-attachment list.
+      start_line: 198
+      end_line: 198
+      existing_code: |
+        	'application/x-shockwave-flash',
+      improved_code: |
+        	'application/x-shockwave-flash',
+        	'application/javascript',
+  security_concerns: |
+    Stored XSS via attachment download: the Content-Type sanitization in `file_download.php` is removed, so user-uploaded files of types such as `text/xml`, `application/xhtml+xml` or `text/javascript` are served with their original MIME type instead of `text/plain` or `application/octet-stream`. When one of them is delivered inline, an attacker who can upload an attachment can run script in a victim's session. `application/javascript` was also removed from the force-attachment list.
+```

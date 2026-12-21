@@ -1,0 +1,30 @@
+# Grafana datasource provisioning: Qodo's database (request log, model events, reviews) in PostgreSQL.
+# Installed on the Grafana host as /etc/grafana/provisioning/datasources/qodo-pg.yaml (root:grafana 0640); Grafana reads
+# datasource files at start only. The dashboard dashboards/qodo.json refers to it by uid qodo-pg. create-qodo-db.sh fills in the marks between @ signs from rollout/site.env.
+# No secret in this file. Two files must exist next to it:
+#   /etc/grafana/secrets/qodo-pg.pass     password of the reader login (root:grafana 0640)
+#   /etc/grafana/secrets/qodo-pg-ca.crt   the pinned PostgreSQL node certificates (public, root:grafana 0644)
+apiVersion: 1
+datasources:
+  - name: Qodo (PostgreSQL)
+    uid: qodo-pg
+    type: grafana-postgresql-datasource
+    access: proxy
+    orgId: 1
+    url: "@QODO_PG_ADDR@:@PG_PORT@"
+    user: grafana_qodo_read
+    database: "@PG_DB@"
+    isDefault: false
+    editable: false
+    jsonData:
+      sslmode: "@PG_SSLMODE@"
+      tlsConfigurationMethod: file-path
+@GRAFANA_CA_LINE@
+      postgresVersion: 1800
+      timescaledb: false
+      maxOpenConns: 4
+      maxIdleConns: 2
+      maxIdleConnsAuto: false
+      connMaxLifetime: 14400
+    secureJsonData:
+      password: $__file{/etc/grafana/secrets/qodo-pg.pass}

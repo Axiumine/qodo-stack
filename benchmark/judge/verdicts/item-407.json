@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`buckets.find` at usage.ts line 58 runs for every row, so the cost is rows times days, which is only noticeable for very long ranges."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "usage.ts line 39 advances by a fixed 24 hours instead of to the next local midnight, so after a clock change the buckets are shifted by an hour and a day can appear twice."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "`zoneOffsetMs` subtracts the instant truncated to whole seconds from the wall clock time read as UTC, which is the correct offset, and the tests confirm it."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "`parseRange` has no maximum span, so a signed-in customer can request decades of buckets and all of their own rows, which is heavy but limited to their own data."}
+]

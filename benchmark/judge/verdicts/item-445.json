@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "With an invalid Date both comparisons at period.ts line 30 are false, so `prorateCents` returns NaN instead of throwing, which needs an invalid input and is stopped later by `assertCents`."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "DOMException inherits from Error.prototype, so `error instanceof Error` at psp.ts line 37 is true for the TimeoutError of AbortSignal.timeout."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "`AbortSignal.timeout()` aborts with an exception named 'TimeoutError', not 'AbortError', so the check at psp.ts line 37 matches."}
+]

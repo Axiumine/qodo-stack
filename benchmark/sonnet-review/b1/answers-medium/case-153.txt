@@ -1,0 +1,43 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/serena/dashboard.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The `before_request` hook that checked `request.host` against `127.0.0.1:{port}` and `localhost:{port}` was removed, and the PR description doesn't mention it. That check was the only protection against DNS rebinding. Without it, a malicious web page can rebind its hostname to 127.0.0.1 and use the victim's browser to call the dashboard API. The dashboard exposes project, config and log data, and it may also expose shutdown or other state-changing endpoints. If `host` is a non-loopback address, any Host header is now accepted as well. Restore the check unless the removal is intentional and replaced by another protection.
+      start_line: 779
+      end_line: 779
+      existing_code: |
+        self._app.run(host=host, port=port, debug=False, use_reloader=False, threaded=True)
+      improved_code: |
+        @self._app.before_request
+        def check_host() -> None:
+            allowed = {f"127.0.0.1:{port}", f"localhost:{port}"}
+            if request.host not in allowed:
+                abort(403)
+
+        self._app.run(host=host, port=port, debug=False, use_reloader=False, threaded=True)
+    - relevant_file: |
+        src/serena/project.py
+      issue_header: |
+        Ignore Bypass
+      issue_content: |
+        `_is_ignored_relative_path` now returns `False` for a path that does not exist, and `validate_relative_path` is documented to allow such paths. A path that matches an ignore pattern (for example `.git/...`, `node_modules/...` or a gitignored file) is therefore treated as not ignored whenever it doesn't exist yet. With `require_not_ignored=True`, editing or creating tools can then write new files into ignored locations, which was previously rejected with `FileNotFoundError`. The pattern match could still be applied to non-existent paths, and the existence check could be limited to the file-type and source-file logic that needs the filesystem.
+      start_line: 210
+      end_line: 212
+    - relevant_file: |
+        src/serena/project.py
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        The `FileNotFoundError` contract was removed. Callers of `validate_relative_path` or `is_ignored_path` may have relied on it to reject missing paths, for example read, search or list tools that only meant to handle existing files. They now get a successful validation and fail later with a different error, or silently treat a missing path as valid. The PR shows no updated callers or tests for this.
+      start_line: 286
+      end_line: 292
+  security_concerns: |
+    DNS rebinding / missing host validation: the `check_host` `before_request` guard on the local dashboard is removed, so the Flask server accepts requests with any `Host` header. A malicious website can rebind its domain to 127.0.0.1 and read from or call the local dashboard API from the user's browser. Also, non-existent paths are no longer subject to ignore-pattern checks, which could let tools create files in ignored directories.
+```

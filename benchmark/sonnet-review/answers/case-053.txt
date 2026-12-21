@@ -1,0 +1,25 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        cherrypy/lib/sessions.py
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        The check that kept the session file path inside `storage_path` was removed from `FileSession._get_file_path`. `self.id` can come from the client's session cookie, so an id containing `../` segments can resolve to a file outside the session directory, which the file session operations would then act on.
+      start_line: 263
+      end_line: 263
+      existing_code: |
+        return os.path.join(self.storage_path, self.SESSION_PREFIX + self.id)
+      improved_code: |
+        f = os.path.join(self.storage_path, self.SESSION_PREFIX + self.id)
+        root = os.path.join(os.path.abspath(self.storage_path), '')
+        if not os.path.abspath(f).startswith(root):
+            raise cherrypy.HTTPError(400, "Invalid session id in cookie.")
+        return f
+  security_concerns: |
+    Path traversal: `FileSession._get_file_path` no longer validates that the path built from the session id stays within `storage_path`. A crafted session cookie such as one containing `/../../` sequences could make the server read, write or delete files outside the session directory. If session files are deserialized with pickle and an attacker can place content at a reachable path, this could escalate to remote code execution.
+```

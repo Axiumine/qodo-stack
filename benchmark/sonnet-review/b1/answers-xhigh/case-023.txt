@@ -1,0 +1,67 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        docker-mongodb/up.sh
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The wait loop only succeeds if `db1` itself is the writable primary. That holds on the very first run (db1 runs `rs.initiate()`), but after any restart (`./down.sh` then `./up.sh`, a host reboot, a stepdown) `db2` or `db3` can win the election. A healthy primary then exists, yet the loop times out after about two minutes and exits 1 with "no primary was elected". The message also tells the user to run `./down.sh --purge`, which wipes good data. This breaks the "safe to re-run" promise in the common stop/start flow. Check that any member is primary instead of testing `db1` only.
+      start_line: 148
+      end_line: 148
+      existing_code: |
+        	if echo 'db.hello().isWritablePrimary' | run_local db1 27017 2> /dev/null | grep -q true; then
+      improved_code: |
+        	if echo 'db.hello().primary' | run_local db1 27017 2> /dev/null | grep -Eq 'db[123]:[0-9]+'; then
+    - relevant_file: |
+        docker-mongodb/up.sh
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        In mongosh, `db.auth()` resolves to `{ ok: 1 }`, not the legacy-shell `1`, so `admin.auth(U, P) === 1` is always false even when the credentials are valid. On any re-run (or a retry after a failure that happened after root was created) the script falls into the `else` branch and calls `createUser` for a root user that already exists. That fails with a duplicate-user error instead of printing `root:exists`, and may abort the script under `set -e`/`pipefail` before the provisioning pass runs. The script's "safe to re-run" behaviour does not hold.
+      start_line: 170
+      end_line: 170
+      existing_code: |
+        	authed = admin.auth(U, P) === 1
+      improved_code: |
+        	authed = admin.auth(U, P).ok === 1
+    - relevant_file: |
+        docker-mongodb/up.sh
+      issue_header: |
+        Broken --help
+      issue_content: |
+        The script does `cd "$(dirname "$0")"` before parsing arguments, then `--help` runs `sed` on `$0`. When the script is started with a relative path from another directory (for example `docker-mongodb/up.sh --help` from the repo root), `$0` no longer resolves after the `cd`. `sed` fails with "No such file or directory" and `set -e` exits non-zero instead of printing the usage. Use the basename, which is valid after the `cd`.
+      start_line: 22
+      end_line: 22
+      existing_code: |
+        			sed -n '2,12p' "$0"
+      improved_code: |
+        			sed -n '2,12p' "$(basename "$0")"
+    - relevant_file: |
+        docker-mongodb/down.sh
+      issue_header: |
+        Broken --help
+      issue_content: |
+        Same problem as in `up.sh`: the script has already done `cd "$(dirname "$0")"`, so `sed` on `$0` cannot find the file when the script is invoked by a relative path from another directory (for example `docker-mongodb/down.sh --help` from the repo root). The usage text is not printed and the script exits with a `sed` error.
+      start_line: 28
+      end_line: 28
+      existing_code: |
+        			sed -n '2,8p' "$0"
+      improved_code: |
+        			sed -n '2,8p' "$(basename "$0")"
+    - relevant_file: |
+        docker-mongodb/up.sh
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The `! -f` guard combined with `openssl ... > file` can leave a bad secret behind permanently. The shell creates the empty file before `openssl` runs, so if `openssl` is missing or fails, `set -e` aborts and the empty `secrets/mongo-keyfile` stays. The next run sees the file, skips generation, and bakes an empty keyfile into the image, so mongod refuses to start. The same pattern applies to `secrets/csfle-master-key`, where an empty key would be picked up silently. Use a non-empty check (`-s`) so an empty leftover is regenerated.
+      start_line: 75
+      end_line: 75
+      existing_code: |
+        if [ ! -f secrets/mongo-keyfile ]; then
+      improved_code: |
+        if [ ! -s secrets/mongo-keyfile ]; then
+  security_concerns: |
+    No

@@ -1,0 +1,33 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/notes/repository.ts
+      issue_header: |
+        Cross-tenant data modification
+      issue_content: |
+        `archiveNotes` receives `tenantId` but the `UPDATE` never filters on it. It only matches `id = ANY($1)`. Any authenticated tenant can POST `/notes/archive` with note ids belonging to another tenant and archive them. This is an IDOR. The note ids are UUIDs, so they are hard to guess, but they are not secret, and every other query in this file scopes by `tenant_id`. The `tenantId` is only used in the log line, and the returned ids include the other tenant's notes.
+      start_line: 102
+      end_line: 108
+      existing_code: |
+        const rows = await db.query<{ id: string }>(
+            `UPDATE notes
+                SET archived_at = now()
+              WHERE id = ANY($1::uuid[]) AND archived_at IS NULL
+              RETURNING id`,
+            [ids],
+          )
+      improved_code: |
+        const rows = await db.query<{ id: string }>(
+            `UPDATE notes
+                SET archived_at = now()
+              WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND archived_at IS NULL
+              RETURNING id`,
+            [tenantId, ids],
+          )
+  security_concerns: |
+    Broken access control: `archiveNotes` updates notes by id without a `tenant_id` condition, so a tenant can archive another tenant's notes by submitting their ids to `POST /notes/archive`.
+```

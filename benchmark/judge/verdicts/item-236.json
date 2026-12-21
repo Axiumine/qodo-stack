@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "For a function that returns one scalar column, PostgreSQL names the column after the table alias, so b resolves in the CTE at report.ts lines 30-37."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "usageReport awaits three independent queries one after another at lines 62-64, which adds a little avoidable latency."}
+]

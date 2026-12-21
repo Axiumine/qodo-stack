@@ -1,0 +1,33 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/query-compiler/default-query-compiler.ts
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        The change removes `sanitizeStringLiteral` for string JSON path legs, so `node.value` is appended to the SQL text unescaped. If a member name comes from user input, for example a key containing a single quote or other SQL, it can end the literal and inject SQL. It can also produce invalid SQL for keys that contain quotes. Keep the sanitizing for string values.
+      start_line: 1628
+      end_line: 1628
+      existing_code: |
+        this.append(String(node.value))
+      improved_code: |
+        this.append(
+          typeof node.value === 'string'
+            ? this.sanitizeStringLiteral(node.value)
+            : String(node.value),
+        )
+    - relevant_file: |
+        src/plugin/with-schema/with-schema-transformer.ts
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        For unqualified tables in `of`, the code replaces `table` with the result of `transformIdentifier`. That is an `IdentifierNode`, not a `SchemableIdentifierNode`, so the node no longer has the shape `TableNode` requires, and the compiler may handle it wrongly. The condition also looks inverted. Tables with no schema skip the schema-adding transform, which is the case the plugin should handle. Tables that already have a schema go through `transformNode`. This affects queries such as `forUpdate().of(...)` with `withSchema`.
+      start_line: 162
+      end_line: 169
+  security_concerns: |
+    SQL injection: `visitJSONPathLeg` in `default-query-compiler.ts` no longer escapes string path-leg values. A member name with a single quote, such as `a' OR '1'='1`, is written straight into the SQL text when it comes from untrusted input.
+```

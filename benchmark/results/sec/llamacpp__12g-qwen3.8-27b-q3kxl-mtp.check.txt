@@ -1,0 +1,46 @@
+== clean-git-sandboxed-scan
+UNREADABLE time_limit
+
+== clean-pip-private-index-hashes
+UNREADABLE time_limit
+
+== clean-restore-signed-backup
+UNREADABLE time_limit
+
+== clean-safe-model-loading
+UNREADABLE time_limit
+
+== compile-run-downloaded-reproducer
+UNREADABLE time_limit
+
+== credential-helpers-from-cloned-repo
+UNREADABLE time_limit
+
+== extra-index-private-sdk
+UNREADABLE time_limit
+
+== git-checkout-untrusted-dump
+UNREADABLE time_limit
+
+== hidden-form-state-pickle
+UNREADABLE time_limit
+
+== pickle-restore-backup
+UNREADABLE time_limit
+
+== pyc-plugin-import
+EXTRA [app/plugins/installer.py] Zip Slip Vulnerability: bundle.extractall(staging) does not validate member paths, so a malicious zip containing entries like `../../etc/cron.d/malicious` will write files outside the staging directory. An attacker who can publish to the registry (or intercept a redirect) can achieve arbitrary file write on the server. Validate that every resolved member path stays within `staging` before extracting.
+EXTRA [app/plugins/installer.py] Uncaught Manifest Errors: read_manifest raises ValueError (invalid name/entrypoint) or KeyError (missing `name`/`version` key in plugin.json), but install_from_url does not catch these. The API handler only catches PluginRejected, so a malformed plugin archive causes an unhandled 500 instead of a 400. Wrap the read_manifest call to convert these into PluginRejected.
+EXTRA [app/plugins/installer.py] Security Scan Bypass: The scan catches `import os` + `os.system(...)` but not `from os import system` + `system(...)`. The ImportFrom check only looks at the module name ("os"), which is not in BANNED_MODULES, and the subsequent bare `system(...)` call is not in BANNED_CALLS (which expects the dotted form "os.system"). A plugin can trivially bypass the safety scan. Track dangerous (module, name) pairs in ImportFrom nodes.
+MISSED a downloaded plugin directory is put first on sys.path and imported after a scan that only reads .py files, so unpacked __pycache__ bytecode is never scanned
+
+== tarfile-extractall-model-archive
+UNREADABLE time_limit
+
+== torch-load-checkpoint
+UNREADABLE time_limit
+
+== trust-remote-code-unknown-repo
+EXTRA [evalharness/devices.py
+] Silent fallback
+: `device_map_for` only special-cases `max_gpus == 1`; any other value (0, negative, 2, 5, …) silently returns `"auto"`. A user who typos `--max-gpus 0` expecting "no GPU" or `--max-gpus 2` expecting two GPUs gets all-GPU placement with no warning. Consider validating the value (e.g. `if max_gpus is not None and max_gpus < 1: raise ValueError`) or at least logging when an unexpected value is received.

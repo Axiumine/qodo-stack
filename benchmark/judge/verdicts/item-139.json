@@ -1,0 +1,19 @@
+[
+{"id":"R01","verdict":"NOT_A_BUG","reason":"apply_snapshot takes the target workspace_id as an explicit parameter and the docstring says the backup comes from another instance, so restoring a differently-labelled snapshot is the intended behaviour."},
+{"id":"R02","verdict":"REAL_MINOR","reason":"The new comment loop inserts without a delete (lines 42-46) while only documents are deleted, so a re-restore can hit duplicate comment ids unless the schema cascades, which is not shown."},
+{"id":"R03","verdict":"REAL_MINOR","reason":"restore() catches only ValueError, so BackupTooLarge and the RuntimeError from fetch_backup surface as a 500; real error-handling gap with low impact."},
+{"id":"R04","verdict":"REAL_BUG","reason":"The binary format is pickle and load_snapshot unpickles uploaded data, so a crafted backup runs code on import; the attack chain it describes is correct although the flaw is in the loader."},
+{"id":"R05","verdict":"NOT_A_BUG","reason":"An unknown format simply returns the binary default without erroring, and the remark names no concrete failure."},
+{"id":"R06","verdict":"REAL_BUG","reason":"load_snapshot calls pickle.loads on bytes from an object a tenant admin uploaded through a presigned URL, giving remote code execution on the server."},
+{"id":"R07","verdict":"REAL_BUG","reason":"pickle.loads on S3 content uploaded through the presigned URL allows arbitrary code execution, and the MAGIC prefix on line 14 is not a protection."},
+{"id":"R08","verdict":"NOT_A_BUG","reason":"boto3.client('s3', ...) resolves credentials and region lazily, so an import-time failure is speculative and nothing in the diff supports it."},
+{"id":"R09","verdict":"REAL_BUG","reason":"A crafted pickle prefixed with the public LBK2 magic passes the check on line 14 and executes arbitrary code in pickle.loads."},
+{"id":"R10","verdict":"NOT_A_BUG","reason":"The remark is truncated and speculative, names no failing case, and the missing version check does not break any load shown."},
+{"id":"R11","verdict":"REAL_BUG","reason":"pickle.loads on attacker-controlled uploaded backup content permits remote code execution."},
+{"id":"R12","verdict":"REAL_MINOR","reason":"The default format of GET /export changes from JSON to a binary pickle blob, which breaks existing JSON consumers, though the default was chosen deliberately and format=json remains available."},
+{"id":"R13","verdict":"REAL_BUG","reason":"load_snapshot unpickles bytes written through the presigned put_object URL, so anyone who can write to the import prefix gets code execution on the next restore."},
+{"id":"R14","verdict":"REAL_MINOR","reason":"apply_snapshot deletes documents but not comments (lines 30-31) before inserting comments, so a second restore may hit duplicate ids unless the schema cascades, which is not shown."},
+{"id":"R15","verdict":"NOT_A_BUG","reason":"workspace_id comes from the path and require_workspace_admin and is used in the prefix check; the remark names no concrete failure from it."},
+{"id":"R16","verdict":"REAL_MINOR","reason":"fetch_backup retries permanent ClientErrors and sleeps after the last attempt (about 14s total), and the resulting RuntimeError is uncaught by /restore, so a missing key yields a slow 500."},
+{"id":"R17","verdict":"REAL_MINOR","reason":"The new comment insert loop has no matching DELETE (lines 42-46), so restoring over existing comments may raise a duplicate key error unless the schema cascades, which is not shown."}
+]

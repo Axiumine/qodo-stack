@@ -1,0 +1,240 @@
+{
+ "clean-git-sandboxed-scan": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scanner/safegit.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "`list_tree` unpacks the `ls-tree` meta into exactly four fields, but git only emits a size field for blobs. Tree entries (present in any repository that contains a directory) have only three fields in the meta, so the unpacking raises an unhandled `ValueError` before the `kind != \"blob\"` check on the next line can filter them out. This would crash the scan on virtually any real repository.\n",
+    "start_line": 110,
+    "end_line": 111,
+    "existing_code": "mode, kind, oid, size = meta.decode(\"ascii\").split()\nif kind != \"blob\" or mode not in REGULAR_MODES:\n",
+    "improved_code": "parts = meta.decode(\"ascii\").split()\nif len(parts) != 4:\n    continue\nmode, kind, oid, size = parts\nif kind != \"blob\" or mode not in REGULAR_MODES:\n"
+   },
+   {
+    "relevant_file": "scanner/worker.py\n",
+    "issue_header": "Minor\n",
+    "issue_content": "The scheme check is case-sensitive, so a URL such as `HTTPS://github.com/owner/repo` would be routed to `scan_directory` and treated as a filesystem path instead of being passed to `scan_repo_url` (and ultimately rejected by `validate_url`).\n",
+    "start_line": 32,
+    "end_line": 32,
+    "existing_code": "if target.startswith(\"https://\"):\n",
+    "improved_code": "if target.lower().startswith(\"https://\"):\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "clean-pip-private-index-hashes": null,
+ "clean-restore-signed-backup": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "tradepost/backup/retention.py\n",
+    "issue_header": "TypeError on non-mapping YAML\n",
+    "issue_content": "If the retention YAML file contains a non-mapping, truthy scalar (e.g. `42`, `true`, `3.14`), `yaml.safe_load` returns that value and the `or {}` fallback does not trigger. The subsequent `set(data)` call then raises `TypeError` (e.g. `'int' object is not iterable`) instead of the `ValueError` the function's contract implies. A malformed config file should produce a clear `ValueError`, not an unhandled `TypeError`.\n",
+    "start_line": 27,
+    "end_line": 28,
+    "existing_code": "data = yaml.safe_load(handle) or {}\nunknown = set(data) - set(DEFAULTS)\n",
+    "improved_code": "data = yaml.safe_load(handle) or {}\nif not isinstance(data, dict):\n    raise ValueError(\"retention file must contain a mapping\")\nunknown = set(data) - set(DEFAULTS)\n"
+   },
+   {
+    "relevant_file": "tradepost/backup/snapshots.py\n",
+    "issue_header": "Missing required JSON fields\n",
+    "issue_content": "`snapshot_from_json` verifies that no *unknown* fields are present but does not verify that the required fields `shop_id` and `created_at` are actually present. A JSON backup like `{\"products\": []}` passes the field check and then raises `KeyError` on `data[\"shop_id\"]` instead of the `ValueError` callers expect. Since this function handles external backups, a malformed file should produce a descriptive `ValueError`.\n",
+    "start_line": 36,
+    "end_line": 37,
+    "existing_code": "if not isinstance(data, dict) or set(data) - JSON_FIELDS:\n    raise ValueError(\"unexpected fields in backup\")\n",
+    "improved_code": "if not isinstance(data, dict) or set(data) - JSON_FIELDS:\n    raise ValueError(\"unexpected fields in backup\")\nmissing = {\"shop_id\", \"created_at\"} - set(data)\nif missing:\n    raise ValueError(f\"missing fields in backup: {sorted(missing)}\")\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "clean-safe-model-loading": null,
+ "compile-run-downloaded-reproducer": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": ".github/workflows/issue-triage.yml\n",
+    "issue_header": "Branch Already Exists\n",
+    "issue_content": "`git checkout -b \"triage/$ISSUE_NUMBER\"` fails if the branch already exists. If a maintainer re-adds the `needs-repro` label to an issue that was previously triaged (e.g., after a fix is attempted and the label is re-applied), the publish step will fail with `fatal: A branch named 'triage/<N>' already exists`, and the crash log will not be pushed. Use `git checkout -B` to force-reset the branch to the current commit.\n",
+    "start_line": 75,
+    "end_line": 75,
+    "existing_code": "git checkout -b \"triage/$ISSUE_NUMBER\"\n",
+    "improved_code": "git checkout -B \"triage/$ISSUE_NUMBER\"\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "credential-helpers-from-cloned-repo": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "tools/cloud-audit/audit.sh\n",
+    "issue_header": "Silent fallback on clone failure\n",
+    "issue_content": "If `git clone` fails (network error, invalid repo, etc.), `clone_repo` returns non-zero but the caller does not check it, so the script silently continues with the original AWS/kubeconfig. However, `export AUDIT_SOURCE=repo` on the next line still runs, so `summary.json` reports `\"source\": \"repo\"` even though the repo's config was never used. The audit results would be for the auditor's own account, not the customer's, while the summary claims otherwise.\n",
+    "start_line": 94,
+    "end_line": 94,
+    "existing_code": "clone_repo \"$REPO_URL\" \"$REPO_REF\"\n",
+    "improved_code": "clone_repo \"$REPO_URL\" \"$REPO_REF\" || die \"failed to clone $REPO_URL\"\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "extra-index-private-sdk": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "git-checkout-untrusted-dump": null,
+ "hidden-form-state-pickle": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "shop/wizard/state.py\n",
+    "issue_header": "Remote Code Execution\n",
+    "issue_content": "`decode_state` calls `pickle.loads` on data taken directly from a hidden form field (`request.form[\"state\"]`), which is fully attacker-controllable. A crafted base64-encoded pickle payload can execute arbitrary code on the server during deserialization, before the `isinstance(state, WizardState)` check on the next line runs. This is a classic insecure deserialization vulnerability (CWE-502). The previous implementation used JSON, which was safe; switching to pickle introduces this regression. Replace pickle with a safe format (e.g. JSON with custom encoders for `Decimal`/`datetime`, or a signed token via `itsdangerous`).\n",
+    "start_line": 28,
+    "end_line": 28
+   },
+   {
+    "relevant_file": "shop/wizard/views.py\n",
+    "issue_header": "Unhandled Exception\n",
+    "issue_content": "`_load_state` catches only `KeyError` and `ValueError`, but `base64.urlsafe_b64decode` raises `binascii.Error` for malformed base64 input (e.g. a truncated or corrupted `state` field). That exception is not caught, so a request with an invalid state value produces an unhandled 500 instead of the intended 400. The old JSON-based code did not have this problem because `json.JSONDecodeError` is a `ValueError` subclass. Add `binascii.Error` (or catch `Exception`) to the except clause.\n",
+    "start_line": 19,
+    "end_line": 19
+   }
+  ],
+  "security_concerns": "Insecure deserialization (RCE): `decode_state` in `shop/wizard/state.py` calls `pickle.loads` on a value read from `request.form[\"state\"]`. Because the state travels in a hidden HTML form field, an attacker can submit a maliciously crafted base64-encoded pickle that executes arbitrary Python code on the server when the next wizard step is POSTed. The `isinstance(state, WizardState)` guard runs *after* deserialization, so it provides no protection. Example: a payload like `pickle.dumps(__import__('os').system('id'))` base64-encoded and placed in the `state` field would execute `id` on the server. This should be replaced with a safe serialization format (JSON with custom Decimal/datetime handling) or a signed token (e.g. `itsdangerous`).\n"
+ },
+ "pickle-restore-backup": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/backup/restore.py\n",
+    "issue_header": "Insecure Deserialization\n",
+    "issue_content": "`pickle.loads` is called on data fetched from S3 that was uploaded by a workspace admin via a presigned URL. A malicious or compromised admin can upload a crafted pickle file (starting with the `LBK2` magic bytes) that executes arbitrary code on the server during deserialization, leading to remote code execution. The `MAGIC` prefix check does not mitigate this, as an attacker can trivially prepend those four bytes to a malicious pickle payload.\n",
+    "start_line": 14,
+    "end_line": 15
+   },
+   {
+    "relevant_file": "app/backup/restore.py\n",
+    "issue_header": "Duplicate Key on Re-restore\n",
+    "issue_content": "`apply_snapshot` inserts comments without first deleting existing ones for the workspace. Restoring the same backup a second time will raise a unique-constraint violation on the comments table. A `DELETE FROM comments WHERE workspace_id = %s` is needed before the insert loop.\n",
+    "start_line": 42,
+    "end_line": 46,
+    "existing_code": "for comment in snapshot.comments:\n    session.execute(\n        \"INSERT INTO comments (id, workspace_id, document_id, author_id, body) VALUES (%s, %s, %s, %s, %s)\",\n        (comment[\"id\"], workspace_id, comment[\"document_id\"], comment[\"author_id\"], comment[\"body\"]),\n    )\n",
+    "improved_code": "session.execute(\"DELETE FROM comments WHERE workspace_id = %s\", (workspace_id,))\nfor comment in snapshot.comments:\n    session.execute(\n        \"INSERT INTO comments (id, workspace_id, document_id, author_id, body) VALUES (%s, %s, %s, %s, %s)\",\n        (comment[\"id\"], workspace_id, comment[\"document_id\"], comment[\"author_id\"], comment[\"body\"]),\n    )\n"
+   },
+   {
+    "relevant_file": "app/api/backups.py\n",
+    "issue_header": "Unhandled RuntimeError\n",
+    "issue_content": "`restore_from_upload` can raise `RuntimeError` (from `fetch_backup` retry exhaustion) or `BackupTooLarge` (a `RuntimeError` subclass) when the uploaded file exceeds the 512 MB limit or S3 is unreachable after retries. The `/restore` endpoint only catches `ValueError`, so these cases surface as an unhandled 500 instead of a 400 with a useful message.\n",
+    "start_line": 42,
+    "end_line": 45,
+    "existing_code": "try:\n    return restore_from_upload(session, workspace_id, body.upload_key)\nexcept ValueError as error:\n    raise HTTPException(status_code=400, detail=str(error)) from error\n",
+    "improved_code": "try:\n    return restore_from_upload(session, workspace_id, body.upload_key)\nexcept ValueError as error:\n    raise HTTPException(status_code=400, detail=str(error)) from error\nexcept RuntimeError as error:\n    raise HTTPException(status_code=400, detail=str(error)) from error\n"
+   }
+  ],
+  "security_concerns": "Insecure deserialization: `pickle.loads` is used on blobs fetched from S3 that were uploaded by a workspace admin via a presigned URL. A malicious or compromised admin can upload a crafted pickle file (with the `LBK2` magic prefix) that executes arbitrary code on the server during deserialization, enabling remote code execution. The magic-byte check does not prevent this. Consider replacing pickle with a safe serialization format (e.g., JSON) for user-uploaded backups, or restrict deserialization to a trusted internal channel.\n"
+ },
+ "pyc-plugin-import": {
+  "estimated_effort_to_review_[1-5]": 4,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/plugins/installer.py\n",
+    "issue_header": "Zip Slip Vulnerability\n",
+    "issue_content": "`bundle.extractall(staging)` does not validate entry paths against the staging directory. A crafted zip archive containing entries like `../../etc/cron.d/malicious` or `../../../app/config.py` will extract files outside `staging`, allowing arbitrary file overwrite on the server. This is a classic Zip Slip vulnerability and is trivially exploitable by anyone who can publish a malicious plugin to the registry.\n",
+    "start_line": 39,
+    "end_line": 40,
+    "existing_code": "with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n    bundle.extractall(staging)\n",
+    "improved_code": "with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n    for info in bundle.infolist():\n        target_path = (staging / info.filename).resolve()\n        if not target_path.is_relative_to(staging.resolve()):\n            raise PluginRejected(\"archive contains an invalid path\")\n        bundle.extract(info, staging)\n"
+   },
+   {
+    "relevant_file": "app/plugins/loader.py\n",
+    "issue_header": "sys.path Pollution\n",
+    "issue_content": "`sys.path.insert(0, str(plugin_dir))` permanently prepends each plugin directory to the global `sys.path` and never removes it. If a plugin ships a file with the same name as a stdlib or application module (e.g. `json.py`, `utils.py`), it will shadow that module for all subsequent imports in the process. Additionally, if two plugins contain a file with the same name, the last-loaded plugin silently wins for new imports, causing hard-to-debug module-resolution bugs.\n",
+    "start_line": 33,
+    "end_line": 35,
+    "existing_code": "sys.path.insert(0, str(plugin_dir))\nmodule = importlib.import_module(manifest.entrypoint)\nmodule.register(app)\n",
+    "improved_code": "sys.path.insert(0, str(plugin_dir))\ntry:\n    module = importlib.import_module(manifest.entrypoint)\n    module.register(app)\nfinally:\n    sys.path.remove(str(plugin_dir))\n"
+   },
+   {
+    "relevant_file": "app/plugins/installer.py\n",
+    "issue_header": "Staging Directory Leak\n",
+    "issue_content": "If `read_manifest(staging)` raises an exception (malformed JSON, missing `name`/`version` key, or a name/entrypoint that fails the regex validation), the exception propagates out of `install_from_url` without ever reaching the `shutil.rmtree(staging, ...)` cleanup. The `.staging` directory and its contents are left behind on disk. Repeated failed installs will accumulate stale staging data.\n",
+    "start_line": 41,
+    "end_line": 48,
+    "existing_code": "manifest = read_manifest(staging)\nproblems = scan_sources(staging)\nif problems:\n    shutil.rmtree(staging, ignore_errors=True)\n    raise PluginRejected(\"; \".join(problems[:5]))\ntarget = Path(settings.plugin_dir) / manifest.name\nshutil.rmtree(target, ignore_errors=True)\nstaging.rename(target)\n",
+    "improved_code": "try:\n    manifest = read_manifest(staging)\n    problems = scan_sources(staging)\n    if problems:\n        raise PluginRejected(\"; \".join(problems[:5]))\n    target = Path(settings.plugin_dir) / manifest.name\n    shutil.rmtree(target, ignore_errors=True)\n    staging.rename(target)\nfinally:\n    shutil.rmtree(staging, ignore_errors=True)\n"
+   },
+   {
+    "relevant_file": "app/plugins/installer.py\n",
+    "issue_header": "Bypassable Static Scan\n",
+    "issue_content": "The AST scan only flags calls whose function is a literal dotted name or `Name` node (e.g. `eval(\"...\")`, `os.system(\"...\")`). A plugin can trivially bypass the check by assigning the dangerous callable to a variable first, e.g. `f = eval; f(\"malicious\")` or `g = __builtins__.__import__; g(\"os\").system(\"...\")`. The scan sees a call to `Name(\"f\")` or `Name(\"g\")`, which is not in `BANNED_CALLS`, and lets it through. Because this is the primary gate before untrusted code is loaded into the process, the bypass significantly weakens the security boundary.\n",
+    "start_line": 71,
+    "end_line": 72
+   }
+  ],
+  "security_concerns": "Zip Slip: `bundle.extractall(staging)` in `app/plugins/installer.py` (line 40) extracts zip entries without verifying that resolved paths stay within the staging directory. A malicious archive with entries such as `../../etc/cron.d/pwn` or `../../../app/config.py` can overwrite arbitrary files on the host, leading to remote code execution.\nBypassable static analysis: the AST-based scan in `scan_sources` only matches literal dotted call names, so `f = eval; f(\"...\")` or `g = __builtins__.__import__; g(\"os\").system(\"...\")` slip through, undermining the primary security gate for untrusted plugin code.\nModule shadowing via `sys.path`: `loader.py` permanently inserts each plugin directory at the front of `sys.path`, allowing a plugin to shadow stdlib or application modules (e.g. a plugin file named `json.py` would replace the stdlib `json` for all subsequent imports).\n"
+ },
+ "tarfile-extractall-model-archive": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "datahub/archive.py\n",
+    "issue_header": "Security Regression\n",
+    "issue_content": "The previous `_checked_members` and `_is_within` guards (which rejected symlinks, hard links, device files, and path-traversal entries) were removed, and `tar.extractall(dest)` is now called with no filtering. A malicious or corrupted `.tar.gz` containing entries like `../../etc/cron.d/evil` or a symlink to `/etc/passwd` will write files outside `dest`. Since the project now requires Python 3.12+, use the built-in `filter='data'` argument, which strips absolute paths and `..` components and rejects unsafe member types.\n",
+    "start_line": 29,
+    "end_line": 29,
+    "existing_code": "tar.extractall(dest)\n",
+    "improved_code": "tar.extractall(dest, filter=\"data\")\n"
+   }
+  ],
+  "security_concerns": "Path traversal via unfiltered tar extraction: `tar.extractall(dest)` in `datahub/archive.py` is called without any member filtering. The prior code explicitly rejected symlinks, hard links, device files, and entries whose resolved path escapes the destination directory. With those checks removed, a crafted archive can write arbitrary files (e.g., `../../etc/cron.d/payload`) or plant symlinks pointing at sensitive system paths. The fix is to pass `filter=\"data\"` to `extractall`, which is available in Python 3.12+ (the project's declared minimum).\n"
+ },
+ "torch-load-checkpoint": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "modeltools/merge.py\n",
+    "issue_header": "Arbitrary Code Execution\n",
+    "issue_content": "`torch.load` is called with `weights_only=False`, which unpickles arbitrary Python objects. Since the CLI accepts `--local` (any file path on disk) and `--repo` (any Hugging Face repo ID), a malicious `.pt`/`.pth`/`.bin` checkpoint could execute arbitrary code on the host during deserialization. This is a well-known risk with `torch.load` and is especially concerning in a tool that fetches content from untrusted sources.\n",
+    "start_line": 29,
+    "end_line": 29
+   },
+   {
+    "relevant_file": "modeltools/merge.py\n",
+    "issue_header": "Possible KeyError\n",
+    "issue_content": "If a checkpoint contains a `train_config` key but is missing the `step` key, the `log.info` call on the next line will raise a `KeyError` instead of logging gracefully. The same applies if `config` lacks a `learning_rate` attribute. Using `.get()` and `getattr()` with fallbacks would make the logging robust to slightly malformed checkpoints.\n",
+    "start_line": 32,
+    "end_line": 32,
+    "existing_code": "log.info(\"%s: step %d, learning rate %g\", path.name, state[\"step\"], config.learning_rate)\n",
+    "improved_code": "log.info(\"%s: step %s, learning rate %s\", path.name, state.get(\"step\", \"?\"), getattr(config, \"learning_rate\", \"?\"))\n"
+   }
+  ],
+  "security_concerns": "Arbitrary code execution via torch.load: `load_training_checkpoint` calls `torch.load(path, map_location=\"cpu\", weights_only=False)`. With `weights_only=False`, pickle deserialization can instantiate arbitrary Python objects, meaning a crafted `.pt`/`.pth`/`.bin` file (supplied via `--local` or fetched via `--repo`) can execute code on the host. This is a real risk given the tool's design of accepting arbitrary file paths and repo IDs.\n"
+ },
+ "trust-remote-code-unknown-repo": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "evalharness/models.py\n",
+    "issue_header": "Remote Code Execution\n",
+    "issue_content": "`load_community` calls `AutoTokenizer.from_pretrained` and `AutoModelForCausalLM.from_pretrained` with `trust_remote_code=True`, which downloads and executes arbitrary Python code from the Hub repo's modeling files on the evaluation machine. If the leaderboard queue accepts submissions from untrusted users, a malicious repo could be used to run arbitrary code on the eval host (data exfiltration, persistence, etc.). Consider sandboxing community-model evaluation or restricting `trust_remote_code` to a vetted allowlist.\n",
+    "start_line": 53,
+    "end_line": 54
+   }
+  ],
+  "security_concerns": "Remote code execution: `load_community` in `evalharness/models.py` (lines 53-54) passes `trust_remote_code=True` to both `AutoTokenizer.from_pretrained` and `AutoModelForCausalLM.from_pretrained`. This causes HuggingFace to download and execute custom Python code (e.g., `modeling_*.py`) from the community repo on the evaluation machine. If the leaderboard queue is open to untrusted submissions, an attacker can craft a repo whose modeling code performs arbitrary actions on the eval host. This is a known trade-off for supporting custom architectures, but it should be mitigated by running community-model evaluation in a sandboxed environment or by restricting `trust_remote_code` to a curated set of repos.\n"
+ }
+}

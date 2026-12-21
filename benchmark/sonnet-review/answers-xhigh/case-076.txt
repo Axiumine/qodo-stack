@@ -1,0 +1,28 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        action.yml
+      issue_header: |
+        Script Injection
+      issue_content: |
+        `${{ inputs.lycheeVersion }}` is now expanded directly into the shell script source, replacing the safer `LYCHEE_VERSION` environment variable. If a caller passes a value influenced by untrusted data, a `'` can break out of the test expression, or `$(...)` can execute inside the double-quoted assignments, running arbitrary commands on the runner. Even a legitimate value containing a quote would break the script. Restore the step's `env: LYCHEE_VERSION: ${{ inputs.lycheeVersion }}` block and reference `"${LYCHEE_VERSION}"` throughout.
+      start_line: 68
+      end_line: 78
+    - relevant_file: |
+        entrypoint.sh
+      issue_header: |
+        Breaking Change
+      issue_content: |
+        The `lychee_exit_code` variable is no longer written to `$GITHUB_ENV`. Existing workflows that use a condition such as `if: env.lychee_exit_code != 0` will now see an empty value, which compares equal to 0, so follow-up steps (for example, reporting broken links) are silently skipped. Keep exporting the old variable alongside the new output, unless this break is intended and released as such.
+      start_line: 71
+      end_line: 71
+      existing_code: |
+        echo "exit_code=$exit_code" >> $GITHUB_OUTPUT
+      improved_code: |
+        echo "lychee_exit_code=$exit_code" >> $GITHUB_ENV
+        echo "exit_code=$exit_code" >> $GITHUB_OUTPUT
+  security_concerns: |
+    Script injection: in `action.yml`, `inputs.lycheeVersion` is interpolated directly into the `run` script of the download step. GitHub substitutes the text before bash parses it, so a crafted value such as `$(id)` or one containing `'; <command>; '` can execute arbitrary commands on the runner, with access to whatever that job exposes. Exploitation requires the calling workflow to pass attacker-influenced data into this input. Passing the value through `env` and quoting the shell variable avoids this.

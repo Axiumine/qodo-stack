@@ -1,0 +1,38 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/quality/testing.py
+      issue_header: |
+        Symlink Write-Through
+      issue_content: |
+        Large files (`model.onnx`, `engine.plan`) are mirrored as symlinks to the user's real cache. The stated goal is that a mutant "writes and removes in the mirror" and the user's cache "stays as it was", but this holds only for removal. Any write that opens the symlinked path (for example a mutant that changes the engine-cache code so it rewrites or truncates `engine.plan`, or an in-place model re-download) follows the link and overwrites or corrupts the real file in `~/.local/share/axmem/models`. That is the damage the sandbox is meant to prevent, and it is most likely exactly when a mutant changes the fingerprint or path logic.
+      start_line: 165
+      end_line: 168
+      existing_code: |
+        elif entry.stat().st_size <= SMALL_FILE_BYTES:
+            shutil.copy2(entry, mirrored)
+        else:
+            mirrored.symlink_to(entry)
+      improved_code: |
+        elif entry.stat().st_size <= SMALL_FILE_BYTES:
+            shutil.copy2(entry, mirrored)
+        else:
+            try:
+                os.link(entry, mirrored)  # hard link still shares content on in-place writes; prefer a reflink or copy if the files must stay safe
+            except OSError:
+                shutil.copy2(entry, mirrored)
+    - relevant_file: |
+        scripts/quality/testing.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `unusable_listing` now fails the gate when `mutmut results --all true` lists no `__mutmut_` mutant. Only the one test in `test_pre_push_pipeline.py` was updated to return such a line. Any other test or fake `run` that returns `(0, "")` for the results call, and any real run whose targeted modules produced no mutants, now fails with "mutmut listed no mutant at all". Check that the other mutation-gate tests supply a `__mutmut_` line.
+      start_line: 235
+      end_line: 236
+  security_concerns: |
+    No
+```

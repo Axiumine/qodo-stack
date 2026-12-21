@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        tasks/schedule.py
+      issue_header: |
+        Uncaught Zone Error
+      issue_content: |
+        `recipient_zone` is meant to fall back to UTC for any bad zone name, but it only catches `ZoneInfoNotFoundError` and `ValueError`. `ZoneInfo` can also raise `OSError` subclasses for names that resolve to a directory or an unreadable file, for example `"America"` or `"Europe"`, as `IsADirectoryError` or `PermissionError`. A recipient whose stored timezone is such a value makes `next_send_time` raise inside `send_notification`. The exception is not retryable, so the notification is never sent, despite the docstring promising it will not "fail the send".
+      start_line: 19
+      end_line: 19
+      existing_code: |
+        except (ZoneInfoNotFoundError, ValueError):
+      improved_code: |
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+  security_concerns: |
+    No
+```

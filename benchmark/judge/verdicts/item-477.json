@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`fetch_file` fetches one explicitly named file from an allow-listed organisation at a pinned commit, and legacy `.bin` files are supported on purpose by the restricted loader in checkpoints.py."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`tar.getmembers()` at archives.py line 35 reads all entries before the count is checked, so the limit does not protect memory, although only archives with a reviewed checksum get this far."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "No supported Python version is shown, and the `filter` argument at line 40 exists in every maintained release, so the failure rests on an assumed old interpreter."}
+]

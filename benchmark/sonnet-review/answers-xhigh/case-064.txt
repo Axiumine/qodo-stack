@@ -1,0 +1,47 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/customers/repository.ts
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        `listCustomers` interpolates `sort` directly into `ORDER BY`, and the `/customers` route passes any string from `req.query.sort` to it unchecked. An authenticated user can inject SQL expressions or subqueries and, for example, infer other organizations' data from the resulting row order, bypassing the `org_id` filter. Map `sort` through an allowlist, as `listContacts` does.
+      start_line: 56
+      end_line: 62
+      existing_code: |2
+          const { where, params } = customerWhere(orgId, filters)
+          const { rows } = await db.query(
+            `SELECT c.id, c.org_id AS "orgId", c.name, c.segment, c.country,
+                    c.lifetime_value_cents AS "lifetimeValueCents", c.created_at AS "createdAt"
+               FROM customers c
+              WHERE ${where}
+              ORDER BY ${sort} ${dir}
+      improved_code: |2
+          const { where, params } = customerWhere(orgId, filters)
+          const sortColumns = new Map([['name', 'c.name'], ['created', 'c.created_at']])
+          const column = sortColumns.get(sort) ?? 'c.created_at'
+          const { rows } = await db.query(
+            `SELECT c.id, c.org_id AS "orgId", c.name, c.segment, c.country,
+                    c.lifetime_value_cents AS "lifetimeValueCents", c.created_at AS "createdAt"
+               FROM customers c
+              WHERE ${where}
+              ORDER BY ${column} ${dir}
+    - relevant_file: |
+        src/customers/routes.ts
+      issue_header: |
+        Input Validation
+      issue_content: |
+        Minor: `pageParams` lets negative or fractional values through, so a request such as `/customers?limit=-1` sends an invalid `LIMIT` to the database and fails instead of returning a page. This logic is carried over from the contacts route, but now also applies to the new endpoint.
+      start_line: 12
+      end_line: 13
+      existing_code: |2
+          const limit = Math.min(Number(query.limit) || 25, MAX_PAGE_SIZE)
+          const offset = Math.max(Number(query.offset) || 0, 0)
+      improved_code: |2
+          const limit = Math.min(Math.max(Math.trunc(Number(query.limit)) || 25, 1), MAX_PAGE_SIZE)
+          const offset = Math.max(Math.trunc(Number(query.offset)) || 0, 0)
+  security_concerns: |
+    SQL injection: the new `GET /customers` endpoint places the user-controlled `sort` query parameter verbatim into the `ORDER BY` clause in `listCustomers`. Any authenticated user can supply an expression such as a `CASE WHEN (SELECT ...) THEN c.name ELSE c.id::text END` to extract data beyond their own organization through row ordering, or an expensive function call to tie up the database. Use a fixed allowlist of sortable columns.

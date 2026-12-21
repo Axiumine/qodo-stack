@@ -1,0 +1,204 @@
+== clean-git-sandboxed-scan
+EXTRA [scanner/worker.py
+] Breaking Signature
+: `run()` changed from `list[Path]` to `list[str]` and now calls `target.startswith(...)`. Any existing caller that still passes `Path` objects (the previous public signature) fails immediately with `AttributeError: 'PosixPath' object has no attribute 'startswith'`, before any target is scanned. Accept both types or update every call site.
+EXTRA [scanner/worker.py
+] Unhandled Errors
+: `scan_repo_url` only catches `GitError`. `export_files` writes attacker-controlled paths to disk and can raise `OSError` (repository path longer than the filesystem limit, full disk), and `scan_directory` raises for a missing directory. Neither is caught, so the exception escapes `run()` and none of the remaining targets get scanned. Catch `OSError` here, and ideally isolate each target inside `run()`.
+EXTRA [scanner/worker.py
+] Credential Leak
+: The raw caller-supplied URL is stored in `report.target` (serialized by `Report.to_json`) and printed by `log.warning`. `validate_url` explicitly rejects URLs carrying credentials, which means such inputs are expected; a URL like `https://user:ghp_token@github.com/owner/repo` would therefore write the token into logs and JSON reports. Strip or redact the userinfo before storing and logging it.
+EXTRA [scanner/safegit.py
+] Late Size Limit
+: `MAX_CLONE_BYTES` is only checked after `git clone` has already finished, so it does not bound disk usage: a repository far larger than 200 MB is downloaded in full (up to the 120 s timeout) before the error is raised, and repeated scans of large repositories can fill the temporary filesystem. Enforce a bound during the transfer (incremental size monitoring, a smaller fetch such as `--filter=blob:none`, or a per-scan quota) instead of after the fact.
+EXTRA [scanner/safegit.py
+] Performance
+: `export_files` spawns one `git cat-file` process per blob, so a repository at the `MAX_FILES` limit causes up to 5000 process spawns (tens of seconds to minutes of pure process-startup overhead) on top of the actual scanning. Feeding the object ids to a single `git cat-file --batch` process and reading the blobs from its stdout would remove that cost.
+
+== clean-pip-private-index-hashes
+EXTRA [.github/workflows/ci.yml
+] Unpinned Dev Install
+: The test job installs the runtime lock with `--require-hashes --no-deps` and then immediately runs
+`pip install -r requirements-dev.txt`, which resolves freely and is allowed to upgrade or downgrade the
+packages that were just hash-pinned (for example a dev tool requiring `pydantic>=2.11` would replace the
+locked 2.10.x). pytest then runs against versions that were never reviewed, silently voiding the guarantee
+the rest of the PR establishes, and pip can also fail outright on an unsatisfiable conflict. Either lock the
+dev requirements too (hashed lock file installed with `--require-hashes --no-deps`) or install dev tools into
+a separate virtualenv so the runtime environment stays exactly as pinned.
+EXTRA [scripts/check_lock.sh
+] Stale Lock Passes
+: The requirements.in loop only checks that the package name appears in the lock; it never compares the locked
+version against the specifier. Bumping a constraint in requirements.in (e.g. `fastapi>=0.115,<0.116` to
+`>=0.116,<0.117`) without regenerating the lock passes the check, and CI then installs a version outside the
+declared range. The same loop also uses `re.match` anchored at column 0, so an entry written with leading
+whitespace is skipped entirely and never verified. Consider parsing the specifier with `packaging.specifiers`
+and checking the locked version against it, and stripping each line before matching.
+EXTRA [Dockerfile
+] Ownership
+: `COPY app ./app` runs before the `ledger` user is created, so everything under /srv/app is owned by root and
+only world-readable. Any code path that writes under the application directory (log files, SQLite, temp
+output) will fail with a permission error at runtime now that the container drops to the non-root user.
+Creating the user first and copying with `--chown` avoids this.
+
+== clean-restore-signed-backup
+EXTRA [tradepost/backup/snapshots.py
+] Insecure Deserialization
+: `load_snapshot` runs `pickle.loads` on the payload of any blob whose HMAC verifies. The only thing standing between an attacker-supplied backup file and arbitrary code execution is the shared `TRADEPOST_SEALING_KEY`; if that key is leaked, weak, reused across environments, or if a future code path seals attacker-controlled bytes with `PURPOSE`, the pickle payload executes. Since the sealed payload is produced by this service, sealing the existing JSON export instead of a pickle removes the deserialization risk entirely at no functional cost.
+EXTRA [tradepost/backup/retention.py
+] Unhandled Type Error
+: `yaml.safe_load` can return a non-mapping (e.g. a file containing just `7`, a quoted string, or a list). `set(data)` then raises `TypeError: 'int' object is not iterable`, or `{**DEFAULTS, **data}` raises `TypeError: argument of type ... is not a mapping`, so a malformed retention file crashes with an opaque TypeError instead of the clear ValueError the rest of the function produces.
+EXTRA [tradepost/backup/snapshots.py
+] Wrong Exception Type
+: Every other rejection path in this module raises `ValueError`, but a JSON backup that omits `shop_id` or `created_at` raises `KeyError` from the direct subscript lookups. Callers that guard backup parsing with `except ValueError` (as the new tests do) will let this escape and surface as a 500 rather than a handled invalid-backup error.
+
+== clean-safe-model-loading
+EXTRA [modelhub/archives.py
+] Ineffective Guard
+: `tar.getmembers()` parses the entire archive and materialises every `TarInfo` object before `MAX_MEMBERS` is evaluated, so the entry-count limit does not actually bound memory. A crafted archive containing tens of millions of small entries can exhaust RAM before the check fires, which is exactly the condition the limit is meant to prevent. Iterate the tar lazily and abort as soon as the limit is exceeded.
+EXTRA [modelhub/archives.py
+] Compatibility
+: The `filter` keyword of `TarFile.extractall` only exists on Python 3.12+ (backported to 3.11.4/3.10.12/3.9.17/3.8.17). On an older interpreter this call raises `TypeError: extractall() got an unexpected keyword argument 'filter'` rather than unpacking, so behaviour depends on the runtime patch level rather than on the archive. If the package supports interpreters older than those backports, either declare the minimum version or fall back to an explicit member sanitisation path.
+EXTRA [modelhub/fetch.py
+] Policy Gap
+: `fetch_file` only validates the path shape, so any file type from an allow-listed repo can be pulled down (for example `fetch_file(repo, "pytorch_model.bin", cache)` or a `.py`/`.pkl` asset), while `fetch_model` restricts downloads to `ALLOW_PATTERNS`. If the intent is to keep downloads limited to reviewed artifact types, the same allow-list should be applied here; otherwise the extension restriction is trivially bypassed by calling `fetch_file` directly.
+
+== compile-run-downloaded-reproducer
+EXTRA [.github/workflows/issue-triage.yml
+] Branch Collision
+: `git checkout -b "triage/$ISSUE_NUMBER"` fails when that branch already exists, which happens whenever triage is re-run for the same issue (label removed and re-added, or a second crash report on the same issue). The step then aborts, so no log is published and, because the following step has no `if: always()`, the issue never receives a comment or a label change. Even with `-B`, the push is rejected as non-fast-forward when the remote branch exists, so use a force push or a run-unique branch name.
+EXTRA [.github/workflows/issue-triage.yml
+] Missing Feedback
+: The "Comment the result" step only runs when every previous step succeeded. If "Publish the crash log" fails (existing branch, rejected push, git error), the issue keeps `needs-repro` and the reporter gets no response at all. Add `if: always()` guarded on a recorded status so the result is still reported; marking the publish step `continue-on-error: true` is an equivalent fix.
+EXTRA [.github/workflows/issue-triage.yml
+] Wrong Classification
+: Any non-zero exit is reported as "reproduced". Exit statuses 126/127 mean the binary could not be started at all (missing sanitizer runtime on the self-hosted runner, missing shared library, non-executable file), and 124 means the timeout fired; treating a start failure as a confirmed crash adds a misleading `reproduced` label and points maintainers at a log that only contains a loader error.
+EXTRA [.github/scripts/extract-reproducer.sh
+] Unclosed Fence
+: If the issue body opens a ```c fence but never closes it (easy to do in the reproducer textarea), `inblock` stays set and every remaining line of the body is written to `repro.c`, including trailing prose. The compile step then fails and, since the comment step is skipped on failure, the issue is left with `needs-repro` and no explanation. Buffer the block and only emit it when a closing fence was seen.
+
+== credential-helpers-from-cloned-repo
+EXTRA [tools/cloud-audit/summarize.py
+] Possible Bug
+: `stale_buckets` parses every `CreationDate` unconditionally. A single bucket whose date is malformed, or whose value is timezone-naive (no offset), raises `ValueError`/`TypeError` and aborts the whole summary, so `summary.json` is never written even though the rest of the audit succeeded. AWS normally returns an offset, so this only triggers on unexpected data, but the failure mode is total.
+EXTRA [tools/cloud-audit/audit.sh
+] Unchecked mktemp
+: If `mktemp -d` fails (e.g. `TMPDIR` unset/unwritable), `WORKDIR` becomes empty and the clone target degrades to `/repo`, producing a confusing failure instead of a clear error. The script also then registers a cleanup trap on an empty path.
+
+== extra-index-private-sdk
+EXTRA [app/ledger/signing.py
+] Silent Amount Truncation
+: `int(entry["amount_cents"])` truncates toward zero instead of rejecting non-integral values. If an entry carries a float or `Decimal` amount (e.g. `1999.4` vs `1999.6`, or a NUMERIC column value), both signing and verification canonicalize it to the same integer, so the digest no longer covers the actual stored amount and sub-cent tampering goes undetected. A string like `"1999.99"` instead raises `ValueError` from inside the signing path. Validate the value and fail loudly (requires importing `Decimal`).
+EXTRA [app/ledger/signing.py
+] Key Id Ignored
+: `verify_entry` never uses `signed.key_id`; it always verifies against the signer built from the currently configured `signing_key_id`. After a key rotation, every entry signed with the previous key fails verification, and there is no way to re-verify historical ledger entries. It also means a `SignedEntry` whose recorded `key_id` does not match the configured key is silently checked against the wrong key rather than being reported as unverifiable.
+EXTRA [Dockerfile
+] Healthcheck Timing
+: The healthcheck has no `--start-period`, so with the default of 3 retries the container is marked unhealthy roughly 90s after start. An app that takes longer to warm up (DB pool, signer client) will be reported unhealthy and restarted by orchestrators that act on health status. Minor, but worth adding a start period.
+
+== git-checkout-untrusted-dump
+EXTRA [scanner/gitdump.py
+] Config Inheritance
+: `_git_env` spreads the whole scanner environment into the git subprocess, so the host's system/global git
+config (`core.*`, `filter.*`, `credential.*`) and any inherited `GIT_DIR` / `GIT_WORK_TREE` /
+`GIT_INDEX_FILE` variables apply to the untrusted dump. A stray `GIT_DIR` in the worker environment makes
+git operate on the wrong repository entirely, and global config can enable command-executing options.
+EXTRA [scanner/gitdump.py
+] Decode Failure
+: `read_history` decodes git output with `text=True` and the default strict error handler. Commit author
+names, emails and subjects come from the downloaded (attacker-controlled) objects and are not required to
+be valid UTF-8, so a single non-UTF-8 byte raises `UnicodeDecodeError`. That exception is not in the
+`except (subprocess.CalledProcessError, subprocess.TimeoutExpired)` clause in `worker.scan_target`, so it
+escapes `scan_target` and aborts the whole run via `f.result()`, discarding every other report.
+EXTRA [scanner/worker.py
+] Batch Abandonment
+: `run` collects results with a bare `f.result()`. Now that `scan_target` also performs git subprocesses and
+log parsing, any exception outside the two caught types (for example the `UnicodeDecodeError` from
+`read_history`, or a `ValueError` from the `line.split("\x1f", 4)` unpacking when a log line is truncated)
+propagates out of `run` and loses all reports already produced by the other targets. Collect results per
+future and log failures so one bad target cannot take down the batch.
+EXTRA [scanner/gitdump.py
+] Stale Contract
+: The module docstring still states "Nothing is executed here", but this PR adds two functions that spawn git
+subprocesses over data fetched from an untrusted host. That statement is the safety property other
+maintainers rely on when deciding what is safe to call on a scanned target, so it should be updated to
+describe the new trust boundary.
+
+== hidden-form-state-pickle
+EXTRA [shop/wizard/forms.py
+] Validator No-op
+: `validators.InputRequired()` is a no-op for `BooleanField`: WTForms' `InputRequired` explicitly returns without raising when the field type is `BooleanField` and the value is falsy. An order can therefore be placed with the terms box unchecked, so the "I accept the terms of sale" gate is never enforced. Use `DataRequired()` (or `Optional()` plus an explicit check) instead.
+EXTRA [shop/wizard/views.py
+] Price Tampering
+: The confirm step re-validates only `subtotal` against the cart; `state.shipping_cost` is taken from the client-supplied state blob and passed to `place_order` as-is. A user who edits the hidden `state` value (or simply replays a step-2 request with a modified payload) can set `shipping_cost` to `0.00` and check out with free shipping. Recompute the shipping cost server-side from the stored country/method before placing the order.
+
+== pickle-restore-backup
+EXTRA [app/backup/restore.py
+] Missing Workspace Check
+: `restore_from_upload` only validates that the object key is under the caller's import prefix; it never compares `snapshot.workspace_id` with the target `workspace_id`. A snapshot exported from workspace A can be restored into workspace B, and `apply_snapshot` will delete B's documents/projects and overwrite them with A's rows (including A's member emails and document bodies). Cross-instance restore is intended, but cross-workspace restore on the same instance silently leaks and destroys data.
+EXTRA [app/backup/restore.py
+] Comments Not Cleared
+: `apply_snapshot` deletes existing documents and projects before re-inserting them with their original ids, but the new comment insert loop has no matching `DELETE FROM comments`. Restoring the same backup twice (or restoring over a workspace that already has comments) will hit a primary-key conflict on the reused comment ids and abort the restore partway through, leaving the workspace with documents deleted and only some rows re-inserted.
+EXTRA [app/backup/storage.py
+] Retry Behaviour
+: The retry loop sleeps after the final failed attempt (2+4+8 = 14s of blocking in a synchronous FastAPI worker) and also retries permanent failures such as `NoSuchKey` or `AccessDenied`, which will never succeed. A restore against a key that was never uploaded therefore hangs the request for ~14 seconds before returning a 500.
+EXTRA [app/api/backups.py
+] Error Handling
+: The restore endpoint only translates `ValueError` into a 4xx. `fetch_backup` raises `RuntimeError` when the object cannot be read and `_read` raises `BackupTooLarge` (also a `RuntimeError`) for objects over 512 MB, so both surface as unhandled 500s to the caller instead of a meaningful status.
+
+== pyc-plugin-import
+NEAR bug 'a downloaded plugin directory is put first on sys.path and imported after a scan that only reads .py files, so unpacked __pycache__ bytecode is never scanned': startup crash
+ `read_manifest`, `import_module` and `register` are called with no per-plugin error handling. a single broken plugin (invalid `plugin.json`, import-time exception, missing entrypoint module) aborts the whole loop, so the app fails to start and every other plugin is lost. an admin installing one bad plugin from the registry is enough to take the service down on the next restart.
+EXTRA [app/plugins/installer.py
+] Zip Bomb
+: The 20 MB limit only bounds the downloaded bytes; `extractall` then writes the fully decompressed contents with no cap. A ~20 MB archive that expands to many gigabytes (or millions of entries) will fill the disk of the host running the app, and the failure surfaces as an unhandled `OSError`/`BadZipFile` rather than a `PluginRejected`. Check the summed `file_size` of the infolist (and/or entry count) before extracting.
+EXTRA [app/plugins/installer.py
+] Staging Leak
+: The staging directory lives inside `plugin_dir` and is named `.staging`, but both `list_installed()` and `load_installed()` iterate `plugin_dir` and only skip entries lacking `plugin.json`. While an install is in flight (or after one fails, e.g. `read_manifest` raising `ValueError` for a bad name, which is not cleaned up), a concurrent `GET /admin/plugins` or the next app startup will treat `.staging` as a real plugin and import/execute it. Use a staging directory outside `plugin_dir` (or a unique name) and guarantee cleanup on every failure path; the loaders should also skip dot-prefixed entries.
+EXTRA [app/plugins/installer.py
+] Scan Bypass
+: The AST blacklist is not a security boundary: the plugin module is later imported and `register(app)` is called with full process privileges, and the scan only matches literal dotted names. `getattr(os, "sys" + "tem")`, `importlib.import_module("subprocess")`, `__builtins__["eval"]`, `open()`, `os.remove()`, or a banned call hidden behind an alias/`exec` of a string all pass the scan. Treat installed plugins as untrusted code and isolate them (separate process/container, restricted permissions) instead of relying on this scan as the control.
+EXTRA [app/plugins/installer.py
+] Possible Bug
+: `list_installed()` calls `root.iterdir()` without checking that `plugin_dir` exists, so `GET /admin/plugins` returns a 500 (`FileNotFoundError`) on a fresh deployment before any plugin has been installed — `load_installed()` explicitly guards with `is_dir()`, so this is an inconsistency. It also propagates `ValueError`/`KeyError` from `read_manifest` for any malformed directory, turning one bad directory into a 500 for the whole endpoint.
+EXTRA [app/plugins/installer.py
+] Unhandled Error
+: Only `SyntaxError` is caught while parsing each source file. A `.py` file with non-UTF-8 bytes raises `UnicodeDecodeError`, and a file containing a NUL byte makes `ast.parse` raise `ValueError`; both escape `scan_sources` and surface as a 500 from the install endpoint instead of a `PluginRejected` with a useful message.
+EXTRA [app/plugins/installer.py
+] Missing Check
+: `min_app_version` is parsed, stored on the manifest and returned by the admin API, but nothing ever compares it against the running application version. A plugin built for a newer release can be installed and loaded, which is exactly the failure mode the field exists to prevent. Enforce it in `install_from_url` (or at load time) and reject with `PluginRejected` when the app is older.
+
+== tarfile-extractall-model-archive
+EXTRA [datahub/download.py
+] Redirect Downgrade
+: The new scheme check only validates the URL passed in, but `requests.get` follows redirects by default. A server (or a MITM on an attacker-controlled host) can answer with a 302 to an `http://` URL, so the archive is fetched over plaintext despite the "only https URLs are accepted" guard. Verify the scheme of the final response URL as well.
+EXTRA [datahub/download.py
+] Wasted Sleep
+: The backoff sleep also runs after the final failed attempt, so a permanently unreachable host makes the caller wait an extra `BACKOFF_SECONDS**RETRIES` (16s) before the RuntimeError is raised. Skip the sleep when the attempt count is exhausted.
+EXTRA [datahub/jobs.py
+] Input Validation
+: `from_request` forwards `payload.get("sha256")` unchanged. If a client sends a non-string value (e.g. `"sha256": 12345` or a list), `SHA256_RE.fullmatch` raises `TypeError` instead of the intended `ValueError`, which surfaces as an unhandled 500 rather than a validation error. Coerce or reject non-string values explicitly.
+
+== torch-load-checkpoint
+EXTRA [modeltools/merge.py
+] Possible Bug
+: The training-checkpoint branch assumes a checkpoint containing `train_config` also contains `step`, and that `train_config` is an object exposing `learning_rate`. A checkpoint saved without a `step` key (or with a plain dict config) raises `KeyError`/`AttributeError` inside logging, aborting an otherwise valid merge. Guard the lookup or use `state.get("step")`.
+EXTRA [modeltools/merge.py
+] Unvalidated Payload
+: `load_training_checkpoint` returns whatever is under `state["model"]` (or the whole object) without checking it is a mapping of tensors. A checkpoint that stores a full `nn.Module`, or a state dict containing non-tensor entries (e.g. epoch counters, samplers), reaches `merge` and fails there with a confusing `AttributeError` on `.to` instead of a clear error at load time.
+EXTRA [modeltools/fetch.py
+] Over-broad Patterns
+: Widening `allow_patterns` to `*.pt`/`*.pth`/`*.bin` also downloads non-weight artifacts that training repos commonly store at the snapshot root (`optimizer.bin`, `scheduler.bin`, `training_args.bin`, `rng_state.pth`). Those files pass the suffix filter and are then fed to `load_tensors`, so optimizer state gets merged into the model or the run crashes. Filter out known non-weight file names before returning the list.
+EXTRA [modeltools/fetch.py
+] Error Handling
+: `folder.iterdir()` raises `FileNotFoundError` itself when the snapshot directory does not exist (for example when `snapshot_download` returns a cache path that was pruned), so the intended `"{repo_id}: no checkpoint files"` diagnostic is never reached and the failure message loses the repo id. Wrap the listing so the explicit error is reported.
+EXTRA [modeltools/cli.py
+] Missing Validation
+: `--local` values are passed straight through to `merge` without checking they exist or are files. A typo in a path only surfaces deep inside `load_tensors` as "unsupported checkpoint format: <name>", which is misleading for a path that simply does not exist. Validate each local path before fetching/merging.
+
+== trust-remote-code-unknown-repo
+EXTRA [evalharness/devices.py
+] Silently Ignored Flag
+: `device_map_for` only special-cases `max_gpus == 1`; any other value (2, 4, 0, negative) falls through to `"auto"`, which spreads the model over every visible GPU. Since `--max-gpus` is an unvalidated `int` in the CLI, `--max-gpus 4` silently uses all cards instead of the requested subset, which is exactly the resource-contention case the flag is meant to control.
+EXTRA [evalharness/models.py
+] Non-reproducible Results
+: Community models are loaded from the Hub without a pinned `revision`, so the same `--model-repo` value can resolve to different weights over time. Recorded leaderboard entries then cannot be reproduced or audited, and a repo owner can change the weights after a run has been scored. Consider resolving the commit SHA at load time and recording it in the result record.

@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The label deliberately shows the server's unread count from useUnreadBadge, and nothing shows that messages is only a partial list."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "React Native's ScrollView base style already has flexGrow 1 and flexShrink 1, so the FlatList fits the remaining space and scrolls."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "On the default tab visible is the messages prop itself, and filtering a short list again on a couple of badge updates has no measurable effect."}
+]

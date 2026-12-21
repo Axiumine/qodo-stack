@@ -1,0 +1,71 @@
+name: Monitoring image
+
+# Builds the monitoring image (monitoring/Containerfile: the webhook receiver and the recorder of the reviews) for linux/amd64 and linux/arm64
+# and pushes it to ghcr.io/<owner of the repository>/qodo-monitoring.
+#
+# DISABLED FOR NOW. The job runs only when the repository variable QODO_IMAGE_BUILD is "true" (Settings, Secrets and variables, Actions,
+# Variables). Nothing sets it. Until then a tag or a manual run starts the workflow and the job is skipped. To use it: set the variable, then
+# push a tag monitoring-v<version> (the image gets that version, `latest` and the commit), or run it by hand (Actions, Run workflow).
+# It never runs for a pull request, so the pull request that adds it does not push an image.
+#
+# Without it the image is built on the monitoring host: monitoring/build-image.sh.
+
+on:
+  push:
+    tags: ["monitoring-v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: monitoring-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    if: ${{ vars.QODO_IMAGE_BUILD == 'true' }}
+    name: Build and push
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The arm64 image is built under emulation.
+      - name: QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/qodo-monitoring
+          tags: |
+            type=match,pattern=monitoring-v(.*),group=1
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/monitoring-v') }}
+            type=sha
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: monitoring/Containerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

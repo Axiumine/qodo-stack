@@ -1,0 +1,16 @@
+[
+{"id":"R01","verdict":"NOT_A_BUG","reason":"A rejection from response.json() propagates to the caller as an ordinary rejected promise, not an unhandled one, and the old code behaved the same."},
+{"id":"R02","verdict":"REAL_BUG","reason":"createCharge is wrapped in withRetry, which retries on timeouts and 5xx, and the POST /charges carries no Idempotency-Key, so a lost response after the PSP accepted the charge causes a duplicate charge."},
+{"id":"R03","verdict":"REAL_BUG","reason":"createCharge now retries PspTimeoutError and 5xx without an Idempotency-Key (unlike refund), so a charge created whose response was lost is submitted again."},
+{"id":"R04","verdict":"NOT_A_BUG","reason":"The catch block always throws, so `response` is definitely assigned at line 34, and a fetch that throws synchronously inside the try is caught like any other error."},
+{"id":"R05","verdict":"REAL_BUG","reason":"POST /charges is retried on timeout or 5xx with no idempotency key, so a charge that was actually created can be submitted twice."},
+{"id":"R06","verdict":"REAL_MINOR","reason":"isTransient (lines 11-16) treats only PspTimeoutError and 5xx as transient, so a fetch connection failure (a TypeError, rethrown at line 32) is never retried, a real but policy-level coverage gap."},
+{"id":"R07","verdict":"REAL_MINOR","reason":"Number() on a non-numeric env var gives NaN, so `attempt >= NaN` is never true and transient failures retry forever, but it needs a misconfigured env var."},
+{"id":"R08","verdict":"REAL_BUG","reason":"createCharge is retried on timeouts and 5xx but sends no Idempotency-Key, so a lost response after the charge was created yields a duplicate charge."},
+{"id":"R09","verdict":"NOT_A_BUG","reason":"withRetry's fn is typed `() => Promise<T>` and every caller passes a function, so a non-function argument is an imagined case."},
+{"id":"R10","verdict":"REAL_MINOR","reason":"A NaN PSP_RETRY_ATTEMPTS makes `attempt >= options.attempts` always false, so a persistent 5xx retries forever, but only with a non-numeric env var."},
+{"id":"R11","verdict":"NOT_A_BUG","reason":"withRetry wraps the whole request() call, so the PspHttpError thrown at line 36 is caught by withRetry and 5xx errors are retried (the tests confirm this)."},
+{"id":"R12","verdict":"REAL_BUG","reason":"createCharge is retried on timeout and 5xx without any Idempotency-Key, so the PSP can create a second charge for the same order."},
+{"id":"R13","verdict":"REAL_MINOR","reason":"A non-numeric PSP_RETRY_ATTEMPTS gives NaN and an unbounded retry loop (and NaN backoff gives a tight loop), but this needs a misconfigured env var."},
+{"id":"R14","verdict":"NOT_A_BUG","reason":"AbortSignal.timeout aborts with a DOMException named TimeoutError, so the check at line 29 matches; the runtime-dependent alternative is speculation with no failing case shown."}
+]

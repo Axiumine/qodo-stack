@@ -1,0 +1,29 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/codeql.yml
+      issue_header: |
+        Self-hosted runner exposure
+      issue_content: |
+        The job runs on the owner's `self-hosted` runner, is switched on only when the repository is public (`!github.event.repository.private`), and is triggered by `pull_request`. Once the repository is public, a fork PR runs the workflow file from its own merge ref, so an outside contributor can edit this file and run arbitrary commands on the runner machine. The `if` guard gives no protection, because it sits in the file the PR controls. GitHub advises against self-hosted runners for public repositories. This only applies after the repository is made public, which the comments say is the plan. Before that happens, require approval for all outside collaborators and use GitHub-hosted or ephemeral, isolated runners for `pull_request` events.
+      start_line: 38
+      end_line: 39
+    - relevant_file: |
+        scripts/hooks-drift-check-selftest.sh
+      issue_header: |
+        Fixture state leak
+      issue_content: |
+        `build` clears the fixture with `"$FIXTURES"/*`, which does not match dotfiles, so the root's `.git` and `.githooks` survive from one case to the next. In case 2, `build unindexed` therefore leaves the root's hooks in the index from case 1. Only seven of the eight repos are really unindexed, and the assertion passes on the submodules' output alone. A regression in how the check handles an unindexed root would still show green. Remove the hidden entries as well.
+      start_line: 65
+      end_line: 65
+      existing_code: |
+        	rm -rf "${FIXTURES:?}"/* "${FIXTURES:?}"/.gitmodules
+      improved_code: |
+        	rm -rf "${FIXTURES:?}"/* "${FIXTURES:?}"/.[!.]*
+  security_concerns: |
+    Self-hosted runner code execution: the CodeQL job runs on `[self-hosted, Linux, X64]` and is enabled exactly when the repository becomes public, with a `pull_request` trigger. A fork PR can modify this workflow file in its merge ref and execute arbitrary commands on the owner's runner (credentials, network access, persisted state). Set "Require approval for all outside collaborators", and use GitHub-hosted or ephemeral, isolated runners for public pull requests.
+```

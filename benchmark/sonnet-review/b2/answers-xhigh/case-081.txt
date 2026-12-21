@@ -1,0 +1,35 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/components/NoteEditor.vue
+      issue_header: |
+        Snippet Insertion Bug
+      issue_content: |
+        Toolbar snippets are appended with plain concatenation, no separator. The block-level snippets `> quote` and `- list item` only work when the text is empty or already ends with a newline. With existing text such as `Hello`, clicking them yields `Hello> quote` or `Hello- list item`, which markdown renders as literal text. `_italic_` appended directly after a word character (`word_italic_`) is also not emphasised, because underscore emphasis does not apply inside a word. The preview then shows plain text, so the button looks broken. Start block snippets on a new line when the text is non-empty and does not end with a newline.
+      start_line: 71
+      end_line: 71
+      existing_code: |
+        @click="setText(text + hint)"
+      improved_code: |
+        @click="setText(text + (text && !text.endsWith('\n') && (hint.startsWith('>') || hint.startsWith('-')) ? '\n' : '') + hint)"
+    - relevant_file: |
+        src/components/NoteEditor.vue
+      issue_header: |
+        Stale Load Error
+      issue_content: |
+        Low impact. The new `props.noteId !== id` guard drops a stale successful load, but the `catch` block has no such guard. If the user switches from note A to note B and A's `notes.load()` rejects afterwards, A's failure sets `error` while B has loaded fine. The banner "Could not load the note" then shows over B's working editor, and B's load never clears it. Apply the same stale check in the `catch`.
+      start_line: 28
+      end_line: 28
+      existing_code: |
+        error.value = err instanceof Error ? err.message : 'Could not load the note'
+      improved_code: |
+        if (props.noteId === id) {
+          error.value = err instanceof Error ? err.message : 'Could not load the note'
+        }
+  security_concerns: |
+    No
+```

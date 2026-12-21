@@ -1,0 +1,7 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "addCents checks a and b but not a + b (lines 10-12), so a sum can exceed MAX_CENTS, though only for totals above ten billion."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "docs/billing.md states that only timeouts and 5xx answers are retried and every other error is thrown to the caller, which is what isRetryable does."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "assertCents at charge.ts line 28 allows zero and negative totals, so such an invoice is posted to the PSP instead of failing locally; the PSP would most likely refuse it."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "The named failure does not occur: chargeInvoice calls assertCents(invoice.totalCents) at line 28, so an oversized sum is never sent to the PSP unguarded."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "docs/billing.md says the PSP replays the stored first response per key, so a stored 5xx would be replayed for the retries that reuse idempotencyKey, making them useless but harmless."}
+]

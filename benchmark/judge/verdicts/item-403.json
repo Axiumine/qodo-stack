@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "PricingTable.vue line 39 handles the card's event with `(planId) => emit('select', planId, cycle)`, so the cycle is added there and nothing fails."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The expected string at pricing.test.ts line 10 already contains the non-breaking space U+00A0 that Intl produces for de-DE, so the assertion is correct."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The fractional monthly equivalent is a display value that the test at lines 13-15 covers on purpose, and the exact yearly amount is shown separately and used for billing."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "PricingView.vue is a client-side Vue view with a browser router, and nothing in the PR shows server rendering where `navigator` would be missing."}
+]

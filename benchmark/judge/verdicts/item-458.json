@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`runBatch` starts all jobs at once with `jobs.map` at worker.ts line 59 and has no limit, so a large batch opens as many source queries and files at the same time."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "worker.ts line 5 imports from 'node:stream/promises', which is the correct name, so the quoted wrong path does not exist."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Nothing in the PR produces uppercase job ids, and a rejected id gives a clear error, so the failure at line 11 rests on an assumed source."},
+  {"id": "R04", "verdict": "STYLE", "reason": "It asks for cleanup and isolation of temporary folders in exports.test.ts and names no defect in the export code."}
+]

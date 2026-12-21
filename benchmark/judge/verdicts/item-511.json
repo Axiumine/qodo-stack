@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "docs/previews.md lists PREVIEW_HOST as a repository setting that the previews need, so an unset variable at preview-comment.yml line 24 is an incomplete setup and not a code defect."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`npm ci` and the build at preview.yml lines 30-32 run in the job that has `id-token: write`, so a malicious install script could get the preview role, which is limited to branches of this repository and one bucket."}
+]

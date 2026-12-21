@@ -1,0 +1,21 @@
+[
+{"id":"R01","verdict":"REAL_BUG","reason":"markPaid at line 24 is inside the try, so a failure after charge and shipment reaches the catch and releaseStock (line 30) frees stock for a shipped order, which the old code did not do."},
+{"id":"R02","verdict":"REAL_BUG","reason":"Same as R01: a markPaid failure at line 24 triggers releaseStock at line 30 for inventory already being shipped, allowing oversell."},
+{"id":"R03","verdict":"REAL_BUG","reason":"Promise.all (19-23) rejects on first failure without awaiting the others, so releaseStock at line 30 can run before reserveStock settles, leaving stock reserved, and the charge can still succeed afterwards."},
+{"id":"R04","verdict":"REAL_BUG","reason":"The three calls now start together, so a charge or shipment happens even if reservation or payment fails, and releaseStock can run before a slow reserveStock completes."},
+{"id":"R05","verdict":"REAL_BUG","reason":"refundPayment was removed and the catch (27-31) only releases stock, so a createShipment failure after a successful charge leaves the customer charged with no refund."},
+{"id":"R06","verdict":"REAL_BUG","reason":"Promise.all (19-23) removes the gating, so an out-of-stock or declined order can still charge or ship while the route returns 409/402."},
+{"id":"R07","verdict":"REAL_BUG","reason":"The old code refunded after a shipment failure; the new catch (27-31) has no refund, so a charge followed by a createShipment or markPaid failure leaves the customer charged."},
+{"id":"R08","verdict":"REAL_BUG","reason":"With concurrent calls, a reserveStock rejection or shipment failure after a successful charge is never refunded because the catch only releases stock."},
+{"id":"R09","verdict":"REAL_BUG","reason":"Promise.all does not cancel the sibling promises, so chargeCustomer and createShipment can complete after reserveStock rejects, charging and shipping a failed order."},
+{"id":"R10","verdict":"REAL_BUG","reason":"Running reserveStock, chargeCustomer and createShipment in parallel lets the charge and shipment proceed when reserveStock fails, which the old sequential code prevented."},
+{"id":"R11","verdict":"NOT_A_BUG","reason":"The double call exists, but the claimed consequence is false: if the release logic were removed, releaseStock would never be called in either invocation and the assertion at line 45 would fail."},
+{"id":"R12","verdict":"REAL_BUG","reason":"refundPayment was removed and the catch (27-31) only calls releaseStock, so a charge followed by a reserve or shipment failure leaves the customer charged without a refund."},
+{"id":"R13","verdict":"REAL_BUG","reason":"Line 30 releases stock unconditionally, including when markPaid throws after shipment creation, so inventory for a shipped order is freed; a throwing releaseStock would also replace the CheckoutError and skip the 409/402 mapping."},
+{"id":"R14","verdict":"REAL_BUG","reason":"Promise.all (19-23) removes the sequential gating, so the card can be charged for out-of-stock items and a shipment created for a declined payment, with no matching compensation in the catch."},
+{"id":"R15","verdict":"STYLE","reason":"Test calls checkout twice (lines 42-43) but the mocks persist and the assertions still hold, so this is a test-quality preference with no concrete defect."},
+{"id":"R16","verdict":"NOT_A_BUG","reason":"That releaseStock errors or 404s for an unknown reservation is speculation about unseen inventory code, and the test at line 45 shows the release on reserve failure is intended."},
+{"id":"R17","verdict":"REAL_BUG","reason":"The refundPayment logic for a createShipment failure after a successful charge was removed, so the customer remains charged for an unshipped order."},
+{"id":"R18","verdict":"REAL_BUG","reason":"Line 30 releases stock for every failure including markPaid after a captured payment and created shipment, handing inventory of a paid order back to other buyers."},
+{"id":"R19","verdict":"REAL_BUG","reason":"With refundPayment removed, a createShipment or markPaid failure after a successful charge releases stock but leaves the customer charged for an unpaid order."}
+]

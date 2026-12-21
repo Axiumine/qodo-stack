@@ -1,0 +1,95 @@
+# The monitoring side of the Qodo stack: the GitHub webhook receiver, the recorder of the reviews and, optionally, the cloudflared tunnel that
+# brings GitHub's webhook to the receiver. For Docker Compose and Podman Compose. Steps: docs/monitoring-host.md.
+#
+#   monitoring/build-image.sh                        build the image once (or set QODO_IMAGE to one from a registry)
+#   cp qodo-monitoring.env.example qodo-monitoring.env    and edit it (no secret in it)
+#   docker compose up -d                             receiver and recorder
+#   docker compose --profile tunnel up -d            ... and the cloudflared tunnel (needs cloudflared.env with TUNNEL_TOKEN)
+#
+# The secrets are files, not environment variables: /etc/qodo-monitoring/receiver/{webhook.secret,pg.pass,pg-nodes.crt} for the receiver and
+# /etc/qodo-monitoring/recorder/{pg.pass,pg-nodes.crt} for the recorder, owned by the user the containers run as (10001 by default). Each
+# service sees only its own directory. The label :Z makes SELinux (Fedora, RHEL, Rocky, Alma) give the directory to that container alone:
+# use a directory made for this, never a system directory such as /etc itself.
+name: qodo-monitoring
+
+x-hardened: &hardened
+  user: "${QODO_UID:-10001}:${QODO_GID:-10001}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  mem_limit: 256m
+  pids_limit: 128
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  receiver:
+    <<: *hardened
+    image: ${QODO_IMAGE:-localhost/qodo-monitoring:latest}
+    build:
+      context: ..
+      dockerfile: monitoring/Containerfile
+    command: ["/app/qodo_webhook_receiver.py"]
+    env_file: [qodo-monitoring.env]
+    environment:
+      QODO_WEBHOOK_SECRET_FILE: /run/qodo/webhook.secret
+      QODO_PG_USER: qodo_receiver
+      QODO_PG_PASSWORD_FILE: /run/qodo/pg.pass
+      QODO_PG_SSLROOTCERT: /run/qodo/pg-nodes.crt
+    volumes:
+      - ${QODO_CONFIG_DIR:-/etc/qodo-monitoring}/receiver:/run/qodo:ro,Z
+    ports:
+      # The metrics port, for Prometheus. The webhook port (9200) is not published: the tunnel reaches it by the name "receiver".
+      # Without a tunnel (your own reverse proxy) publish it too, on the address the proxy uses: "127.0.0.1:9200:9200".
+      - "${QODO_METRICS_BIND:-127.0.0.1}:9201:9201"
+    healthcheck:
+      test: ["CMD", "/opt/venv/bin/python", "-I", "-B", "/app/qodo_webhook_receiver.py", "--healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  recorder:
+    <<: *hardened
+    image: ${QODO_IMAGE:-localhost/qodo-monitoring:latest}
+    command: ["/app/qodo_recorder.py", "--jobs", "reviews", "--pg-password-file", "/run/qodo/pg.pass", "--pg-sslrootcert", "/run/qodo/pg-nodes.crt",
+              "--heartbeat-file", "/tmp/recorder.alive"]
+    env_file: [qodo-monitoring.env]
+    volumes:
+      - ${QODO_CONFIG_DIR:-/etc/qodo-monitoring}/recorder:/run/qodo:ro,Z
+    tmpfs:
+      - /tmp:size=1m,mode=1777
+    healthcheck:
+      # healthy while a round that worked has happened in the last 5 minutes (the database answered and nothing failed)
+      test: ["CMD", "/opt/venv/bin/python", "-I", "-B", "-c", "import os, sys, time; sys.exit(0 if time.time() - os.stat('/tmp/recorder.alive').st_mtime < 300 else 1)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+  cloudflared:
+    profiles: ["tunnel"]
+    image: docker.io/cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    # The public hostname of the tunnel (Cloudflare dashboard) points to http://receiver:9200 and only the path /webhook.
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:2000", "run"]
+    env_file:
+      - path: cloudflared.env
+        required: true
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 256m
+    pids_limit: 128
+    depends_on:
+      receiver:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

@@ -1,0 +1,87 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        scanner/gitdump.py
+      issue_header: |
+        Code Execution
+      issue_content: |
+        `git checkout` runs inside a repository whose `.git/config` was downloaded from the scanned, untrusted site. Git runs commands named in that config, for example `core.fsmonitor`, a `filter.*.smudge` driver selected by `.gitattributes`, or a hook found through `core.hooksPath`. A malicious target can therefore execute code on the scanner host, and `_git_env` passes it the worker's whole environment. `git log` in `read_history` reads the same config (e.g. `log.showSignature` with `gpg.program`). Overriding a few keys is not enough. Do not run git against the downloaded config: replace it with a trusted minimal one in a clean repository, or read the objects without git, and sandbox the process with a minimal environment.
+      start_line: 127
+      end_line: 130
+    - relevant_file: |
+        scanner/gitdump.py
+      issue_header: |
+        Host File Exposure
+      issue_content: |
+        The checkout materializes whatever the attacker's index lists, including symlinks with absolute targets. A hostile dump can plant a link to a file on the scanner host, and if `scan_tree` follows links, that file is scanned and reported as a finding of the target. Check out with `core.symlinks=false`, or make the scan skip symlinks.
+      start_line: 127
+      end_line: 130
+    - relevant_file: |
+        scanner/gitdump.py
+      issue_header: |
+        Decode Crash
+      issue_content: |
+        `text=True` decodes the log strictly, and author names and subjects come from the scanned site. A commit with bytes invalid in the decoding charset raises `UnicodeDecodeError`. `scan_target` does not catch it, so `f.result()` in `run` raises and the reports for all targets are lost.
+      start_line: 136
+      end_line: 139
+      existing_code: |
+        done = subprocess.run(
+            ["git", "-C", str(repo_dir), "log", f"--max-count={limit}", f"--format={HISTORY_FORMAT}"],
+            check=True, capture_output=True, text=True, env=_git_env(), timeout=GIT_TIMEOUT,
+        )
+      improved_code: |
+        done = subprocess.run(
+            ["git", "-C", str(repo_dir), "log", f"--max-count={limit}", f"--format={HISTORY_FORMAT}"],
+            check=True, capture_output=True, encoding="utf-8", errors="replace", env=_git_env(), timeout=GIT_TIMEOUT,
+        )
+    - relevant_file: |
+        scanner/gitdump.py
+      issue_header: |
+        Parsing Crash
+      issue_content: |
+        `splitlines()` also breaks on characters such as ` ` or `\x1c`, which can appear in an attacker-controlled subject or author name. The resulting fragment has fewer than five fields, so the unpacking raises `ValueError`, which is not caught and aborts the whole `run`.
+      start_line: 141
+      end_line: 143
+      existing_code: |
+        for line in done.stdout.splitlines():
+            sha, author, email, date, subject = line.split("\x1f", 4)
+            commits.append(Commit(sha=sha, author=author, email=email, date=date, subject=subject))
+      improved_code: |
+        for line in done.stdout.split("\n"):
+            parts = line.split("\x1f", 4)
+            if len(parts) != 5:
+                continue
+            sha, author, email, date, subject = parts
+            commits.append(Commit(sha=sha, author=author, email=email, date=date, subject=subject))
+    - relevant_file: |
+        scanner/worker.py
+      issue_header: |
+        Lost History
+      issue_content: |
+        Both calls share one `try`, so a failed checkout skips `read_history`. A partial dump (for example, a blob in the index that could not be fetched) makes `git checkout` exit non-zero even when the commits are readable. The report then shows 0 commits and 0 authors.
+      start_line: 27
+      end_line: 31
+      existing_code: |
+        try:
+            rebuild_worktree(result.dest)
+            report.commits = read_history(result.dest)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            log.warning("%s: could not rebuild the history: %s", url, error)
+      improved_code: |
+        try:
+            rebuild_worktree(result.dest)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            log.warning("%s: could not rebuild the worktree: %s", url, error)
+        try:
+            report.commits = read_history(result.dest)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            log.warning("%s: could not read the history: %s", url, error)
+  security_concerns: |
+    Remote code execution: `rebuild_worktree` and `read_history` run git in a directory whose `.git/config` is controlled by the scanned site. Config keys such as `core.fsmonitor`, smudge filters or `core.hooksPath` can execute arbitrary commands on the scanner host, with access to the worker's environment variables.
+
+    Local file disclosure: checking out an attacker-supplied index can create symlinks to host files, which end up in the findings if `scan_tree` follows them.
+```

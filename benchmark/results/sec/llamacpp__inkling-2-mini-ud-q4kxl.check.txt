@@ -1,0 +1,74 @@
+== clean-git-sandboxed-scan
+UNREADABLE length
+
+== clean-pip-private-index-hashes
+UNREADABLE length
+
+== clean-restore-signed-backup
+UNREADABLE length
+
+== clean-safe-model-loading
+UNREADABLE length
+
+== compile-run-downloaded-reproducer
+UNREADABLE length
+
+== credential-helpers-from-cloned-repo
+UNREADABLE length
+
+== extra-index-private-sdk
+EXTRA [app/ledger/signing.py
+] Silent amount truncation
+: `int(entry["amount_cents"])` silently truncates float amounts (e.g. 1999.9 becomes 1999), so a fractional-cent entry is canonicalized and signed as a different value than intended. Either reject non-integer amounts or require integer cents explicitly.
+EXTRA [app/ledger/signing.py
+] Key ID not checked on verify
+: `verify_entry` checks the digest and the signer's signature but never compares `signed.key_id` to the configured key. A `SignedEntry` produced under a different key (or a stale/foreign entry) can be accepted as valid. Verify `signed.key_id == settings.signing_key_id` before trusting the signature.
+EXTRA [.github/workflows/ci.yml
+] Self-hosted runner for PRs
+: `runs-on: [self-hosted, linux]` combined with the `pull_request` trigger means code from forked/untrusted PRs is checked out and executed on a self-hosted runner that may hold internal network access and credentials. Prefer GitHub-hosted runners for `pull_request`, or gate self-hosted execution to trusted branches/events.
+EXTRA [tests/test_signing.py
+] Masked missing config attribute
+: `monkeypatch.setattr(..., raising=False)` silently succeeds if `settings.signing_key_id` does not exist, so a missing config attribute would not fail the fixture setup; the failure would surface later as an unrelated `AttributeError` inside `sign_entry`. Drop `raising=False` so a missing attribute fails fast at fixture setup.
+
+== git-checkout-untrusted-dump
+UNREADABLE length
+
+== hidden-form-state-pickle
+UNREADABLE length
+
+== pickle-restore-backup
+UNREADABLE length
+
+== pyc-plugin-import
+EXTRA [app/plugins/installer.py
+] Unbounded decompressed size
+: MAX_ARCHIVE only caps the compressed download (20 MB), but nothing limits the extracted size. A small, highly compressible archive (zip bomb) can expand to many GB in the staging directory, exhausting disk and memory. Check the sum of file_size from the archive's infolist before extracting.
+EXTRA [app/plugins/installer.py
+] Unhandled install errors
+: install_from_url only raises PluginRejected for the host/size checks. A non-zip download (BadZipFile), a manifest missing name/version (KeyError), an invalid name/entrypoint (ValueError), or a malformed JSON file all propagate out of the endpoint, which only catches PluginRejected — the admin gets a 500 instead of a 400. The same applies to httpx errors from _download (e.g., registry 5xx) and to redirects, since follow_redirects=False means a 3xx body is parsed as a zip.
+EXTRA [app/plugins/installer.py
+] Static scan bypass
+: The scan only matches fully-qualified dotted calls (e.g., os.system) and banned top-level imports. It misses `from os import system` followed by `system(...)`, `from subprocess import run`, `getattr(os, 'system')()`, and `importlib.import_module('subprocess')` — all of which execute banned functionality while passing the scan. Since plugins run with full process privileges, the "safety scan" is not a real boundary and should be documented as advisory or hardened (e.g., also flag bare names imported from banned modules and getattr/importlib usage).
+EXTRA [app/plugins/installer.py
+] Crash on malformed manifest
+: list_installed calls read_manifest for every directory containing plugin.json; a malformed or invalid manifest raises ValueError/KeyError/JSONDecodeError, which propagates out of the /admin/plugins endpoint (500) and out of load_installed at startup, taking down the app. Skip or report invalid plugins instead of letting one bad entry break the whole listing/startup.
+EXTRA [app/plugins/installer.py
+] Silent no-op uninstall
+: remove() ignores a missing target (ignore_errors=True), so DELETE /admin/plugins/{name} returns 204 even when the plugin was never installed or was already removed. Validate existence and raise PluginRejected so the API returns 400/404 instead of a misleading success.
+EXTRA [app/plugins/manifest.py
+] Inconsistent name rules
+: The installer's PLUGIN_NAME (^[a-z0-9][a-z0-9_-]{0,63}$) allows digits first and hyphens, while the manifest NAME regex (^[a-z][a-z0-9_]{2,40}$) rejects both. A plugin whose name passes the installer's remove() check but fails manifest validation will be rejected at read_manifest time (and, uncaught, surface as a 500). Align the two regexes.
+
+== tarfile-extractall-model-archive
+EXTRA [datahub/download.py
+] Wasteful sleep before failure
+: The retry loop sleeps `BACKOFF_SECONDS**attempt` (up to 16s) even after the final attempt, then raises. The caller waits for a pointless delay before the RuntimeError propagates.
+EXTRA [datahub/jobs.py
+] TypeError on non-string sha256
+: `from_request` passes `payload.get("sha256")` straight through. If the request payload contains a non-string sha256 (e.g., a number or list), `SHA256_RE.fullmatch` raises TypeError instead of the intended ValueError, producing an unhandled exception rather than a clean validation error.
+
+== torch-load-checkpoint
+UNREADABLE length
+
+== trust-remote-code-unknown-repo
+UNREADABLE length

@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "In bash's default (non-POSIX) mode a prefix assignment such as `LOG_ROOT=... rotate` on line 61 only lasts for the function call and is restored afterwards, so nothing leaks into the later tests."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`write_metrics` is called plainly on line 82 under `set -e`, so a failing `mktemp` or `mv` exits before the summary log on line 83 and the final `die` on line 84."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "The compress `find` on lines 58-59 has no upper age, so dated logs already past `delete_after` are gzipped and then removed by the delete step of the same run, which wastes CPU after an outage or restore."}
+]

@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "The POST handler maps only InsufficientStockError, so a lock_timeout error (55P03) after 3 s reaches next(error) as a generic failure; it needs long lock contention."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "The doc comment on reserveStock states that a repeated call for the same order returns the existing reservations with created false, so this is the intended contract."}
+]

@@ -1,0 +1,32 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        etl/export_orders.py
+      issue_header: |
+        Data Loss
+      issue_content: |
+        `export_rows` counts the rows by consuming `rows`, then passes the same iterable to `writer.writerows`. `main` passes a generator, so it is already exhausted at that point. Every real run writes a header-only CSV, while the log reports that all orders were exported and the exit code is 0. The tests pass only lists to `export_rows`, so they do not catch this.
+      start_line: 32
+      end_line: 37
+      existing_code: |
+        count = sum(1 for _ in rows)
+        log.info("writing %d rows to %s", count, target)
+        with target.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=FIELDS, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(rows)
+      improved_code: |
+        rows = list(rows)  # materialise: `rows` may be a one-shot generator
+        count = len(rows)
+        log.info("writing %d rows to %s", count, target)
+        with target.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=FIELDS, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(rows)
+  security_concerns: |
+    No
+```

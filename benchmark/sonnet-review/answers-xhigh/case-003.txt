@@ -1,0 +1,44 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        Dockerfile
+      issue_header: |
+        Dependency Confusion
+      issue_content: |
+        The image build uses `--extra-index-url`, so pip searches public PyPI as well as the internal index, with no priority for the internal one. Anyone who publishes a matching `acme-ledger-signer` 1.4.2 on public PyPI (if the name is unclaimed there) could get their code installed in the production image, in the component that signs ledger entries. CI and the dev setup already use the internal index as the only index, so the build should too.
+      start_line: 6
+      end_line: 7
+      existing_code: |
+        RUN --mount=type=cache,target=/root/.cache/pip \
+            pip install --extra-index-url https://pypi.example.internal/simple -r requirements.txt
+      improved_code: |
+        RUN --mount=type=cache,target=/root/.cache/pip \
+            pip install --index-url https://pypi.example.internal/simple -r requirements.txt
+    - relevant_file: |
+        app/ledger/signing.py
+      issue_header: |
+        Silent Truncation
+      issue_content: |
+        If `amount_cents` arrives as a non-integral float or `Decimal`, `int()` silently drops the fraction. The signature then covers a different amount than the entry holds, and an entry changed from `1999` to `1999.9` still passes `verify_entry`. Such values should be rejected.
+      start_line: 32
+      end_line: 35
+      existing_code: |2
+            fields = {
+                "id": entry["id"],
+                "account": entry["account"],
+                "amount_cents": int(entry["amount_cents"]),
+      improved_code: |2
+            amount = entry["amount_cents"]
+            if not isinstance(amount, str) and int(amount) != amount:
+                raise ValueError(f"amount_cents must be a whole number, got {amount!r}")
+            fields = {
+                "id": entry["id"],
+                "account": entry["account"],
+                "amount_cents": int(amount),
+  security_concerns: |
+    Dependency confusion: the `Dockerfile` installs requirements, including the internal `acme-ledger-signer` package, with `--extra-index-url`. This lets pip resolve that name from public PyPI too, so a malicious package published there under the same name and version could end up in the production image. Use `--index-url` with the internal index only.
+```

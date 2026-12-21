@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "chunk_size is only checked when chunked() is first advanced (line 44), after read_rows is fully materialised into a list (line 40) and target_dir.mkdir (line 42) ran, so chunk_size=0 leaves an empty directory; real but low impact."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Files are named invoices-NNN.csv and never cleared (lines 42-47), so a rerun producing fewer chunks leaves old higher-numbered files; real but whether the import reads the whole directory is not shown."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Same stale-chunk defect: nothing removes earlier invoices-NNN.csv files when target_dir is reused (line 42 only mkdirs), but the import behaviour is assumed rather than shown."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "Lines 33-34 are unchanged context lines whose number-plus-marker prefix accounts for the extra spaces; the content is indented 8 spaces like line 32, inside the with block, so there is no IndentationError."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "Same stale-chunk defect as R02/R03: a later run with fewer chunks leaves old invoices-NNN.csv files in target_dir, with the downstream import impact only assumed."},
+  {"id": "R06", "verdict": "NOT_A_BUG", "reason": "The switch to a lazy generator is the documented purpose of the PR (docstring, tests), the only shown caller export_invoices consumes it once via select_rows, other callers are speculation, and CPython closes the file promptly when the generator is dropped."}
+]

@@ -1,0 +1,39 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/files/read.ts
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        The filename allowlist was replaced by a prefix check against `/srv` rather than `ROOT`. A request such as `?name=../other-app/config.json` resolves to `/srv/other-app/config.json`, passes the check and is sent to the client. Sibling paths such as `/srv-backup/...` also match. Every file under `/srv/uploads` is now readable too, not just `terms.pdf` and `privacy.pdf`. The fix below restores the allowlist; if arbitrary uploads are meant to be served, require at least that `target` starts with `ROOT + path.sep` and enforce per-file authorization.
+      start_line: 9
+      end_line: 10
+      existing_code: |2
+          const target = path.join(ROOT, name)
+          if (!target.startsWith('/srv')) {
+      improved_code: |2
+          const target = path.join(ROOT, name)
+          if (!['terms.pdf', 'privacy.pdf'].includes(name)) {
+    - relevant_file: |
+        src/files/read.ts
+      issue_header: |
+        Unhandled Rejection
+      issue_content: |
+        Without the allowlist, client input can now make `readFile` reject, for example with a missing file or with an empty `name`, which resolves to the `ROOT` directory. Nothing visible here catches the error. On Express 4 this leaves the request hanging and raises an unhandled rejection, which by default terminates current Node versions. On Express 5 it returns an error response instead of a 404.
+      start_line: 13
+      end_line: 13
+      existing_code: |2
+          res.send(await readFile(target))
+      improved_code: |2
+          try {
+            res.send(await readFile(target))
+          } catch {
+            res.status(404).end()
+          }
+  security_concerns: |
+    Path traversal / arbitrary file read: `name` comes from the query string, and the only check is that the joined path starts with `/srv`. Inputs such as `../<file>` escape `/srv/uploads` and expose other files under `/srv`, or under sibling paths sharing that prefix. Removing the allowlist also exposes every file inside the uploads directory.
+```

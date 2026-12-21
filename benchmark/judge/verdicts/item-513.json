@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`formatTime` at ActivityFeed.vue line 26 builds a new Intl.DateTimeFormat for every row on every render, also on each keystroke in the search field, which costs time in a long feed."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "A 2xx answer that is not JSON still ends as a shown error with a Retry button through the catch in useInfiniteFeed.ts line 39, and only the wording differs."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The API type marks the end with a null or missing `nextCursor`, which line 33 handles, and an empty string as the cursor is an invented answer."}
+]

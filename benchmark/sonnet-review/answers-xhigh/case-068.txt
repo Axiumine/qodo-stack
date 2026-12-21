@@ -1,0 +1,27 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/check_lock.sh
+      issue_header: |
+        Check Bypass
+      issue_content: |
+        An indented line is accepted as long as it merely starts with `--hash=sha256:`, so anything after the hash is never checked. If the preceding line has no trailing backslash, pip reads `    --hash=sha256:<hex> --extra-index-url https://other/simple` as a standalone option line and applies the extra option (`-r` works the same way). A hand-edited lock can therefore pass this check despite the rule that only the internal `--index-url` is allowed. Require the whole line to be a single hash.
+      start_line: 33
+      end_line: 33
+      existing_code: |2
+                if current is not None and line.strip().startswith("--hash=sha256:"):
+      improved_code: |2
+                if current is not None and re.fullmatch(r"--hash=sha256:[0-9a-f]{64}( \\)?", line.strip()):
+    - relevant_file: |
+        scripts/check_lock.sh
+      issue_header: |
+        Stale Lock
+      issue_content: |
+        Only package names from `requirements.in` are compared with the lock, not their version specifiers. If someone changes `acme-ledger-signer==1.4.2` to a newer version, or raises a minimum for a security fix, and forgets to regenerate `requirements.lock`, CI passes and the image still ships the old version. Compare each locked version against its specifier, or re-run `pip-compile` in CI and fail on a diff.
+      start_line: 50
+      end_line: 53
+  security_concerns: |
+    Supply chain check bypass: `scripts/check_lock.sh` does not validate what follows `--hash=sha256:` on an indented line, so a crafted `requirements.lock` can slip in options such as `--extra-index-url` or `-r` while the `lock` job still passes. This requires someone to deliberately edit the lock file.

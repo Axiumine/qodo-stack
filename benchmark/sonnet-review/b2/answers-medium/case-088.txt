@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        billing/plans.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `payload.get("trial_days") or DEFAULT_TRIAL_DAYS` treats an explicit `trial_days: 0` as falsy and replaces it with the 14-day default. The module docstring says 0 means the first month is billed right away, and the validation accepts 0, but a customer who sends 0 silently gets a 14-day trial. Billing starts two weeks later than requested. `False` also falls through to the default instead of being rejected as a non-integer. The tests never send `trial_days: 0`, so this is not caught.
+      start_line: 58
+      end_line: 58
+      existing_code: |
+        trial_days = _whole_number(payload.get("trial_days") or DEFAULT_TRIAL_DAYS, "trial_days")
+      improved_code: |
+        trial_days = _whole_number(payload.get("trial_days", DEFAULT_TRIAL_DAYS), "trial_days")
+  security_concerns: |
+    No
+```

@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "issue-triage.yml line 36 puts `${{ github.event.issue.title }}` into the shell script text, so an issue title with `$(...)` runs commands on the runner."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The title is substituted into the `run` block before the shell starts, so anyone who can open an issue can run commands in a job with GH_TOKEN and `issues: write`."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "`gh issue edit --add-label` takes a comma-separated list, so `bug,performance` on line 44 adds both labels."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "The check `$line == \\#*` on labels-for.sh line 25 only matches `#` in the first column, so an indented comment without a colon reaches the exit 1 on line 28 and stops the triage step."}
+]

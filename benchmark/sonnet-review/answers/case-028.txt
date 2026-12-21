@@ -1,0 +1,39 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/preview.yml
+      issue_header: |
+        Remote Code Execution
+      issue_content: |
+        `pull_request_target` runs with the base repository's secrets and token, yet the job checks out the PR head and runs `npm ci && npm run build` on it. Anyone whose PR triggers the workflow, including from a fork, can run arbitrary code through lifecycle or build scripts. That code gets a `contents: write` token (persisted by `actions/checkout` by default) and runs on a self-hosted runner, so it can push to the repository or compromise the runner host. Return to `pull_request` with read-only permissions; fork code on a self-hosted runner should also require approval or use an isolated runner.
+      start_line: 3
+      end_line: 5
+      existing_code: |2
+          pull_request_target:
+        permissions:
+          contents: write
+      improved_code: |2
+          pull_request:
+        permissions:
+          contents: read
+    - relevant_file: |
+        .github/workflows/preview.yml
+      issue_header: |
+        Secret Exposure
+      issue_content: |
+        `DEPLOY_TOKEN` is placed in the environment of the step that installs and builds PR-controlled code. A modified `package.json` script or a malicious dependency in a PR can read and exfiltrate it. Keep the token out of this step; if deployment is needed, do it in a separate trusted job that never executes PR code.
+      start_line: 13
+      end_line: 15
+      existing_code: |2
+              - run: npm ci && npm run build
+                env:
+                  DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+      improved_code: |2
+              - run: npm ci && npm run build
+  security_concerns: |
+    Arbitrary code execution and secret exposure: the workflow combines `pull_request_target`, a checkout of `github.event.pull_request.head.sha`, and execution of `npm ci && npm run build`. A malicious PR can, for example, add a `preinstall` script that sends `DEPLOY_TOKEN` to an external server, uses the write-scoped repository token to push commits, or installs persistence on the self-hosted runner.
+```

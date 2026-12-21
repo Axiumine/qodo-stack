@@ -1,0 +1,6 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "Alternating active/away messages make setStatus return true each time and line 71 broadcasts to the whole workspace with no throttle, but only a signed-in member can do it."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "The session is checked only in the upgrade handler (line 98) and the heartbeat checks only pong, so an expired or revoked session keeps receiving presence data of limited sensitivity."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "registry.add returns at line 40 for an existing entry without updating entry.name, so a renamed user with an open tab shows the old name until all connections close."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "Whether the lookup is unbounded depends on the db module's timeouts, which are not shown, and the same findSession query already runs for every HTTP request through requireSession."}
+]

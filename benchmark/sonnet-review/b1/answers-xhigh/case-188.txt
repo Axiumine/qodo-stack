@@ -1,0 +1,29 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        pypdf/_text_extraction/_layout_mode/_text_state_manager.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `top` is a dict (it comes from `maps[0]` and is read with `.get(...)`), but it is passed directly to `mult`, which takes positional matrix lists. The first argument is converted with `list(new_child.values())`, which shows that lists are expected. With a dict, `mult` indexes it with integers and raises `KeyError: 0`. This happens whenever `add_tm` is called while the top of the stack is already a non-render text matrix, for example a second `Tm`/`Td` inside the same text object in layout-mode extraction. That is the common case for multi-line text, so `extract_text(extraction_mode="layout")` would crash on ordinary PDFs. Convert `top` to a list as well.
+      start_line: 211
+      end_line: 211
+      existing_code: |
+        combined = mult(list(new_child.values()), top)
+      improved_code: |
+        combined = mult(list(new_child.values()), list(top.values()))
+    - relevant_file: |
+        pypdf/_reader.py
+      issue_header: |
+        Infinite Loop
+      issue_content: |
+        The `previous_position` check and its `PdfReadError` were removed. After `stream.seek(-7, 1)` the loop goes back to `read_object` with nothing to detect that parsing returned to the same offset. A malformed or truncated xref section where the next token is not `trailer` and the rewind lands on the same position (for example, data that ends right after a subsection) now makes the loop spin forever instead of raising an error. This hangs any process that opens such a PDF. Restore the guard: declare `previous_position` before the loop and compare it after the rewind.
+      start_line: 1189
+      end_line: 1193
+  security_concerns: |
+    Denial of service: removing the repeated-position check in the xref table parsing loop lets a crafted or corrupted PDF whose xref section never reaches the `trailer` keyword keep the parser looping indefinitely. A service that parses untrusted PDFs could hang on such input, where it previously got a `PdfReadError`.
+```

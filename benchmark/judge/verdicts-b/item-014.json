@@ -1,0 +1,9 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "True that the loadOrders promise has no catch (lines 24-36), so after a failed page-1 load of a new status the old rows stay and a later endReached requests page 2 and appends it; but it needs a network failure and the missing error handling already existed before the PR."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The effect deps at line 40 are [customerId, page] without status; on page 1 setPage(1) is a no-op, so tapping a chip changes status but never refetches, and the existing test only changes status after paging to page 2."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "A rejection is not caught (lines 29-36) and page advances on the next endReached with hasMore still true, leaving a gap or mixing filters, but this requires a request failure and error handling was equally absent before the PR."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "When the status changes, setPage(1) reruns the effect (or the effect is the other bug), and line 30 recomputes hasMore from the new response, while loading blocks onEndReached in between, so the new filter is not stuck on its first page."},
+  {"id": "R05", "verdict": "REAL_BUG", "reason": "Line 40 omits status from the effect deps; on page 1 setPage(1) bails out so the effect does not rerun and the list keeps the previous status's orders, and the test only covers the page>1 path."},
+  {"id": "R06", "verdict": "REAL_BUG", "reason": "The fetch effect reads status but lists only customerId and page (line 40), so tapping a chip on page 1 leaves the old filter's orders while the chip shows selected; the test only switches after paging."},
+  {"id": "R07", "verdict": "REAL_BUG", "reason": "Status is missing from the deps at line 40, so on page 1 pressing a chip fetches nothing, and a later endReached bumps page to 2 and appends page 2 of the new status to page 1 of the old one."}
+]

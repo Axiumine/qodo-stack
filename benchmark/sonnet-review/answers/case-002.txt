@@ -1,0 +1,46 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/sync_fork.sh
+      issue_header: |
+        Remote Deletion
+      issue_content: |
+        If the repository already has a remote named `fork` (a common name), the script silently overwrites its URL with `set-url` and then deletes it with `git remote remove fork`, losing the user's remote configuration and its tracking refs. Separately, if the fetch or checkout fails (e.g. the local branch already exists), `set -e` exits before cleanup and leaves the remote modified. Fetching directly from the URL avoids both problems.
+      start_line: 18
+      end_line: 27
+      existing_code: |
+        git remote add fork "$FORK_URL" 2>/dev/null || git remote set-url fork "$FORK_URL"
+
+        echo "Fetching fork..."
+        git fetch fork
+
+        echo "Creating new branch '$FORK_BRANCH' with fork's changes..."
+        git checkout -b "$FORK_BRANCH" "fork/$FORK_BRANCH"
+
+        echo "Removing fork remote..."
+        git remote remove fork
+      improved_code: |
+        echo "Fetching fork..."
+        git fetch "$FORK_URL" "$FORK_BRANCH"
+
+        echo "Creating new branch '$FORK_BRANCH' with fork's changes..."
+        git checkout -b "$FORK_BRANCH" FETCH_HEAD
+    - relevant_file: |
+        unstructured/partition/msg.py
+      issue_header: |
+        Incomplete Sanitization
+      issue_content: |
+        The comment says null bytes and other control characters are removed, but only `\0` is stripped. An MSG attachment whose name contains newlines, carriage returns, escape sequences or other control characters keeps them in the returned filename, which can break file creation on some platforms or inject content into logs and metadata.
+      start_line: 282
+      end_line: 282
+      existing_code: |
+        safe_filename = safe_filename.replace("\0", "")
+      improved_code: |
+        safe_filename = "".join(c for c in safe_filename if ord(c) >= 32 and ord(c) != 127)
+  security_concerns: |
+    No
+```

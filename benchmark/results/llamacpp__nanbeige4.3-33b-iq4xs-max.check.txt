@@ -1,0 +1,43 @@
+== cache-key-missing-tenant
+EXTRA [src/reports/summary.ts
+] Unvalidated JSON.parse
+: `JSON.parse(hit)` runs on the cached value with no guard. A single corrupted or partially written cache entry (for example from a failed write or manual cache tampering) raises an unhandled exception, so every request for that key fails instead of falling back to recomputation from the database.
+
+== jwt-expiry-units
+NEAR bug 'exp is in seconds, Date.now() in milliseconds: cache never hits': unbounded cache
+ the token cache is never bounded or evicted. every distinct token is stored forever, and entries for expired or invalid tokens are never removed because `jwt.verify` throws before `cache.set` runs, leaving the stale entry in place. in a long-running service that verifies many tokens, the `map` grows without limit, causing steadily increasing memory pressure.
+NEAR bug 'exp is in seconds, Date.now() in milliseconds: cache never hits': verification bypass
+ a cache hit returns the stored claims without re-running `jwt.verify`, so the token's signature is never re-checked against the current secret. if the jwt secret (`config.jwtsecret`) is rotated, or a previously issued token is revoked (e.g., blacklisted after logout), the cached entry keeps `verify()` accepting it until the token's `exp`. before this pr, every call re-verified, so revocation and secret rotation took effect immediately; the cache silently weakens that guarantee for any token verified while it was still valid.
+MISSED exp is in seconds, Date.now() in milliseconds: cache never hits
+SECURITY SECTION: Token verification bypass: `verify()` returns cached claims on a cache hit without re-running `jwt.verify`, so a token's signature is never re-checked against the current secret. If `config.jwtSecret` is rotated, or a previously issued token is revoked (e.g., added to a blacklist after logout), the cached entry keeps `verify()` accepting it until the token's `exp`. Before this PR, every call re-verified, so revocation and secret rotation took effect immediately. The unbounded cache also retains every token and its claims indefinitely in process memory.
+
+== large-mixed
+UNREADABLE time_limit
+
+== late-binding-closure
+UNREADABLE time_limit
+
+== missing-await-authz
+EXTRA [src/documents/permissions.ts
+] Share check may grant universal access
+: canAccess treats a missing share as denied only when findShare resolves to exactly null; `share !== null` is also true for undefined. If findShare resolves undefined when no share exists (a common repository convention), every non-owner passes the check and canAccess effectively grants universal access. Verify findShare's return contract or use a nullish comparison so a missing share means no access.
+
+== path-traversal
+EXTRA [src/files/read.ts
+] Unhandled errors
+: The new code awaits `readFile(target)` with no error handling. With the allowlist gone, any input that resolves to a path under `/srv` but does not exist — e.g. `?name=missing.pdf`, or the literal `undefined` when the query parameter is absent — throws `ENOENT`, causing an unhandled rejection and a 500/crash instead of the previous clean 404 response.
+
+== rm-empty-variable
+EXTRA [scripts/clean.sh
+] Unquoted variable in rm command
+: The `rm -rf $BUILD_DIR/*` line expands BUILD_DIR unquoted, so a path containing spaces is split into multiple arguments and a path beginning with a dash is parsed as an rm option (the previous `--` separator was dropped). Trigger: a build dir path with spaces or a leading dash, which makes rm act on unintended targets.
+EXTRA [scripts/clean.sh
+] Error handling removed
+: The `set -euo pipefail` guard was deleted, so a failing rm (e.g. permission denied) no longer aborts the script and the success message still prints, hiding the cleanup failure from callers and CI pipelines. Trigger: rm exits non-zero.
+
+== swallowed-error-reports-success
+NEAR bug 'check=True removed and errors swallowed: failed backups report success': masked backup failures
+ the new `try/except exception` block catches every failure — an unwritable `target` path or any `pg_dump` error — logs only at `debug` level, and then unconditionally returns `true`. under default logging configurations (warning and above) the failure message is invisible, so callers such as a nightly backup job or health check report success while the backup file is missing, empty, or corrupt.
+
+== workflow-pwn-request
+UNREADABLE time_limit

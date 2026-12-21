@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`saveDraft` is called only in `next()` at line 64, so seats and plan typed on the last step are lost when the page is reloaded before the sign-up succeeds."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`back()` at lines 69-72 does not reset `submitError`, so the old server error stays visible on the earlier steps until the next submit."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "No server limit on the company name is shown; the 200 characters in `restoreDraft` only guard the stored draft, so the claimed API failure is speculation."}
+]

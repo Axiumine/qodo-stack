@@ -1,0 +1,7 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The docs say every page of the sitemap is requested and that it holds absolute URLs, so reporting an unusable entry as BROKEN is the right result."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "startswith(\"text/html\") at line 58 is case-sensitive although media types are not, so links of a page with an unusual header are skipped, which is rare."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "visit_all at lines 78-80 creates one task per URL and the semaphore bounds only the requests, so memory grows with a very large sitemap."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "argparse also catches ValueError and TypeError from a type callable, so --concurrency abc prints a normal usage error."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "visit marks a link as seen at the first depth that reaches it, so with --depth 2 or 3 a page found first at the last depth is never expanded and broken links are missed depending on timing."}
+]

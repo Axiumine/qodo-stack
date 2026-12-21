@@ -1,0 +1,32 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_MINOR",
+  "reason": "nextBatch (22-31) selects status='pending' without claiming rows and status changes only after safeFetch returns, so overlapping runs/workers re-deliver the same rows, but the scheduler/concurrency is not shown."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_MINOR",
+  "reason": "Real gap: ::127.0.0.1 / ::7f00:1 and ::ffff:0:7f00:1 match no regex and first group is 0 so isBlockedV6 (57-60) returns false, but such addresses are unlikely to route to loopback, so it is a hardening gap."
+ },
+ {
+  "id": "R03",
+  "verdict": "NOT_A_BUG",
+  "reason": "readLimited (103-120) truncates with subarray(0, maxBytes) at line 119, so the returned body is capped; only one extra network chunk is held transiently."
+ },
+ {
+  "id": "R04",
+  "verdict": "NOT_A_BUG",
+  "reason": "The named example ::ffff:0:0/96 is already handled (lines 47-56) and the 2001:db8 documentation range is not routable, so no concrete bypass is shown."
+ },
+ {
+  "id": "R05",
+  "verdict": "NOT_A_BUG",
+  "reason": "The URL parser normalizes [0:0:0:0:0:ffff:0a00:0005] to [::ffff:a00:5] and getaddrinfo returns compressed forms, so the hex regex on line 51 matches and the address is blocked."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_MINOR",
+  "reason": "deliver's catch calls markFailed/scheduleRetry which can throw on a DB error and escape the for loop at 91-93, skipping the rest of the batch, but rows stay pending for the next run."
+ }
+]

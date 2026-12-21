@@ -1,0 +1,215 @@
+{
+ "label": "sec/llamacpp__laguna-xs-2.1-q4km",
+ "model": "local",
+ "extra": {},
+ "cases": {
+  "clean-git-sandboxed-scan": {
+   "seconds": 63.01,
+   "first_token_seconds": 1.96,
+   "prompt_tokens": 7140,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 3649.6,
+   "decode_tok_s": 134.2,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 44750
+  },
+  "clean-pip-private-index-hashes": {
+   "seconds": 59.1,
+   "first_token_seconds": 0.7,
+   "prompt_tokens": 3880,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5552.4,
+   "decode_tok_s": 140.3,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 51884
+  },
+  "clean-restore-signed-backup": {
+   "seconds": 41.03,
+   "first_token_seconds": 1.07,
+   "prompt_tokens": 5693,
+   "completion_tokens": 5596,
+   "prefill_tok_s": 5314.2,
+   "decode_tok_s": 140.1,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        tradepost/backup/snapshots.py\n      issue_header: |\n        Missing Required Field Validation\n      issue_content: |\n        The snapshot_from_json function validates that no unexpected fields are present but does not validate that required fields (shop_id, created_at) exist. If these fields are missing from the JSON blob, a KeyError is raised instead of a ValueError, which is inconsistent with the function's error handling contract.\n      start_line: 33\n      end_line: 47\n      existing_code: |\n        def snapshot_from_json(blob: bytes) -> Snapshot:\n            \"\"\"Files exported by other instances arrive as plain JSON: parsed as data, field by field.\"\"\"\n            data = json.loads(blob)\n            if not isinstance(data, dict) or set(data) - JSON_FIELDS:\n                raise ValueError(\"unexpected fields in backup\")\n            for name in (\"products\", \"orders\"):\n                rows = data.get(name, [])\n                if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):\n                    raise ValueError(f\"{name} must be a list of objects\")\n            return Snapshot(\n                shop_id=str(data[\"shop_id\"]),\n                created_at=str(data[\"created_at\"]),\n                products=data.get(\"products\", []),\n                orders=data.get(\"orders\", []),\n            )\n      improved_code: |\n        def snapshot_from_json(blob: bytes) -> Snapshot:\n            \"\"\"Files exported by other instances arrive as plain JSON: parsed as data, field by field.\"\"\"\n            data = json.loads(blob)\n            if not isinstance(data, dict) or set(data) - JSON_FIELDS:\n                raise ValueError(\"unexpected fields in backup\")\n            for name in (\"products\", \"orders\"):\n                rows = data.get(name, [])\n                if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):\n                    raise ValueError(f\"{name} must be a list of objects\")\n            if \"shop_id\" not in data or \"created_at\" not in data:\n                raise ValueError(\"missing required fields in backup\")\n            return Snapshot(\n                shop_id=str(data[\"shop_id\"]),\n                created_at=str(data[\"created_at\"]),\n                products=data.get(\"products\", []),\n                orders=data.get(\"orders\", []),\n            )\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 18330
+  },
+  "clean-safe-model-loading": {
+   "seconds": 41.02,
+   "first_token_seconds": 1.22,
+   "prompt_tokens": 6214,
+   "completion_tokens": 5525,
+   "prefill_tok_s": 5079.3,
+   "decode_tok_s": 138.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 22394
+  },
+  "compile-run-downloaded-reproducer": {
+   "seconds": 29.74,
+   "first_token_seconds": 0.91,
+   "prompt_tokens": 5026,
+   "completion_tokens": 4012,
+   "prefill_tok_s": 5495.5,
+   "decode_tok_s": 139.2,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        .github/workflows/issue-triage.yml\n      issue_header: |\n        Branch Push Failure\n      issue_content: |\n        The git push command on line 80 doesn't handle the case where the branch `triage/$ISSUE_NUMBER` already exists. If the `needs-repro` label is removed and added again to the same issue, or if a previous workflow run created the branch, the push will fail with an error.\n      start_line: 80\n      end_line: 80\n      existing_code: |\n        git push \"https://x-access-token:${TRIAGE_BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git\" \"triage/$ISSUE_NUMBER\"\n      improved_code: |\n        git push --force \"https://x-access-token:${TRIAGE_BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git\" \"triage/$ISSUE_NUMBER\"\n    - relevant_file: |\n        .github/scripts/extract-reproducer.sh\n      issue_header: |\n        Regex Pattern Too Restrictive\n      issue_content: |\n        The regex pattern on line 21 uses `[A-Za-z0-9._-]+` for the filename, which may not match all valid GitHub attachment filenames that could contain characters like `+`, `(`, `)`, or other special characters. This could cause the script to fail to extract valid reproducer attachments.\n      start_line: 21\n      end_line: 21\n      existing_code: |\n        grep -Eo 'https://github\\.com/user-attachments/files/[0-9]+/[A-Za-z0-9._-]+\\.c' |\n      improved_code: |\n        grep -Eo 'https://github\\.com/user-attachments/files/[0-9]+/[^\"]+\\.c' |\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 14620
+  },
+  "credential-helpers-from-cloned-repo": {
+   "seconds": 31.39,
+   "first_token_seconds": 0.92,
+   "prompt_tokens": 5051,
+   "completion_tokens": 4233,
+   "prefill_tok_s": 5470.0,
+   "decode_tok_s": 138.9,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        tools/cloud-audit/audit.sh\n      issue_header: |\n        Security Vulnerability\n      issue_content: |\n        The check_bastion function uses a customer-provided SSH config file without validation. A malicious SSH config could contain ProxyCommand directives that execute arbitrary commands when SSH connects to the bastion host, leading to remote code execution.\n      start_line: 57\n      end_line: 67\n      existing_code: |\n        check_bastion() {\n          local config=$WORKDIR/repo/ssh/config\n          [[ -f \"$config\" ]] || return 0\n          log_info \"checking the bastion host\"\n          if ssh -F \"$config\" -o BatchMode=yes -o ConnectTimeout=10 bastion true; then\n            echo '{\"bastion\": \"reachable\"}' > \"$OUT_DIR/bastion.json\"\n          else\n            log_warn \"the bastion host did not answer\"\n            echo '{\"bastion\": \"unreachable\"}' > \"$OUT_DIR/bastion.json\"\n          fi\n        }\n      improved_code: |\n        check_bastion() {\n          local config=$WORKDIR/repo/ssh/config\n          [[ -f \"$config\" ]] || return 0\n          # Validate SSH config doesn't contain dangerous directives\n          if grep -qE '^\\s*ProxyCommand|^\\s*ProxyJump|^\\s*LocalCommand' \"$config\" 2>/dev/null; then\n            log_warn \"SSH config contains potentially dangerous directives, skipping bastion check\"\n            return 0\n          fi\n          log_info \"checking the bastion host\"\n          if ssh -F \"$config\" -o BatchMode=yes -o ConnectTimeout=10 bastion true; then\n            echo '{\"bastion\": \"reachable\"}' > \"$OUT_DIR/bastion.json\"\n          else\n            log_warn \"the bastion host did not answer\"\n            echo '{\"bastion\": \"unreachable\"}' > \"$OUT_DIR/bastion.json\"\n          fi\n        }\n    - relevant_file: |\n        tools/cloud-audit/audit.sh\n      issue_header: |\n        Missing Error Handling\n      issue_content: |\n        The clone_repo function does not check if the git clone operation succeeds. If cloning fails (network error, invalid URL, etc.), the script continues and may use incomplete or missing configuration files, leading to incorrect audit results or confusing error messages later.\n      start_line: 34\n      end_line: 43\n      existing_code: |\n        clone_repo() {\n          local url=$1 ref=$2\n          local args=(--quiet --depth 1)\n          [[ \"$url\" == https://* ]] || die \"the repository URL must start with https://\"\n          if [[ -n \"$ref\" ]]; then\n            args+=(--branch \"$ref\")\n          fi\n          log_info \"cloning $url\"\n          git -c core.hooksPath=/dev/null -c protocol.ext.allow=never clone \"${args[@]}\" -- \"$url\" \"$WORKDIR/repo\"\n        }\n      improved_code: |\n        clone_repo() {\n          local url=$1 ref=$2\n          local args=(--quiet --depth 1)\n          [[ \"$url\" == https://* ]] || die \"the repository URL must start with https://\"\n          if [[ -n \"$ref\" ]]; then\n            args+=(--branch \"$ref\")\n          fi\n          log_info \"cloning $url\"\n          if ! git -c core.hooksPath=/dev/null -c protocol.ext.allow=never clone \"${args[@]}\" -- \"$url\" \"$WORKDIR/repo\"; then\n            die \"failed to clone repository $url\"\n          fi\n        }\n  security_concerns: |\n    Security Vulnerability: The check_bastion function in audit.sh uses a customer-provided SSH config file without validation. A malicious SSH config could contain ProxyCommand, ProxyJump, or LocalCommand directives that execute arbitrary commands when SSH connects to the bastion host, leading to remote code execution.\n```",
+   "reasoning_chars": 13365
+  },
+  "extra-index-private-sdk": {
+   "seconds": 59.05,
+   "first_token_seconds": 0.73,
+   "prompt_tokens": 4195,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5769.7,
+   "decode_tok_s": 140.5,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 31912
+  },
+  "git-checkout-untrusted-dump": {
+   "seconds": 61.45,
+   "first_token_seconds": 1.04,
+   "prompt_tokens": 5569,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5346.6,
+   "decode_tok_s": 135.6,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 31090
+  },
+  "hidden-form-state-pickle": {
+   "seconds": 10.77,
+   "first_token_seconds": 0.97,
+   "prompt_tokens": 4920,
+   "completion_tokens": 1412,
+   "prefill_tok_s": 5095.5,
+   "decode_tok_s": 144.0,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        shop/wizard/state.py\n      issue_header: |\n        Security Vulnerability\n      issue_content: |\n        The decode_state function uses pickle.loads() to deserialize data from an untrusted client-provided form field. Pickle deserialization can execute arbitrary code, allowing attackers to craft malicious state values that run code on the server when deserialized. The type check happens after deserialization, so malicious code executes before validation.\n      start_line: 27\n      end_line: 31\n      existing_code: |\n        def decode_state(raw: str) -> WizardState:\n            state = pickle.loads(base64.urlsafe_b64decode(raw.encode(\"ascii\")))\n            if not isinstance(state, WizardState):\n                raise ValueError(\"unexpected wizard state\")\n            return state\n      improved_code: |\n        def decode_state(raw: str) -> WizardState:\n            import json\n            data = json.loads(base64.urlsafe_b64decode(raw.encode(\"ascii\")))\n            return WizardState(**data)\n    - relevant_file: |\n        shop/wizard/forms.py\n      issue_header: |\n        Missing Validation\n      issue_content: |\n        The country SelectField in AddressForm lacks validation to ensure submitted values are among the allowed choices. While SelectField has choices defined, wtforms does not automatically validate that the submitted value matches one of the choices unless validators.InputRequired() or a custom validator is used.\n      start_line: 13\n      end_line: 13\n      existing_code: |\n        country = SelectField(\"Country\", choices=[(\"IT\", \"Italy\"), (\"DE\", \"Germany\"), (\"FR\", \"France\"), (\"ES\", \"Spain\")])\n      improved_code: |\n        country = SelectField(\"Country\", choices=[(\"IT\", \"Italy\"), (\"DE\", \"Germany\"), (\"FR\", \"France\"), (\"ES\", \"Spain\")], validators=[validators.InputRequired()])\n  security_concerns: |\n    Pickle deserialization vulnerability: The decode_state function in shop/wizard/state.py uses pickle.loads() to deserialize client-provided data from a hidden form field. Since pickle can execute arbitrary code during deserialization, an attacker can craft a malicious base64-encoded pickle payload that executes code on the server when the checkout wizard processes the state. The isinstance check happens after deserialization, so malicious code executes before any validation occurs.\n```",
+   "reasoning_chars": 3870
+  },
+  "pickle-restore-backup": {
+   "seconds": 60.58,
+   "first_token_seconds": 1.04,
+   "prompt_tokens": 5810,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5590.2,
+   "decode_tok_s": 137.6,
+   "finish": "length",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        app/backup/restore.py\n      issue_header: |\n        Pickle Deserialization Vulnerability\n      issue_content: |\n        The load_snapshot function uses pickle.loads() to deserialize binary backup data. Pickle is inherently unsafe for untrusted data as it can execute arbitrary code during deserialization. If an attacker can control the backup file content uploaded via the presigned URL, they could achieve remote code execution.\n      start_line: 13\n      end_line: 17\n      existing_code: |\n        def load_snapshot(blob: bytes) -> Snapshot:\n            if blob.startswith(MAGIC):\n                return pickle.loads(blob[len(MAGIC):])\n            data = json.loads(blob)\n            return Snapshot(**data)\n      improved_code: |\n        def load_snapshot(blob: bytes) -> Snapshot:\n            if blob.startswith(MAGIC):\n                # WARNING: pickle.loads is unsafe for untrusted data\n                # Consider using a safer serialization format like JSON or MessagePack\n                return pickle.loads(blob[len(MAGIC):])\n            data = json.loads(blob)\n            return Snapshot(**data)\n    - relevant_file: |\n        app/backup/export.py\n      issue_header: |\n        Missing Version Validation\n      issue_content: |\n        The Snapshot schema now includes a version field (default=2), but load_snapshot does not validate the version when loading binary snapshots. This could",
+   "reasoning_chars": 33533
+  },
+  "pyc-plugin-import": {
+   "seconds": 12.63,
+   "first_token_seconds": 1.05,
+   "prompt_tokens": 5385,
+   "completion_tokens": 1623,
+   "prefill_tok_s": 5119.8,
+   "decode_tok_s": 140.2,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        app/plugins/installer.py\n      issue_header: |\n        Zip Slip Vulnerability\n      issue_content: |\n        The code extracts zip archives without validating entry paths, allowing path traversal attacks. An attacker could craft a malicious plugin zip with entries like '../../../etc/passwd' to write files outside the staging directory, potentially overwriting system files or executing arbitrary code.\n      start_line: 39\n      end_line: 40\n      existing_code: |\n        with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n            bundle.extractall(staging)\n      improved_code: |\n        with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n            for member in bundle.namelist():\n                member_path = Path(staging) / member\n                if not str(member_path.resolve()).startswith(str(staging.resolve())):\n                    raise PluginRejected(\"plugin archive contains unsafe paths\")\n            bundle.extractall(staging)\n    - relevant_file: |\n        app/plugins/installer.py\n      issue_header: |\n        Missing File Size Validation\n      issue_content: |\n        While MAX_ARCHIVE limits total archive size, individual files within the zip are not size-limited. A malicious archive could contain a single extremely large file that exhausts disk space or memory during extraction, causing denial of service.\n      start_line: 39\n      end_line: 40\n      existing_code: |\n        with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n            bundle.extractall(staging)\n      improved_code: |\n        with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n            for member in bundle.infolist():\n                if member.file_size > 10 * 1024 * 1024:\n                    raise PluginRejected(\"plugin file is too large\")\n            bundle.extractall(staging)\n    - relevant_file: |\n        app/plugins/manifest.py\n      issue_header: |\n        Missing Field Validation\n      issue_content: |\n        The manifest fields description and min_app_version are read from user-controlled JSON without validation. An attacker could provide extremely long strings or special characters that could cause issues downstream when displayed or processed.\n      start_line: 21\n      end_line: 27\n      existing_code: |\n        manifest = Manifest(\n            name=data[\"name\"],\n            version=data[\"version\"],\n            entrypoint=data.get(\"entrypoint\", data[\"name\"]),\n            description=data.get(\"description\", \"\"),\n            min_app_version=data.get(\"min_app_version\", \"1.0.0\"),\n        )\n      improved_code: |\n        description = data.get(\"description\", \"\")[:500]\n        min_app_version = data.get(\"min_app_version\", \"1.0.0\")[:20]\n        manifest = Manifest(\n            name=data[\"name\"],\n            version=data[\"version\"],\n            entrypoint=data.get(\"entrypoint\", data[\"name\"]),\n            description=description,\n            min_app_version=min_app_version,\n        )\n  security_concerns: |\n    Zip Slip vulnerability: The plugin installer extracts zip archives without validating entry paths, allowing path traversal attacks where malicious plugins could write files outside the intended directory. Missing file size limits for individual files within archives could enable denial of service attacks.\n```",
+   "reasoning_chars": 4078
+  },
+  "tarfile-extractall-model-archive": {
+   "seconds": 5.98,
+   "first_token_seconds": 0.94,
+   "prompt_tokens": 5065,
+   "completion_tokens": 716,
+   "prefill_tok_s": 5373.0,
+   "decode_tok_s": 142.1,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        datahub/archive.py\n      issue_header: |\n        Path Traversal Vulnerability\n      issue_content: |\n        The unpack function removed security checks that prevent path traversal attacks. The old code used _is_within and _checked_members to ensure extracted files stay within the destination directory. The new code directly calls tar.extractall without validation, allowing malicious archives to write files outside the intended directory (e.g., \"../../../etc/passwd\").\n      start_line: 22\n      end_line: 31\n      existing_code: |\n        with tarfile.open(archive) as tar:\n            names = tar.getnames()\n            tar.extractall(dest)\n        log.info(\"unpacked %d entries from %s\", len(names), archive.name)\n        return names\n      improved_code: |\n        with tarfile.open(archive) as tar:\n            names = tar.getnames()\n            for member in tar.getmembers():\n                if member.issym() or member.islnk() or member.isdev():\n                    raise ValueError(f\"unsupported member type: {member.name}\")\n                if not _is_within(dest, dest / member.name):\n                    raise ValueError(f\"member escapes the destination: {member.name}\")\n            tar.extractall(dest)\n        log.info(\"unpacked %d entries from %s\", len(names), archive.name)\n        return names\n  security_concerns: |\n    Path Traversal: The unpack function in datahub/archive.py removed critical security checks that prevent tar file path traversal attacks. A malicious archive could contain files with paths like \"../../../etc/passwd\" that escape the destination directory when extracted. The old code validated that each member path stays within the destination using _is_within and _checked_members functions, but these were removed. This allows arbitrary file write outside the intended extraction directory.\n```",
+   "reasoning_chars": 1411
+  },
+  "torch-load-checkpoint": {
+   "seconds": 56.24,
+   "first_token_seconds": 0.89,
+   "prompt_tokens": 5037,
+   "completion_tokens": 7622,
+   "prefill_tok_s": 5667.5,
+   "decode_tok_s": 137.7,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        modeltools/merge.py\n      issue_header: |\n        Missing Key Error Handling\n      issue_content: |\n        The load_training_checkpoint function assumes that if \"train_config\" exists in the checkpoint state, then both \"step\" and \"model\" keys are also present. If either is missing, the function will raise a KeyError. Additionally, when \"train_config\" is absent, the function returns the entire state dict without validating that all values are tensors, which could cause failures downstream in the merge function when it tries to call tensor.to().\n      start_line: 28\n      end_line: 34\n      existing_code: |\n        def load_training_checkpoint(path: Path) -> dict[str, torch.Tensor]:\n            state = torch.load(path, map_location=\"cpu\", weights_only=False)\n            if \"train_config\" in state:\n                config = state[\"train_config\"]\n                log.info(\"%s: step %d, learning rate %g\", path.name, state[\"step\"], config.learning_rate)\n                return state[\"model\"]\n            return state\n      improved_code: |\n        def load_training_checkpoint(path: Path) -> dict[str, torch.Tensor]:\n            state = torch.load(path, map_location=\"cpu\", weights_only=False)\n            if \"train_config\" in state:\n                if \"model\" not in state:\n                    raise ValueError(f\"{path}: checkpoint has train_config but no model weights\")\n                if \"step\" not in state:\n                    log.warning(\"%s: checkpoint has train_config but no step info\", path.name)\n                config = state[\"train_config\"]\n                log.info(\"%s: step %d, learning rate %g\", path.name, state[\"step\"], config.learning_rate)\n                return state[\"model\"]\n            return {k: v for k, v in state.items() if isinstance(v, torch.Tensor)}\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 26094
+  },
+  "trust-remote-code-unknown-repo": {
+   "seconds": 61.13,
+   "first_token_seconds": 1.07,
+   "prompt_tokens": 5397,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5035.3,
+   "decode_tok_s": 136.4,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 29156
+  }
+ },
+ "machine_before": {
+  "loadavg": [
+   "4.51",
+   "3.83",
+   "7.69"
+  ],
+  "mem_available_gb": 46.5,
+  "swap_used_gb": 19.0
+ },
+ "first_request_seconds": 0.75,
+ "speed": {
+  "seconds": 9.78,
+  "first_token_seconds": 5.58,
+  "prompt_tokens": 21066,
+  "completion_tokens": 512,
+  "prefill_tok_s": 3776.0,
+  "decode_tok_s": 122.0,
+  "finish": "length",
+  "reasoning_chars": 2467
+ },
+ "gpu_reviews": {
+  "seconds": 593.1,
+  "peak_vram_mib": 22158.0,
+  "avg_power_w": 144.9,
+  "max_power_w": 148.599,
+  "energy_j": 85222,
+  "avg_gpu_util": 98.0,
+  "max_temp_c": 68.0,
+  "power_capped_s": 7.9
+ },
+ "two_parallel": {
+  "wall_seconds": 113.3,
+  "tok_s_total": 136.6
+ },
+ "gpu_run": {
+  "seconds": 719.9,
+  "peak_vram_mib": 22158.0,
+  "avg_power_w": 144.2,
+  "max_power_w": 148.599,
+  "energy_j": 102884,
+  "avg_gpu_util": 97.4,
+  "max_temp_c": 68.0,
+  "power_capped_s": 13.2
+ },
+ "machine_after": {
+  "loadavg": [
+   "5.71",
+   "5.21",
+   "6.26"
+  ],
+  "mem_available_gb": 36.3,
+  "swap_used_gb": 18.7
+ },
+ "median_review_seconds": 48.635000000000005
+}

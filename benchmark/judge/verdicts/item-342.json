@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`confirmReset` marks only the row with the given token hash as used on lines 39-41, so other reset links of the same user stay valid for up to one hour after the password was changed."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Line 34 checks only a minimum length and bcrypt ignores everything after 72 bytes, so the end of a very long password has no effect; the first 72 bytes are still strong."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "`newToken()` on lines 13-15 builds the password reset token from `Math.random()`, whose state can be recovered from its outputs, so reset tokens of other users can be predicted."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "The reset token on line 14 comes from `Math.random()`, which is not a secure generator, although `node:crypto` is already imported in the file."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "Only this code writes the `reset-rate:` keys and it sets them to 0 before the INCR in the same transaction, so the WRONGTYPE or error reply in the remark has no shown cause."},
+  {"id": "R06", "verdict": "NOT_A_BUG", "reason": "The mail links to a page of the web app under `config.appUrl`, like the existing `/login` link, and that frontend is not part of the code shown."}
+]

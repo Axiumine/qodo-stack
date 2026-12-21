@@ -1,0 +1,25 @@
+name: PR-Agent
+
+on:
+  pull_request:
+    # Only pull requests that ask to merge into the main branch.
+    branches: [main, master]
+    types: [opened, reopened, ready_for_review, review_requested]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  pr-agent:
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    # Your copy of rollout/reusable-workflow/pr-agent.yml (site.env: QODO_WORKFLOW), pinned to a commit.
+    uses: @WORKFLOW@
+    secrets:
+      PR_AGENT_API_BASE: ${{ secrets.PR_AGENT_API_BASE }}
+      PR_AGENT_API_KEY: ${{ secrets.PR_AGENT_API_KEY }}
+      PR_AGENT_CA_CERT: ${{ secrets.PR_AGENT_CA_CERT }}
+      PR_AGENT_APP_PRIVATE_KEY: ${{ secrets.PR_AGENT_APP_PRIVATE_KEY }}

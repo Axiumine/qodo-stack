@@ -1,0 +1,23 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/deploy/prune-releases.sh
+      issue_header: |
+        Unvalidated Keep Count
+      issue_content: |
+        `keep` is used directly in `tail -n +$((keep + 1))` without validation, although `require_uint` exists in `lib.sh` and `deploy.sh` uses it for `HEALTH_RETRIES` and `HEALTH_DELAY`. `deploy.sh` passes `KEEP_RELEASES` straight through. With `KEEP_RELEASES=0` (or a negative value, which `$((keep + 1))` turns into `tail -n +0`), `tail` selects every release, so the live release that was just deployed and found healthy is deleted along with all the others. `current` is left dangling and `shop-api` breaks on its next restart or on any lazy file load. With a non-numeric or zero-padded value such as `abc` or `08`, the arithmetic aborts (unbound variable under `set -u`, or invalid octal), so the script exits non-zero after a successful deploy and CI reports a failed deploy. This only happens when `KEEP_RELEASES` is misconfigured, but the result is destructive and the script has no guard against it.
+      start_line: 17
+      end_line: 17
+      existing_code: |
+        keep="$1"
+      improved_code: |
+        keep="$1"
+        require_uint "$keep"
+        [ "$keep" -ge 1 ] || die "keep must be at least 1"
+  security_concerns: |
+    No
+```

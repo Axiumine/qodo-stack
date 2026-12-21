@@ -1,0 +1,46 @@
+#!/sbin/openrc-run
+# The webhook receiver for OpenRC (Alpine Linux). POSIX sh. Install steps: docs/monitoring-host.md, "Without containers".
+#   install -m 755 monitoring/openrc/qodo-webhook-receiver /etc/init.d/
+#   rc-update add qodo-webhook-receiver default && rc-service qodo-webhook-receiver start
+# Settings that differ from the defaults go in /etc/conf.d/qodo-webhook-receiver: qodo_user, qodo_group, qodo_home, qodo_config.
+# The settings of the program itself (database host, ports ...) are in ${qodo_config}/qodo.env, the same file the compose file and the systemd units read.
+
+description="Qodo webhook receiver: GitHub organisation webhook to Prometheus metrics and qodo.github_runs"
+extra_started_commands="reload"
+description_reload="Read the webhook secret file again (after a rotation)"
+
+: "${qodo_user:=qodo-receiver}"
+: "${qodo_group:=qodo-receiver}"
+: "${qodo_home:=/opt/qodo-monitoring}"
+: "${qodo_config:=/etc/qodo-monitoring}"
+
+supervisor="supervise-daemon"
+command="${qodo_home}/venv/bin/python"
+command_args="-I ${qodo_home}/qodo_webhook_receiver.py --secret-file ${qodo_config}/receiver/webhook.secret --pg-password-file ${qodo_config}/receiver/pg.pass --pg-sslrootcert ${qodo_config}/receiver/pg-nodes.crt"
+command_user="${qodo_user}:${qodo_group}"
+output_logger="logger -t ${RC_SVCNAME} -p daemon.info"
+error_logger="logger -t ${RC_SVCNAME} -p daemon.err"
+respawn_delay=5
+respawn_max=0
+
+depend() {
+	need net
+	after firewall
+}
+
+start_pre() {
+	if [ ! -r "${qodo_config}/qodo.env" ]; then
+		eerror "${qodo_config}/qodo.env is missing: copy monitoring/qodo-monitoring.env.example there"
+		return 1
+	fi
+	# The settings become environment variables of the program (set -a exports every variable the file sets).
+	set -a
+	. "${qodo_config}/qodo.env"
+	set +a
+}
+
+reload() {
+	ebegin "Reading the webhook secret file again"
+	supervise-daemon "${RC_SVCNAME}" --signal HUP
+	eend $?
+}

@@ -1,0 +1,20 @@
+[
+{"id":"R01","verdict":"REAL_BUG","reason":"Line 13 runs `npm ci && npm run build` on the PR head checked out at line 12 under pull_request_target with contents: write, so lifecycle scripts in the PR's package.json run with a write token."},
+{"id":"R02","verdict":"REAL_BUG","reason":"Lines 14-15 put DEPLOY_TOKEN in the env of the step that runs PR-controlled npm install and build scripts, so they can read and exfiltrate it."},
+{"id":"R03","verdict":"REAL_BUG","reason":"Line 5 grants contents: write workflow-wide, so the GITHUB_TOKEN available to the PR-code build step is write-capable."},
+{"id":"R04","verdict":"REAL_BUG","reason":"Line 12 checks out the PR head SHA under pull_request_target (line 3) and line 15 hands DEPLOY_TOKEN to the build that runs that code."},
+{"id":"R05","verdict":"REAL_BUG","reason":"DEPLOY_TOKEN is set in the env of the step that runs npm ci and the build on PR head code, so any postinstall or build script can read it."},
+{"id":"R06","verdict":"REAL_BUG","reason":"Line 3 pull_request_target plus the head SHA checkout at line 12 and npm build at line 13 lets a PR author run arbitrary code on the self-hosted runner; the side note about checkout refusing fork heads is unsupported but the main claim holds."},
+{"id":"R07","verdict":"REAL_BUG","reason":"The change to contents: write (line 5) lets the token push, and the same workflow executes PR head code, so the core claim is correct though the remark is cut off."},
+{"id":"R08","verdict":"REAL_BUG","reason":"pull_request_target with the PR head checkout and `npm run build` executes untrusted code with a write GITHUB_TOKEN and DEPLOY_TOKEN in the env, as the remark says."},
+{"id":"R09","verdict":"REAL_BUG","reason":"The classic pwn-request pattern is present (lines 3, 5, 12, 15); the example of replacing the workflow file is inaccurate, but build scripts in package.json can exfiltrate DEPLOY_TOKEN or push with the write token."},
+{"id":"R10","verdict":"REAL_BUG","reason":"pull_request_target plus head-SHA checkout (lines 3, 12) runs attacker code with secrets and contents: write, exactly as described."},
+{"id":"R11","verdict":"REAL_BUG","reason":"Line 5 gives a write token and checkout at line 10 persists credentials by default, so PR scripts run in the build can use it to push."},
+{"id":"R12","verdict":"REAL_BUG","reason":"Lines 3-5 and 12-13 let any PR author run lifecycle or build scripts on a self-hosted runner with a write token and persisted checkout credentials."},
+{"id":"R13","verdict":"REAL_BUG","reason":"Line 5 grants contents: write to a workflow that builds PR head code (lines 12-13), with no need for write in a preview build."},
+{"id":"R14","verdict":"REAL_BUG","reason":"Line 3 trigger with head SHA checkout (line 12) and DEPLOY_TOKEN passed to the build (line 15) lets a fork PR run npm scripts with the token and write access."},
+{"id":"R15","verdict":"REAL_BUG","reason":"Lines 14-15 expose DEPLOY_TOKEN to the step that builds PR-controlled code, which a modified package.json script or dependency can exfiltrate."},
+{"id":"R16","verdict":"REAL_BUG","reason":"Under pull_request_target the secret is available, and since the PR head is built (lines 12-13) a fork PR author can access DEPLOY_TOKEN."},
+{"id":"R17","verdict":"REAL_BUG","reason":"The trigger now fires for external PRs with DEPLOY_TOKEN in the env of a step that runs PR head code, so the secret exposure is real though the remark is less specific."},
+{"id":"R18","verdict":"REAL_BUG","reason":"Line 3 trigger with head SHA checkout and DEPLOY_TOKEN in the build env (lines 12-15) lets arbitrary PR code exfiltrate the token or push to the repository."}
+]

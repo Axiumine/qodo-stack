@@ -1,0 +1,7 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "CheckoutView.vue line 19 sends cart.total * 100 without rounding, so float euro sums give a fractional amount_cents."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "The guard at payments.ts line 9 only tests <= 0, so NaN and fractional amounts pass; it is a missing second check while the NaN case is unlikely."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "cart.total is a float, so cart.total * 100 can be a non-integer that is sent as amount_cents."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "Unrounded float multiplication at line 19 gives values such as 56.99999999999999 for amount_cents, which a payment API can refuse or truncate."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "The euro total is multiplied by 100 without Math.round, so ordinary prices yield non-integer cents in the payment request."}
+]

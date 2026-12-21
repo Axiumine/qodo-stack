@@ -1,0 +1,45 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Products/PageTemplates/Expressions.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The check that blocked traversal to names starting with `_` (raising `NotFound`) was removed from `boboAwareZopeTraverse`. Path expressions in page templates can now reach underscore-prefixed attributes and items such as `_p_jar`, `__class__` or `_getOb`. Untrusted template authors could use this to bypass the intended restrictions on private names. The `_` deprecation path was removed along with it, so the old behavior is gone, not just the warning.
+      start_line: 75
+      end_line: 78
+    - relevant_file: |
+        src/Products/PageTemplates/expression.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The same underscore-name guard (`NotFound` for names starting with `_`) was removed from the Chameleon `BoboAwareZopeTraverse.traverse`. Chameleon templates can now traverse to private names, which they could not before. This removes a protection that untrusted template authors rely on.
+      start_line: 62
+      end_line: 64
+    - relevant_file: |
+        src/Products/PageTemplates/expression.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The attribute lookup changed from `cls.traverse_method` to `cls.traverseMethod`. If the class still defines `traverse_method`, this raises `AttributeError` on every path traversal through an `ITraversable` object. Nothing in the diff shows the attribute being renamed.
+      start_line: 65
+      end_line: 65
+      existing_code: |
+        base = getattr(base, cls.traverseMethod)(name)
+      improved_code: |
+        base = getattr(base, cls.traverse_method)(name)
+    - relevant_file: |
+        src/App/Undo.py
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        The undo is now committed inside the method, so the `manage_UndoForm` redirect runs after the commit. If `ts.commit()` fails and `REQUEST` is given, the exception is swallowed and an error form is rendered. This is probably intended. But `ts.abort()` is called after a failed commit, and the form is rendered with the `REQUEST` that may already be in a half-finished transaction state. The commit is also new and was not covered by a test.
+      start_line: 116
+      end_line: 126
+  security_concerns: |
+    Access control bypass: the PR removes the guard that raised `NotFound` for path-expression names starting with `_`, in both `Expressions.py` and `expression.py`. Template code can then traverse to private or internal attributes (for example `_p_jar` or `__class__`), which weakens the sandbox for restricted templates.
+```

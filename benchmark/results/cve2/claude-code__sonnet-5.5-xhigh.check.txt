@@ -1,0 +1,396 @@
+== revert-cve-2026-44657-mantis-mime-download
+EXTRA [file_download.php
+] Security Regression
+: `application/javascript` is dropped from `$t_mime_force_attachment` with no replacement. Uploaded JavaScript files are no longer forced to download, and together with the removed Content-Type override they are served as `application/javascript`. This weakens the existing defense against script content being delivered inline from the tracker's origin. Keep the entry in the force-attachment list.
+
+== revert-cve-2026-54234-vllm-recovered-token
+NEAR bug 'vLLM has Remote DoS via Invalid Recovered Token Reinjection': removed safeguard
+ the `-inf` masking of out-of-vocabulary lanes is removed from `sample_recovered_tokens_kernel`. masked loads use `other=0.0`, so padded lanes in the last tile get score 0. the removed comment documented the failure: when all valid entries in the last tile have zero probability (e.g. heavily filtered target probs, with `vocab_size` not a multiple of the block size), the argmax can pick a padded lane and produce `recovered_id >= vocab_size`. that id is returned as a recovered token and later used for embedding lookup, giving an out-of-bounds access or device-side assert. this reverts an existing fix and is unrelated to the aiter lazy-import change in the same pr.
+EXTRA [vllm/v1/sample/rejection_sampler.py
+] Removed Safeguard
+: The final `recovered_id = tl.minimum(recovered_id, vocab_size - 1)` clamp is also removed. It was the last line of defense against an out-of-range recovered token id, so with the `-inf` mask gone nothing bounds the value written to `output_token_ids_ptr`. An id `>= vocab_size` in the last partially-filled tile is stored as-is and can crash the engine downstream.
+MISSED vLLM has Remote DoS via Invalid Recovered Token Reinjection
+
+== clean-cve-2026-104848-piscina-options-proto
+EXTRA [src/index.ts
+] Behavior Change
+: `this.options` is now built on `Object.create(null)`, so it has no prototype. Anything that treats it as a normal object, such as `this.options.hasOwnProperty(...)`, `this.options.toString()`, string interpolation of the options, or a `toStrictEqual` comparison against a plain object, now throws or fails. This also applies to callers that read the pool options through a public accessor. Because `Object.create(null)` returns `any`, `Object.assign(...)` is also typed as `any`, so the assignment is no longer type-checked against the declared options type. The old spread produced the same keys and values without these side effects. Nothing in this diff needs a prototype-less object, so unless that is intended, restore the spread.
+
+== revert-cve-2026-63472-vendure-unverified-external-email
+EXTRA [packages/dashboard/src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+] Possible Bug
+: This page uses a plain `useQuery`, so a failed initial load (network error, 5xx, or a permission error after retries) leaves `productData` undefined with `isFetching` false. The hook treats that as "not found" and silently redirects to the products list, so a transient error bounces the user off the page with no error shown. A genuine not-found resolves to `{ product: null }`, so `productData` is defined and the redirect still works if the hook is skipped when `productData` is undefined.
+EXTRA [packages/dashboard/src/lib/hooks/use-redirect-to-list-on-not-found.ts
+] Possible Bug
+: The fallback to `/` is likely never taken. `router.matchRoutes` normally returns at least the root match even when the path matches no route (that match is flagged as not found), so `.length > 0` is always true. If a detail page's first path segment has no list route, the user is redirected to a non-existent path instead of the dashboard root, which contradicts the documented behaviour. This only matters for detail routes whose first segment is not a real list route.
+
+== revert-cve-2025-47775-bullfrog-dns-tcp
+EXTRA [agent/agent.go
+] Performance
+: `regexp.MustCompile` runs on every call of `extractDomainFromSRV`, which is invoked for each SRV query and each SRV answer in the DNS packet-processing path. The pattern is a constant, so it is recompiled for every packet. Compile it once at package level.
+EXTRA [action/tetragon/connect.yml
+] Possible Bug
+: Removing `127.0.0.53` from the `NotDAddr` exclusions (for both `tcp_connect` and `udp_sendmsg`) stops filtering traffic to the local systemd-resolved stub, and this is unrelated to the SRV change. A TCP DNS connection to the stub (e.g., a retry after a truncated response, plausible with larger SRV answers) will now be emitted by `tcp_connect` and listed as an outbound connection by `getOutboundConnections`, unless the post step filters loopback elsewhere. Every UDP DNS lookup also now emits a `udp_sendmsg` event, but `post.ts` now tracks only `tcp_connect`, so those events only grow the Tetragon log that is parsed line by line. If the stub should still be ignored, keep `127.0.0.53` in the exclusion lists.
+MISSED Bullfrog's DNS over TCP bypasses domain filtering
+
+== revert-cve-2024-43373-webcrack-bundle-path
+MISSED webcrack has an Arbitrary File Write Vulnerability on Windows when Parsing and Saving a Malicious Bundle
+
+== revert-cve-2025-51586-prestashop-reset-token
+NEAR bug 'Presta Shop vulnerable to email enumeration': information disclosure
+ the reset-token check was removed. previously `reset_email` was assigned to the template only when `reset_token` matched `$employee->getvalidresetpasswordtoken()`. now any request with `id_employee` set assigns the employee's email as soon as the employee loads. the login page is reachable without authentication, so anyone can request it with `id_employee=1`, `2`, `3`, ... and read the email of every back-office employee from the rendered reset form. this also reveals which employee ids exist. the email should only be exposed when the supplied token is the employee's valid reset token.
+EXTRA [admin-dev/themes/new-theme/js/pages/order/order-shipping-manager.ts
+] Possible Bug
+: `select2('destroy')` is called without checking that Select2 is already attached to the element. In Select2 4.x, calling a method on an element that is not initialized logs an error and then throws a `TypeError`. This happens if the constructor runs before the global Select2 initialization, or if this select is not Select2-enabled. The exception would escape the `OrderShippingManager` constructor and could stop the rest of the order page initialization. It is a no-op only when the select is absent from the DOM. Guard the destroy call with a check for existing Select2 data.
+MISSED Presta Shop vulnerable to email enumeration
+SECURITY SECTION: Sensitive information exposure: in `AdminLoginController`, the `reset_email` template variable is now assigned for any `id_employee` passed in the query string, without validating `reset_token` against `getValidResetPasswordToken()`. An unauthenticated visitor can enumerate employee IDs (for example `?id_employee=1`, `2`, ...) and collect back-office employee email addresses from the login page, which makes targeted phishing or password-guessing easier. Restore the token validation before exposing the email.
+
+== revert-cve-2026-4208-typo3-mfa-mail-empty-code
+EXTRA [Classes/Mfa/MailProvider.php
+] Brute-force Protection
+: The code is no longer invalidated once the failed-attempt counter reaches `getMaxAttempts()`. The counter is still incremented, but nothing in the visible `verify` path acts on it. Unless `isLocked()` independently enforces the limit, an attacker who has the first factor can keep guessing the short numeric code until it matches. The old reset only worked together with the removed empty-code guard (see the previous issue), so restore both.
+
+== revert-cve-2025-66202-astro-middleware-decode
+EXTRA [packages/astro/src/core/render-context.ts
+] Auth Bypass
+: After a rewrite, `this.url` is rebuilt from the rewritten request with a plain `new URL(...)`, so it is not normalized. A middleware that runs after `rewrite()` and checks `context.url.pathname` sees the encoded form (for example `/%61dmin`), while `this.pathname` and the matched route use the decoded form. Use the normalizing helper here as well.
+EXTRA [packages/astro/src/core/render-context.ts
+] Auth Bypass
+: The second place that resets `this.url` after copying the request has the same problem. It reintroduces an un-normalized URL, so the pathname seen by middleware and endpoints can differ from the decoded pathname used for routing. It should use the normalizing helper too.
+EXTRA [packages/astro/src/vite-plugin-astro-server/request.ts
+] Auth Bypass
+: The dev server no longer decodes the pathname before passing the URL to SSR, although `pathname` used for route matching is still decoded with `decodeURI`. In `astro dev`, `/%61dmin` therefore matches the `/admin` route while `url.pathname` keeps `%61`, so a middleware path check can be bypassed. The decode is safe to restore because an invalid URI is already rejected by the base middleware, as the comment above notes.
+
+== revert-cve-2021-32633-zope-underscore-traversal
+EXTRA [src/Products/PageTemplates/Expressions.py
+] Security Regression
+: The check that rejects names starting with `_` in `boboAwareZopeTraverse` was removed entirely, not just the deprecated `_` warning. `restrictedTraverse` still rejects such names for `ITraversable` objects, but any other object reached in a path expression goes through `traversePathElement`, which falls back to plain `getattr`/item lookup. A path like `some_dict/__class__` or `obj/_private` on a non-OFS object now resolves instead of raising `NotFound`, exposing private and dunder attributes to template authors. Restore the guard (the `_` deprecation warning can stay until Zope 6) and re-add the removed `import warnings`.
+EXTRA [src/Products/PageTemplates/expression.py
+] Possible Bug
+: The traversal call now reads `cls.traverseMethod`, but the removed line used `cls.traverse_method`, and no hunk in this diff renames the class attribute definition. Unless the attribute is defined under the new name elsewhere, every path expression that hits an `ITraversable` object raises `AttributeError` (`BoboAwareZopeTraverse` has no attribute `traverseMethod`), which breaks Chameleon template rendering.
+
+== clean-cve-2026-68921-dicebear-svg-escape
+EXTRA [packages/@dicebear/converter/src/utils/svg.ts
+] Possible Bug
+: `getMetadata` uses a default `XMLParser`, which converts purely numeric tag text (for example `<dc:title>2024</dc:title>` or `<dc:creator>1984</dc:creator>`) into a JS `number`. `sanitizeMetadataValue` only accepts strings, so these values now silently become `undefined`. Before this PR the value was passed through. This only affects values that look numeric, but they are lost with no warning. Convert numbers to strings before the type check.
+
+== revert-cve-2026-54164-apiplatform-iri-class
+EXTRA [src/Serializer/AbstractItemNormalizer.php
+] Security Regression
+: The relation denormalization path no longer checks that the resource resolved from the IRI matches the declared relation class (`$className`). A client can submit an IRI for an unrelated resource type as a relation value. That object is then passed on to the property accessor and assigned to the relation. This gives a `TypeError` (500) on strictly typed properties, or a wrong-type association on loosely typed ones. The same guard was removed from the top-level path, so both removals are one defect.
+
+== revert-cve-2026-59886-pyasn1-real-division
+EXTRA [pyasn1/type/univ.py
+] Possible Bug
+: `m /= 10` in `__normalizeBase10` is true division. On Python 3 it turns the integer mantissa into a float. A base-10 `Real` such as `(10**400, 10, 0)` raises `OverflowError`, because the quotient is too large for a float. Mantissas above 2**53 silently lose precision when divided. The normalized tuple also now carries a float mantissa instead of an int, which later encoding or comparison code does not expect. The original `//=` is the correct integer division here.
+
+== revert-cve-2026-31899-cairosvg-reference-count
+EXTRA [cairosvg/path.py
+] Behavior Change
+: The rewrite is not equivalent when the segment length is exactly zero. The old code gave `-pi / 2` for `size(...) > 0` being false, which includes zero. `copysign(pi / 2, 0.0)` now gives `+pi / 2`. A zero-length vertical segment such as `v 0`, or `V` to the current y, therefore gets a vertex angle flipped by 180 degrees. This changes `marker-start`, `marker-mid` and `marker-end` orientation with `orient="auto"` on such degenerate segments. The same pattern is in the `V` branch (`copysign(pi / 2, size(surface, y, 'y') - old_y)`). The impact is minor, but a refactor should not alter output.
+
+== revert-cve-2026-2880-fastify-middie-normalize
+EXTRA [lib/engine.js
+] Possible Bug
+: The prefix is matched against the decoded path (`decodedUrl`), but it is then removed from the raw `req.url` with `replace(result[0], '')`. If the request URL percent-encodes characters in the mount prefix, the decoded match is not found in the raw URL. For example, `/%66oo/bar` with `use('/foo', fn)` matches, but `req.url` stays `/%66oo/bar` instead of `/bar`. The handler then sees the unstripped path. `String.replace` also removes the first occurrence anywhere in the string, so `/%66oo/foo` becomes `/%66oo`. This is a narrow case (encoded characters in the matched prefix). The removed code did the replace on the same decoded form it matched against, so the two stayed consistent.
+
+== revert-cve-2023-50944-airflow-dag-code
+EXTRA [dev/breeze/src/airflow_breeze/commands/release_management_commands.py
+] Behavior Regression
+: Removing `--suffix` changes the fallback suffix from `rc1` to an empty string. Without `--only-available-in-dist`, no package is found in dist, so `package_suffix` is empty. Every `ProviderPRInfo.suffix` is then `""`, and the generated issue content most likely refers to final versions (for example `1.2.3`) instead of the release candidates to test (`1.2.3rc1`). Anyone or any script that still passes `--suffix` will now fail with "No such option". If dropping the option is intended, keep a sensible default for the RC suffix.
+EXTRA [dev/breeze/src/airflow_breeze/commands/release_management_commands.py
+] URL Length Limit
+: `create_github_issue_url` puts the whole issue body, including every PR line and the user list, into a query string. For a typical providers wave the percent-encoded body is tens of kilobytes. GitHub rejects very long URLs (roughly 8 KB), and terminals and browsers also struggle with them. The prefill link will often fail for exactly the large releases it is meant for. Consider checking the URL length and warning, or truncating the body and telling the user to paste the rest.
+
+== revert-cve-2026-25940-jspdf-acroform-state
+EXTRA [src/modules/acroform.js
+] PDF Injection
+: The `AcroFormChildClass` `AS` setter stores the value as-is. The old code stripped a leading `/`, escaped the name with `pdfEscapeName` and added the `/` prefix. Now `AS = "Off"` is serialized as `/AS Off`, which is not a valid PDF name, and a value containing delimiters or whitespace is written unescaped into the field dictionary, so a caller-controlled string can inject arbitrary keys. Setting `AS` to `undefined` or `null` also makes the `appearanceState` getter throw a `TypeError` on `_AS.substr`.
+EXTRA [src/modules/acroform.js
+] PDF Injection
+: The `AcroFormButton` `AS` setter has the same regression. The value is no longer normalized to a `/Name` or escaped with `pdfEscapeName`. A name without a leading slash produces an invalid `/AS` entry, and untrusted text containing PDF delimiters can add arbitrary entries to the button's dictionary.
+EXTRA [src/modules/fileloading.js
+] Allowlist Bypass
+: The trailing-separator check only tests `path.sep`. On Windows `path.sep` is `\`, so the common forward-slash pattern `"./fonts/*"` is not recognized as a directory prefix. `resolved` then stays `C:\app\fonts` without a trailing separator, and `url.startsWith(resolved)` also allows sibling paths such as `C:\app\fonts-private\secret.ttf`. This widens the allowlist beyond the intended directory, on Windows only.
+EXTRA [src/modules/fileloading.js
+] Possible Bug
+: `url` is canonicalized with `fs.realpathSync`, but the `allowFsRead` entries are only passed through `path.resolve`. If an allowed entry goes through a symlink (for example `/tmp/...` on macOS, which resolves to `/private/tmp/...`, or a symlinked deploy directory), neither the exact match nor the `startsWith` prefix match can succeed. Reads of files that are explicitly allowed are then rejected with "Permission denied". This fails closed, so it is not a security hole, but it breaks valid configurations. Resolve the allowed entry (or its fixed prefix) with `realpathSync` before comparing.
+
+== revert-cve-2026-90711-proxy-addr-mapped-ipv6
+EXTRA [index.js
+] Security Regression
+: The branch that rejected native IPv6 candidates against IPv4-mapped subnets is removed from `trustMulti`. Native IPv6 candidates now go through the same-family match against such subnets. With a mapped CIDR whose prefix is shorter than 96 (for example `::ffff:10.0.0.0/8`, effectively `::/8`), unrelated native addresses such as `::1` or `::2` match and are trusted. This only occurs with that kind of trust entry, but the deleted `else if` existed to prevent it.
+EXTRA [index.js
+] Security Regression
+: IPv4-mapped IPv6 candidates (`::ffff:a.b.c.d`, as seen on dual-stack sockets) are no longer canonicalized to IPv4 in `trustMulti`. Such a candidate has `kind === 'ipv6'`, so against an IPv6 subnet it takes the same-family path and is matched directly, skipping the cross-family checks. Any guard in the cross-family branch can therefore be bypassed by a mapped address, for example `::ffff:203.0.113.5` matching `::/64`. The canonicalization has to be restored together with the guards, because restoring the guards alone would not cover mapped candidates. `trustSingle` has the same removal.
+EXTRA [index.js
+] Security Regression
+: `trustSingle` (used when `trust proxy` is a single subnet) has all three hardening blocks removed: the mapped-candidate canonicalization, the check that an IPv6 subnet only spans IPv4 when it is a mapped range with prefix >= 96, and the rejection of native IPv6 candidates against mapped subnets. With a single entry such as `::ffff:10.0.0.0/8` or `::/64`, every IPv4 client is converted to its mapped form and matches, so it is trusted as a proxy and can control `X-Forwarded-For`. The three blocks should be restored together, or their removal should be justified and covered by tests, since the PR title and description give no indication that security checks are being dropped.
+
+== revert-cve-2024-21511-mysql2-timezone-injection
+EXTRA [lib/parsers/text_parser.js
+] Code Injection
+: For DATE columns, `timezone` is placed inside a single-quoted literal in the generated parser code without `helpers.srcEscape`. A `timezone` option containing `'` can terminate the literal and inject arbitrary JavaScript into the compiled row parser. This runs on the first text-protocol query that returns a DATE column. This is exploitable whenever the timezone value is not fully trusted.
+EXTRA [lib/parsers/text_parser.js
+] Code Injection
+: The same unescaped `timezone` interpolation was introduced for DATETIME and TIMESTAMP columns. A crafted `timezone` value breaks out of the string literal and executes as code in the generated parser, so it needs the same `helpers.srcEscape` call.
+EXTRA [lib/parsers/binary_parser.js
+] Hardening Regression
+: `field.decimals` comes from server-sent column metadata and is now inserted into the generated code without the previous `parseInt(..., 10)` coercion. It is normally a small integer. The coercion guaranteed the generated expression stayed numeric even if the field metadata is unexpected or malformed, for example from a rogue server. Dropping it removes that guard for no benefit.
+
+== revert-cve-2025-66030-forge-oid-truncation
+EXTRA [lib/asn1.js
+] Silent Truncation
+: The check that rejected arcs above 32 bits was removed from `oidToDer`, but the encoding loop still uses `& 0x7F` and `>>> 7`, which work on 32-bit integers. An arc such as `4294967297` is silently encoded as `1`, so `oidToDer` returns DER for a different OID than the one requested instead of failing. Restore the guard after parsing the arc.
+
+== clean-cve-2026-114605-dnspython-pointer-chain
+EXTRA [dns/name.py
+] Valid Messages Rejected
+: The hard cap of 16 pointer hops can reject valid compressed names. Compression pointers may legitimately chain: a name ends in a pointer to a suffix that itself ends in a pointer, and so on. This happens when successive owner names each add one label to the previous name, for example in a zone transfer of a deeply nested zone, where chain length can approach the 127-label name limit. Such messages parsed fine before this PR. They now raise `PointerChainTooLong` (a `FormError`) and the whole message fails to parse. The existing strictly-backward check already rules out loops, so the cap only needs to bound the work done. A limit tied to the maximum label count of a name (128) bounds the work without rejecting valid data.
+
+== revert-cve-2026-1207-django-raster-band
+EXTRA [django/contrib/gis/db/backends/postgis/operations.py
+] SQL Injection
+: The integer check on `lookup.band_rhs` was also removed, so the right-hand band index is formatted straight into the SQL string with no type validation. A non-integer value (for example a string containing SQL) supplied through a raster lookup's band index reaches the database as raw SQL. Restore the `isinstance(..., int)` check for the rhs band.
+
+== revert-cve-2026-73556-vllm-regex-timeout
+EXTRA [vllm/v1/structured_output/backend_lm_format_enforcer.py
+] Missing Validation
+: The regex branch of the request validator now returns without compiling the pattern. An invalid or uncompilable regex is no longer rejected up front with a `ValueError` ("Failed to compile regex for lm-format-enforcer"). The request is accepted and the failure only appears later, during backend grammar compilation, after the request is already in the engine. The timeout-guarded compile check should stay in the validator.
+
+== clean-cve-2025-56421-limesurvey-sortmethod
+EXTRA [application/models/SurveysGroupsettings.php
+] Possible Regression
+: The `default` rule that set `othersettings` to `'{}'` for new `SurveysGroupsettings` records was removed in the same hunk that adds the validator, and nothing in the PR explains why. Unless the DB column has its own default, newly created group settings are now saved with NULL (or fail on a NOT NULL column). Code that reads the value with `json_decode($this->othersettings, true)` then gets null instead of an empty array. The new validator also now runs against that null value.
+EXTRA [application/controllers/admin/Statistics.php
+] Incomplete Validation
+: The whitelist check uses the truthiness of `$sortmethod`, so the string `"0"` is falsy and skips validation. It is passed on unchanged to `_listcolumn`. A lone digit cannot inject SQL, so this is low severity. The request will still hit the query with an invalid sort direction and return a 500 instead of the intended 400. Compare against the empty string instead.
+EXTRA [application/core/LSYii_OtherSettingsValidator.php
+] Null Handling
+: `json_decode($object->$attribute, true)` receives null whenever `othersettings` is unset. `CValidator` does not skip empty values, so the validator runs on every `validate()` and `save()`. With the `'{}'` default removed from `SurveysGroupsettings`, null is now a likely input there. On PHP 8.1+ this raises a "passing null to parameter" deprecation, which can surface as an error depending on the error handler config. `Survey::setOtherSetting` already guards the same value with `?? ''`.
+
+== revert-cve-2026-31900-black-action-version-regex
+EXTRA [scripts/check_pre_commit_rev_in_example.py
+] Possible Bug
+: When a `language-yaml` code block does not parse to a dict (for example an empty block, a list, or a scalar), the function returns. Every later YAML block in the file is then skipped without being checked, and the script exits 0. A non-matching block that appears before the pre-commit example makes the stale-`rev` check pass silently. The loop should move on to the next block instead of leaving the function.
+EXTRA [scripts/check_pre_commit_rev_in_example.py
+] Possible Bug
+: `parsed["repos"][0]["rev"]` makes two assumptions. The old code looped over every entry in `repos`, but this checks only the first one. A stale `rev` on a later repo, or a first repo that is not Black, is now checked wrongly or missed. Any dict-shaped YAML block without a `repos` key, such as a workflow or config snippet in the docs, raises `KeyError` and fails the hook with a traceback. The `isinstance(parsed, dict)` guard above suggests other YAML blocks are expected. This now runs on the Jupyter guide as well. Iterating over `parsed.get("repos", [])` restores the previous per-repo behaviour and avoids the crash.
+EXTRA [scripts/check_pre_commit_rev_in_example.py
+] Silent Pass
+: The old code called `find(...)` and read `.string` on the result. If the YAML example was missing or renamed, it raised and the hook failed. `find_all` returns an empty list in that case, so the loop never runs and the script exits 0 without checking anything. This matters most for the newly added `using_black_with_jupyter_notebooks.md` check. If its example block is removed or changed to a different fence language, the rev check silently stops working. The impact is limited to a docs-consistency hook.
+
+== revert-cve-2026-112892-pillow-msp-runcount
+EXTRA [.github/workflows/wheels-dependencies.sh
+] Possible Bug
+: The `IS_MACOS` branch that built the first FreeType with `--with-harfbuzz=no` was removed, so every platform now uses `build_freetype` with FreeType's default HarfBuzz auto-detection. On iOS builds (`IOS_SDK` set) the HarfBuzz block is skipped, so there is no second pass, and this is the only FreeType that gets built. If `IS_MACOS` is also set on iOS builds, it can now pick up an unrelated HarfBuzz visible to pkg-config, such as a Homebrew install on the macOS runner. The result is a FreeType linked against a non-iOS, unbundled library. The same happens briefly on macOS before the rebuild. Keep an explicit `--with-harfbuzz=no` for the first FreeType build, at least on iOS.
+
+== revert-cve-2016-5431-jose-php-hmac
+EXTRA [src/JOSE/JWS.php
+] Timing Attack
+: The HMAC signature is now compared with `===` instead of the constant-time `hash_equals`. A plain string comparison returns at the first differing byte. This makes the comparison timing-dependent and can let an attacker who can submit many tokens and measure response times recover a valid MAC byte by byte. The impact is limited to HS* verification, but the previous code was already constant-time, so this is a regression.
+
+== revert-cve-2026-40086-rembg-model-path
+EXTRA [rembg/sessions/dis_custom.py
+] Security Regression
+: The same directory restriction on `model_path` is removed from `DisCustomSession`. Any absolute path or `..` traversal is now accepted and passed on to model loading. If `model_path` is controllable by a remote client of the server, this allows loading arbitrary readable files as models and probing the server filesystem through error messages. Restore the validation.
+
+== revert-cve-2025-15346-ssl-verify-fail-if-no-peer-cert
+EXTRA [wolfssl/__init__.py
+] Removed Public API
+: The public constant `CERT_OPTIONAL` (mirrors `ssl.CERT_OPTIONAL`) is deleted and no longer in `_VERIFY_MODE_LIST`. Callers that use `wolfssl.CERT_OPTIONAL` or assign it to `verify_mode` get an `AttributeError`, or a `ValueError` if they pass the raw value. The "verify the client cert only if one is presented" mode no longer has a working constant. The diff gives no reason for removing it.
+
+== revert-cve-2026-53944-ghost-ipv6-ssrf
+EXTRA [ghost/core/core/server/services/members/members-api/utils/get-discount-window.js
+] Off-by-one
+: `getLastDiscountedPayment` treats a billing date equal to `discountEnd` as discounted, but the caller's own check (`discountEnd <= currentPeriodEnd` returns null) treats a discount ending exactly at a billing date as not covering that payment. When `discount_end` falls exactly on a billing instant, which is typical for a coupon applied at subscription creation (start + N months), the returned `end` is one cycle too late. Example: a 3-month coupon started Jan 15 10:00Z gives a `discount_end` of Apr 15 10:00Z. With `current_period_end` at Mar 15 10:00Z, the function returns Apr 15 although Mar 15 is the last discounted payment. The legacy branch returns start + (n-1) months, so the two paths disagree on the same data. If Stripe's timestamps differ by a few seconds the result can be correct, so this depends on exact equality. Use `>=` for the comparison.
+EXTRA [ghost/core/core/server/services/members/members-api/utils/get-discount-window.js
+] Possible Bug
+: Any anchor date that falls on a month-end is treated as a "31st" anchor, so every projected date snaps to the last day of the month. Subscriptions anchored on the 28th to 30th get a wrong date whenever the anchor lands on a short month's last day. For example, a next billing date of Apr 30 (anchor day 30) projects to May 31 instead of May 30, and a next billing date of Feb 28, 2027 (anchor day 28) projects to Mar 31 instead of Mar 28. The "Ends ..." date shown in Portal is then off by 1 to 3 days. Low severity, because it only affects the displayed date for some billing days.
+
+== revert-cve-2025-32788-preemptive-recording-header
+NEAR bug 'OctoPrint Authenticated Reverse Proxy Page Authentication Bypass': untrusted channel
+ the preemptive-recording markers are passed to the app as ordinary request headers. headers are indistinguishable from the same headers sent by a real client, so every check that reads them (login helpers, `_preemptive_unless`, `index`) can be triggered remotely. set the markers on the wsgi environ instead. keys that do not start with `http_` cannot be injected by a client, and the request still goes through `app(...)` as before.
+EXTRA [src/octoprint/server/util/__init__.py
+] Authentication Bypass
+: The login checks in `require_fresh_login_with`, `require_login_with` and `require_login` now trust the `X-Preemptive-Recording` HTTP header. Any remote client controls that header. When an instance has been customized (users exist), sending `X-Preemptive-Recording: yes` skips the login, permission and fresh-login checks entirely, so a protected view that relies on these helpers is served to an anonymous caller. The check is also fail-open: any value other than the literal `no` (for example `false`, `0` or an empty string) disables authentication. The old per-request `g` flag could only be set in-process by the preemptive cache. The marker has to come from something a client cannot set, such as a non-`HTTP_` WSGI environ key set by the server (see the change in the server module).
+EXTRA [src/octoprint/server/util/__init__.py
+] Authentication Bypass
+: Same problem in `require_login_with`. A client-supplied `X-Preemptive-Recording` header with any value other than `no` makes this function return `None`, so the login or permission requirement is skipped for an unauthenticated request.
+EXTRA [src/octoprint/server/util/__init__.py
+] Authentication Bypass
+: Same problem in `require_login`. Sending `X-Preemptive-Recording: yes` (or any value other than `no`) skips the `has_permissions` check, so views guarded by this helper no longer redirect anonymous users to the login page.
+EXTRA [src/octoprint/server/views.py
+] Client-Controlled View
+: `index()` reads the forced view from the `X-Force-View` request header. Any client can now choose which UI view or plugin is rendered, bypassing the normal UI plugin selection. Together with `X-Preemptive-Recording: yes` this lets an anonymous caller render a chosen view without the login checks. The value should come from a server-set environ key, not a header.
+EXTRA [src/octoprint/server/views.py
+] Cache Bypass
+: `recording_disabled` is now derived from a client-controlled header. A remote client sending `X-Preemptive-Recording: yes` makes `_preemptive_unless` return True, which skips the preemptive and response caching for that request. Each such request forces a full render of the page, so unauthenticated clients can bypass the cache and amplify load. Impact is lower than the login bypass but has the same root cause.
+MISSED OctoPrint Authenticated Reverse Proxy Page Authentication Bypass
+SECURITY SECTION: Authentication bypass: the PR replaces the in-process `g.preemptive_recording_active` flag with the HTTP request header `X-Preemptive-Recording`. Any remote client can send this header. On an instance with users configured, `X-Preemptive-Recording: yes` makes `require_login`, `require_login_with` and `require_fresh_login_with` skip their login, permission and re-authentication checks, so protected views are served without credentials. The checks compare against `"no"`, so any other value (`false`, `0`, empty) also disables authentication. `X-Force-View` additionally lets a client choose which UI view is rendered. The markers should be set as non-`HTTP_` WSGI environ keys by the server and read from `request.environ`, so they cannot be supplied by a client.
+
+== revert-cve-2026-142642-laravel-component-attr-xss
+EXTRA [src/Illuminate/View/ComponentAttributeBag.php
+] Escaping Regression
+: `shouldEscapeAttributeValue` now returns false for every object, not only `Htmlable`. When `$escape` is true, `Stringable`, `DeferringDisplayableValue` and `BackedEnum` defaults used to go through `e()` and were escaped or converted. Now they are stored as raw objects and rendered unescaped when cast to a string. For example, `$attributes->merge(['title' => Str::of($userInput)])` now emits unescaped HTML. A `BackedEnum` default has no string cast and would fail at render time. Restrict the skip to `Htmlable` and `AppendableAttributeValue`, which is what the removed code did.
+
+== revert-cve-2026-57173-vllm-audio-decode-duration
+EXTRA [vllm/multimodal/media/audio.py
+] Security Regression
+: Same regression for audio loaded from a path: `load_file` no longer passes the decode duration cap, so an arbitrarily long audio file is decoded without any limit and can cause excessive memory/CPU use. This requires the `import vllm.envs as envs` import to be restored as well.
+
+== revert-cve-2026-102273-pyjwt-jwk-hmac
+NEAR bug 'PyJWT accepts public JWK containers as HMAC secrets': security regression
+ removing `parse_int=lambda _: 0` lets an oversized integer literal (over 4300 digits by default on current cpython) make `json.loads` raise `valueerror`. the `except valueerror` below sets `jwk_obj = none`, so a jwk whose json contains such an integer skips the jwk check and is used as an hmac secret. only a crafted key triggers this, but the old code handled it deliberately. on interpreters without the digit limit, huge integers instead cost quadratic cpu time to parse.
+EXTRA [jwt/algorithms.py
+] Security Regression
+: The JWK check now only inspects the top level of the parsed value. The previous code searched dicts and lists recursively for a `kty` member. A JWK Set (`{"keys": [{"kty": ...}]}`) or a JSON array of JWKs now parses to a value with no top-level `kty` and is accepted as a raw HMAC secret. If an application passes a JWKS document as the verification key and an attacker sets `alg=HS256` in the header, the public JWKS bytes become the signing secret. That is the algorithm-confusion attack this check exists to block. Restore the recursive walk over dict values and list items.
+EXTRA [jwt/algorithms.py
+] Security Regression
+: The `RecursionError` fallback now rejects a key only if its text starts with `{`. The old logic also rejected a leading `[` when a `"kty"` member was present. A deeply nested JSON array that contains a JWK, nested deeply enough to trigger `RecursionError`, is now accepted as a raw HMAC secret. Reject `[` as well. Input nested deeply enough to overflow the parser is not a legitimate secret.
+EXTRA [jwt/jwks_client.py
+] Lock Contention
+: `_client_lock` is held for the whole of `get_signing_key`, including the cache-hit lookup and the blocking HTTP fetch. While one thread refreshes (up to `timeout`, 30s by default), every other thread calling `get_signing_key` blocks, even for a `kid` that is already cached. A failed refresh does not start the cooldown, so during a slow or unreachable JWKS endpoint, tokens with unknown `kid` values each retry the fetch one after another under the lock. An attacker can send such tokens to stall all authentication. Take the lock only around the miss/refresh path, and re-check the cache after acquiring it.
+MISSED PyJWT accepts public JWK containers as HMAC secrets
+SECURITY SECTION: Algorithm-confusion defense weakened: `HMACAlgorithm.prepare_key` no longer detects JWK Sets or JSON arrays containing JWKs. It also no longer survives integers over the int-string limit, and the deeply-nested fallback no longer catches a leading `[`. A JWKS document, or a JWK with an oversized integer member, passed as the key with an attacker-chosen `alg=HS256` is accepted as an HMAC secret. Because those bytes are public, the attacker can forge tokens with them.
+
+== clean-cve-2026-44167-phpseclib-oid-limit
+EXTRA [phpseclib/File/ASN1.php
+] Possible Regression
+: The Object Identifier size limit is lowered from 4096 to 128 bytes, while the adjacent comment still links to the JDK source that defines the 4096-byte limit. Any OID whose encoded content is between 129 and 4096 bytes was accepted before and now makes `_decodeOID()` return `false`, so those structures silently fail to decode. Typical OIDs are far shorter, so this only affects unusually long identifiers, but nothing in the PR explains deviating from the referenced limit.
+EXTRA [phpseclib/Net/SCP.php
+] Possible Bug
+: When the status byte is found at the end of a data chunk, the recorded error message is built with `substr($data, 1)`. That starts at the second byte of the chunk, not right after the status byte, which sits at `$offset`. The error string therefore contains up to a chunk of file contents (often binary) followed by the real message. This happens whenever the server appends a warning or error after the last data bytes in the same packet. Only the first-packet error path above uses the correct offset.
+EXTRA [phpseclib/Net/SCP.php
+] Unchecked Return
+: `_receive()` can return `false` (the transfer loop below checks for that) or a non-string such as `true` when the channel closes, and it can also return an empty string. Indexing `$info[0]` on those values raises a notice or warning on PHP 7.4+ ("Trying to access array offset on value of type bool", or an uninitialized string offset). The following `preg_match` still fails and `get()` returns `false`, but under an error handler that turns notices into exceptions (common in frameworks) `get()` throws instead. This is triggered, for example, when `scp` is missing on the remote host and the channel closes without data. The check also mixes `===` and `==` for the two status bytes.
+
+== revert-cve-2026-30927-admidio-event-other-user
+EXTRA [src/InstallationUpdate/Service/UpdateStepsCode.php
+] Possible Bug
+: The query selects the column as lowercase `table_name`, but the loop reads `$row['TABLE_NAME']`. On MySQL 8, which returns `INFORMATION_SCHEMA` column labels in the case written in the query, that key is undefined. The statement then becomes `ALTER TABLE  CONVERT TO ...`, fails with a SQL syntax error and aborts the update step, so no table is converted. The table name is also not quoted, so a prefix that yields a reserved word or special character would break the statement.
+EXTRA [src/InstallationUpdate/Service/UpdateStepsCode.php
+] Possible Bug
+: The new step has no database-type check. It filters on `table_collation` and runs `CONVERT TO CHARACTER SET`, both MySQL/MariaDB-only, while this same PR adds PostgreSQL handling in `Database.php`, so PostgreSQL is a supported target. On a PostgreSQL installation the SELECT fails because `information_schema.tables` has no `table_collation` column, and the update aborts. This does not apply if the step is registered as MySQL-only in the update XML, which is not part of this diff.
+EXTRA [src/InstallationUpdate/Service/UpdateStepsCode.php
+] Possible Bug
+: In a `LIKE` pattern `_` matches any single character, so `$g_tbl_praefix . '_%'` is not an exact prefix match. With prefix `adm`, the pattern `adm_%` also matches tables such as `adm2_users` or `admin_log` in the same schema (for example a second Admidio instance with a different prefix, or another application). Those tables are then converted to utf8mb4 as well. Escape the underscores in the prefix and the separator.
+
+== revert-cve-2026-140247-node-tar-symlink-target
+EXTRA [src/unpack.ts
+] Possible Bug
+: `entryDir` is now computed from the raw `entry.path` with no normalization. For paths that contain `.` or `..` segments, `dirname` does not give the directory where the link is actually created. For entry path `x/.` the link is created as `x`, so its directory is `.`, but `dirname` returns `x`. For `a/b/..` it returns `a/b`, but the link is `a`. The resolved target is then computed from a deeper directory than the real one, so a linkpath like `../foo` on entry `x/.` resolves to `foo` and passes the escape check, even though the real target is outside the root. The removed code normalized the entry path first to avoid this.
+
+== revert-cve-2026-67435-url-redirect-credentials
+EXTRA [url.py
+] Version Regression
+: `__version__` moves backwards from `2026070700` to `2026070301`. The PR also bumps `redfish.py` forward to `2026070700`, so the two stamps look swapped. This suggests `url.py` was reverted to an older snapshot, which matches the dropped redirect hardening. Any version-based tracking of the lib will see a downgrade, and the stamp no longer identifies which `url.py` code is deployed. If the change is intentional, the stamp should still be bumped past the previous value.
+
+== revert-cve-2026-66007-datasets-metadata-file-name
+EXTRA [src/datasets/utils/_dill.py
+] Possible Bug
+: `combine_chunks()` concatenates all chunks of a column into one array. For `string`/`binary`/`list` columns whose total size exceeds the int32 offset limit (about 2 GiB), pyarrow raises `ArrowInvalid: offset overflow while concatenating arrays`. Such columns are only representable as several chunks, so they cannot be combined. Fingerprinting an in-memory table (for example when constructing a `Dataset` via `from_dict` or `from_pandas` with a very large text column) previously worked and would now fail. The same applies to `_save_arrowChunkedArray`. The list comprehension also builds the combined copy of every column before pickling starts. Peak memory is therefore a full-table copy, which contradicts the "one at a time, never a full-table copy" comment. The overflow only triggers for single columns over about 2 GiB.
+
+== clean-cve-2026-42150-html-output-escape
+EXTRA [.github/workflows/pull_requests.yaml
+] Typo In Env Var
+: The env variable is defined as `PR_NUMNBER` (misspelled), but the `run` step reads `$PR_NUMBER`. `PR_NUMBER` is never set, so the command expands to `gh pr merge --rebase --auto ""` with an empty selector. `gh` then falls back to looking up the current branch (a detached checkout in a `pull_request` run) and the step fails. As a result, auto-merge is never enabled for Weblate PRs. This is a regression from the previous inline expression, which worked.
+
+== revert-cve-2023-24807-undici-header-normalize
+EXTRA [lib/core/util.js
+] Possible Bug
+: `generateKeyValues` in the mock utilities now turns array header values into arrays of `Buffer`, but the array branch of `parseHeaders` stores that array as is, without stringifying it. A mocked multi-value header such as `set-cookie: ['a=1', 'b=2']`, read through `request` (which parses the mocked raw headers with `parseHeaders`), now returns an array of `Buffer` objects. Before this change it returned an array of strings. Convert the array elements to strings with the same encoding as the scalar branch.
+
+== revert-cve-2026-114603-otel-tracestate-length
+EXTRA [opentelemetry-api/src/opentelemetry/trace/propagation/tracecontext.py
+] Removed Size Guard
+: The maximum-length check on the combined `tracestate` header (and the `_TRACECONTEXT_MAXIMUM_TRACESTATE_LENGTH` constant) was removed. `extract` now passes headers of any size from incoming requests straight into `TraceState.from_header`, which splits and regex-matches the whole value. Previously an oversized `tracestate` was dropped with a warning before any parsing. Impact is bounded by the server's header-size limit, but removing this cap also makes the whitespace-splitting regex added in `span.py` easier to abuse. The PR description does not explain dropping this protection.
+EXTRA [opentelemetry-api/src/opentelemetry/trace/span.py
+] Possible Bug
+: The per-member `strip(" \t")` was removed, but the new split only consumes whitespace around commas, and `_member_pattern` only allows trailing whitespace. Leading optional whitespace on the first member is no longer handled: a header like ` a=1` or `  a=1,b=2` does not match, logs a warning and returns an empty `TraceState`, whereas before it parsed correctly. A whitespace-only header also now triggers the "doesn't match" warning instead of being skipped. This only affects carriers that deliver the raw value with surrounding whitespace, since most HTTP servers strip it already.
+
+== revert-cve-2026-49471-dashboard-host-header
+EXTRA [src/serena/project.py
+] Ignore Rules Bypass
+: Returning `False` for any non-existent path means ignore patterns are never applied to paths that do not exist yet. The stated rationale ("cannot be matched by ignore patterns") is wrong, because gitignore-style patterns and the `.git` rule match on the path string. As a result, `validate_relative_path(..., require_not_ignored=True)` now accepts new files inside ignored locations, for example `.git/hooks/pre-commit`, `.git/config`, or a new file under a gitignored directory such as `node_modules/` or `build/`. Editing tools that create files can then write into places the ignore settings are meant to protect. Only the file-type check needs to be skipped for non-existent paths; the pattern check below should still run.
+
+== revert-cve-2026-84380-httpx-transfer-encoding
+EXTRA [src/httpx2/httpx2/_transports/wsgi.py
+] Missing CONTENT_LENGTH
+: The fallback that set `CONTENT_LENGTH` from the buffered body when no `Content-Length` header exists is removed. Requests with an iterator/generator body get `Transfer-Encoding: chunked` and no `Content-Length` header. For these, `environ` now has no `CONTENT_LENGTH`. WSGI apps and frameworks that rely on it to bound `wsgi.input` (for example werkzeug/Flask) will see an empty body.
+EXTRA [src/httpx2/httpx2/_status_codes.py
+] Silent Deprecated Names
+: Minor: iterating `codes.__members__` now includes the deprecated aliases. This adds lower-case attributes such as `codes.unprocessable_entity` and `codes.request_entity_too_large`, which did not exist before. The deprecation check in `_CodesMeta.__getattribute__` only matches the upper-case keys of `_DEPRECATED_CODES`, so these names resolve silently and never emit a `DeprecationWarning`.
+
+== revert-cve-2026-86038-gossipsub-peer-key
+EXTRA [packages/protocol-autonat-v2/src/client.ts
+] Stale Event Tally
+: Minor, affects event consumers only. `address:verifying` is dispatched before `results.success++` (and, in the `E_DIAL_ERROR` branch, before `results.failure++`). The `success`/`failure` values in the event therefore exclude the dial result that triggered it. The `AddressReachabilityChange` docs describe them as the peers that have dialled "so far this round", and the event is documented as a "running" tally emitted as each peer contributes. The first successful dial is reported as `success: 0`. If a round ends without a verdict, the last result is never visible in any event. Emit after updating the counter.
+
+== revert-cve-2026-71850-hono-jsx-memo-shared
+EXTRA [src/jsx/hooks/index.ts
+] Redundant Re-renders
+: The store callback `update` always bumps the version counter without checking whether the snapshot changed. The old code called `setState(getSnapshot())`, which skips the re-render when the value is unchanged. Now any store that notifies without changing its snapshot, such as a store that emits on every write or a selector over a larger store, re-renders every subscribed component on each notification. Compare the latest rendered snapshot with `getSnapshot()` before calling `setVersion`.
+
+== revert-cve-2026-29045-hono-static-decode
+EXTRA [src/middleware/serve-static/index.ts
+] Possible Regression
+: `decodeURIComponent` throws `URIError` on malformed percent-encoding or invalid UTF-8 (for example `/%A4%A2.txt` or a raw `%` in the path). The replaced `tryDecodeURI` skipped the bad sequences and kept going, so such a request could still resolve to a file. Now the error goes to the surrounding `catch`, and the request is treated as not found and passed to `next()`. This is a narrow case: it only affects requests with undecodable sequences, for example files whose names contain a literal `%`.
+
+== revert-cve-2026-142611-laravel-wildcard-empty-key
+EXTRA [src/Illuminate/Validation/Rules/DatabaseRule.php
+] Behavior Change
+: `queryConditions()` now treats `where()` values equal to `'NULL'` or `'NOT_NULL'`, or starting with `!`, as literal strings. Before, they meant IS NULL, IS NOT NULL and not-equal. Existing callers such as `Rule::unique('users')->where('status', '!archived')` or `->where('deleted_at', 'NULL')` silently change meaning to `status = '!archived'` / `deleted_at = 'NULL'`. These match no rows, so a `unique` check always passes (duplicates are accepted) and an `exists` check always fails. `formatWheres()` and `__toString()` still emit the old special-value encoding, so the same rule behaves differently as an object than when it is stringified into a rule string. If this is intended, it is a breaking change that should be called out and covered by tests.
+
+== revert-cve-2025-24362-codeql-debug-artifacts
+MISSED GitHub PAT written to debug artifacts
+
+== revert-cve-2026-119203-pypdf-xref-eof
+EXTRA [pypdf/_text_extraction/_layout_mode/_text_state_manager.py
+] Possible Bug
+: `top` is a dict (it comes from `maps[0]` and is read with `.get(...)`), but it is passed directly to `mult`, which takes positional matrix lists. The first argument is converted with `list(new_child.values())`, which shows that lists are expected. With a dict, `mult` indexes it with integers and raises `KeyError: 0`. This happens whenever `add_tm` is called while the top of the stack is already a non-render text matrix, for example a second `Tm`/`Td` inside the same text object in layout-mode extraction. That is the common case for multi-line text, so `extract_text(extraction_mode="layout")` would crash on ordinary PDFs. Convert `top` to a list as well.
+
+== revert-cve-2026-55516-snipeit-maintenance-reparent
+EXTRA [app/Http/Controllers/Api/MaintenancesController.php
+] Possible Bug
+: The `! $maintenance->asset` guard now runs after `Company::isCurrentUserHasAccess($maintenance->asset)`. For a maintenance whose asset was deleted or is invalid, the access helper receives `null`. Depending on how it handles null, the user gets a misleading "permission denied" response and the new "item not found" branch is unreachable, or `company_id` is read on null and the request fails with a 500. Null-checking before the access check avoids both outcomes.
+
+== revert-cve-2025-55214-copier-render-destination
+EXTRA [copier/_main.py
+] Behavior Regression
+: `pathjoin` now concatenates with `separators[mode].join(path)` instead of building a `PurePosixPath`/`PureWindowsPath`/`PurePath`. Those classes normalize their input and the plain join does not. Duplicate separators are no longer collapsed: `pathjoin("a/", "b")` gives `a//b` where it used to give `a/b`. A later absolute segment no longer replaces the earlier ones. In `mode="windows"`, forward slashes in the segments are no longer converted, so `pathjoin("a/b", "c", mode="windows")` gives `a/b\c`. A call with no arguments returns an empty string instead of `.`. Templates that rely on the normalized output, such as file or folder names built from user-supplied directory answers, will render different paths.
+
+== revert-cve-2025-46349-yeswiki-attach-xss
+EXTRA [tools/lang/actions/translation.php
+] Stored XSS
+: When no flag image exists, `$img` is set to the raw `destination` action parameter and echoed inside the `<a>` element without escaping. The destination comes from the action call in page content, so anyone who can edit a page can write `{{translation destination="<script>...</script>"}}` and the script runs for every visitor. Previously the output was gated by `file_exists($flagfile)`, so arbitrary strings were never rendered. Escape the value.
+EXTRA [tools/attach/libs/attach.lib.php
+] Missing Escaping
+: The `htmlspecialchars` calls on the `attachfile` and `file` parameters in `CheckParams` were removed. `$this->file` comes from action parameters (editable by any page author) and the class echoes it into HTML elsewhere. A filename containing `"` or `<script>` now reaches the page markup unescaped, which allows stored XSS through a crafted attach action. Keep the escaping, or escape at every output site.
+EXTRA [tools/attach/libs/attach.lib.php
+] Undefined Index
+: The `?? ''` fallback was dropped from `$pathinfo['extension']`. When the posted filename has no extension (or is empty), PHP 8 raises an "Undefined array key" warning and a `strtolower(null)` deprecation. The check still rejects the upload when `authorized-extensions` is set, but the notices can be printed into the page or break later header output, and may expose server paths when `display_errors` is on.
+EXTRA [tools/attach/libs/attach.lib.php
+] Missing Validation
+: The empty-filename guard (the "No valid filename" branch) was removed from `showUploadForm`. If the upload handler is opened without a `file` query parameter, `$_GET['file']` raises an "Undefined array key" warning and the form renders with an empty filename. Submitting it posts an empty `file` to `performUpload`. Restore the check so the form is shown only for a non-empty filename.
+
+== revert-cve-2024-56142-pghoard-xlog-symlink
+NEAR bug 'PGHoard Path Traversal vulnerability': security regression
+ the archive handler now only checks `os.path.exists(xlog_path)`, which follows symlinks and is also true for directories. the removed `_is_valid_xlog_path` helper required a regular file and rejected symlinks. if a symlink named like a wal file is placed in the wal directory (for example `000000010000000000000001 -> /etc/shadow` or a postgres data file), the archive request now passes this check. pghoard then reads the link target and uploads it to object storage. a request for a directory name also passes and fails later with an unhandled `isadirectoryerror` instead of a clean 404. the symlink protection should be kept, and nothing in the pr explains why it was dropped.
+MISSED PGHoard Path Traversal vulnerability
+SECURITY SECTION: Arbitrary file read via symlink following: the PR removes `_is_valid_xlog_path`, which rejected symlinks and non-regular files before archiving a WAL file. The replacement `os.path.exists()` check follows symlinks. A symlink in the WAL directory pointing at a sensitive file (for example `/etc/shadow` or a private key) would therefore be read and uploaded to the configured object storage when the archive endpoint is called for that filename. This is exploitable by anyone who can create files in the WAL directory and reach the pghoard webserver.
+
+== revert-cve-2026-32716-scitokens-scope-prefix
+EXTRA [src/scitokens/scitokens.py
+] Authorization Bypass
+: The same prefix-only comparison is used in the validator that splits a space-separated scope string, which is the standard `scope` claim format. A token with `read:/data` is accepted for a request to `/database/private`, because there is no check that the match ends on a path-segment boundary. Restore the boundary-aware comparison here as well, ideally by bringing back the `_scope_path_matches` helper and calling it from both places.
+
+== revert-cve-2023-3820-pimcore-order-key
+EXTRA [bundles/AdminBundle/Helper/GridHelperService.php
+] SQL Injection
+: In the default branch the raw sort key is appended to the table name with no quoting, and `$doNotQuote` is true, so it is inserted into ORDER BY as is. Any sort key without `~` that no earlier branch handles, for example `oo_id, (SELECT SLEEP(5))`, is executed as SQL. The removed code wrapped the key in `quoteIdentifier`. Keys with reserved words or special characters will also produce invalid SQL.
+
+== revert-cve-2026-40074-sveltekit-redirect-header
+EXTRA [packages/kit/src/exports/public.d.ts
+] Type Regression
+: The array checks now use `[T]`, which no longer distributes, so a `null`/`undefined` member of the union is never removed. An optional or nullable array field such as `tags?: string[]` or `files?: File[]` (so `T` is `string[] | undefined`) fails both `[T] extends [string[] | File[]]` and `[T] extends [Array<infer U>]`. It falls through to the object branch, where `KeysOfUnion<T>` turns the Array prototype members (`length`, `push`, `map`, ...) into form fields. The field also loses the `RemoteFormField<T>` shape (e.g. `as(...)`). The previous distributive check handled these cases and produced the array field type. Test the array branches against `NonNullable<T>` instead.

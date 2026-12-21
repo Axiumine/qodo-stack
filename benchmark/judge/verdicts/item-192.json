@@ -1,0 +1,6 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "The 48-bit prefix is globally UNIQUE and insertKey has no retry, so a collision gives a 500, but it is extremely rare and a second attempt works."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "routes.ts line 47 puts redis.hgetall in the same Promise.all as the key list, so a Redis outage makes listing fail although only the counters need Redis."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "A rejected hgetall at line 47 turns GET /api-keys into a 500 although the usage counts are auxiliary; it matters only during a Redis outage."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "Promise.all at line 47 ties the key listing to Redis availability for a non-critical counter."}
+]

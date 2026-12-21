@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The remark itself only asks to verify consumers; the diff shows no place where diff_objects output is rendered as raw HTML (no |safe or innerHTML), so the XSS is speculative, and the removal of bleach_input at lines 21-22 is the evident purpose of the PR."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The XSS claim is conditional on an unshown consumer rendering the diff without escaping; nothing in the diff shows such a path, so there is no derivable failing case for the removed sanitization at lines 21-22."}
+]

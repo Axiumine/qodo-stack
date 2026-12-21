@@ -1,0 +1,7 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "todayDateOnly() at DueDateBadge.vue line 13 is not a reactive dependency, so the cached computed shows yesterday's label in a tab left open past midnight."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "The optional `due` is only the badge's prop type; snooze compares task.due with null and a string, which shows Task.due is string or null, and nothing shows it undefined."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "The badge computed depends only on props, so 'Due today' stays after midnight until another reactive change."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "addMonths does not check the result year, so '9999-12-31' plus one month gives '10000-01-31', which parseDateOnly rejects; only extreme dates trigger it."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "The clock read in the computed at line 13 is not tracked by Vue, so relative labels go stale across midnight in an open tab."}
+]

@@ -1,0 +1,42 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_BUG",
+  "reason": "The cache key on line 5 is summary:${month} without tenantId, so one tenant's cached summary is served to every other tenant for that month."
+ },
+ {
+  "id": "R02",
+  "verdict": "NOT_A_BUG",
+  "reason": "if (hit) on line 7 already handles a null result, and a parse failure would need a corrupt value that this function never writes."
+ },
+ {
+  "id": "R03",
+  "verdict": "NOT_A_BUG",
+  "reason": "The SQL uses bound parameters and the Redis key is only a string argument, so there is no injection path in the shown code."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "The key omits tenantId, so the first tenant to call monthlySummary for a month fills summary:<month> and other tenants read its totals for up to 3600s."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_MINOR",
+  "reason": "JSON.parse(hit) on line 8 is unguarded, so a corrupt cache entry would make every request for that key throw, but the value is only written by this function with JSON.stringify."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_BUG",
+  "reason": "The key summary:${month} is shared by all tenants although the query filters on tenant_id, so cached data leaks across tenants."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_BUG",
+  "reason": "tenantId is missing from the key on line 5, so tenant B receives tenant A's invoice summary from Redis."
+ },
+ {
+  "id": "R08",
+  "verdict": "NOT_A_BUG",
+  "reason": "The JSON round trip of the same rows object returns the same fields, so no inconsistent shape is shown, and the unguarded parse is only a side point."
+ }
+]

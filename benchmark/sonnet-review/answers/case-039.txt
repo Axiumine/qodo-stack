@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/kit/src/utils/http.js
+      issue_header: |
+        Case Sensitivity
+      issue_content: |
+        `is_content_type` no longer lowercases the request's media type before comparing it with `types`. Media types are case-insensitive, so a valid header such as `Content-Type: Application/JSON` or `multipart/Form-Data` now fails to match, where it matched before. Callers will then treat the request as having the wrong content type.
+      start_line: 64
+      end_line: 64
+      existing_code: |
+        	return types.includes(type);
+      improved_code: |
+        	return types.includes(type.toLowerCase());
+  security_concerns: |
+    No

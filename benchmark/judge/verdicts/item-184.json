@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The 60 s timer at upload.ts line 67 is a limit for the whole upload operation, token included, and a token call that takes about a minute is speculation."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "The timeout aborts the internal controller created at upload.ts line 61, not the caller's, so controller.signal.aborted is false in the screen and the timeout message is shown."}
+]

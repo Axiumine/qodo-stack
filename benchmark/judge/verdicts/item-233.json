@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "argparse catches ValueError from a type callable as well, so --batch-size abc prints a usage error and not a traceback."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "email is NOT NULL in the schema, so the branch at lines 76-80 is a safe guard with a documented manual fix and no wrong behaviour follows."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "The runbook defines the normal form as surrounding spaces removed, and the schema documents email as already stored without surrounding whitespace."}
+]

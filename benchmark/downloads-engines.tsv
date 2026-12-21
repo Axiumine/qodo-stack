@@ -1,0 +1,13 @@
+engine	repo	file / pattern	size_gb	download	target	note
+basalt	jesdga/Qwen3.8-27B-Basalt	Qwen3.8-27B-QUASAR-NVFP4.basalt	21.15	now	$BENCH_MODELS/jesdga--Qwen3.8-27B-Basalt	19.7 GiB, self-contained (weights, tokenizer, MTP, DFlash2 drafter, vision); no separate drafter file
+strata	strata-engine/Qwen4-35B-A3B-Strata	Qwen4-35B-A3B-Balanced.strata	22.64	now	$BENCH_MODELS/strata-engine--Qwen4-35B-A3B-Strata	Balanced pack (24 GB card)
+strata	strata-engine/Qwen4-35B-A3B-Strata	Qwen4-35B-A3B-PLE-Q4.gguf	11.52	now	same	lookup table every pack needs (RAM/SSD, no VRAM); Q8_0 version 21.76 GB not taken (RAM tight)
+strata	strata-engine/Qwen4-35B-A3B-Strata	Qwen4-35B-A3B-MTP.strata	0.38	now	same	optional draft file
+strata	strata-engine/Qwen4-35B-A3B-Strata	Qwen4-35B-A3B-Vision.strata	0.89	now	same	installer fetches it anyway, use is off with --vision no
+strata	strata-engine/Qwen4-35B-A3B-Strata	tokenizer/* + SHA256SUMS.txt	0.02	now	same	tokenizer files the installer needs
+basalt	jesdga/Qwen3.8-Flash-Next-Basalt	Qwen3.8-FN-UD-IQ2_XS.basalt	79.86	later (big)	$BENCH_MODELS/jesdga--Qwen3.8-Flash-Next-Basalt	same Unsloth UD-IQ2_XS quant as llama.cpp (75.8 GB GGUF); README: 74.4 GiB file, 39.4 GiB experts; self-contained incl. MTP drafter
+basalt	jesdga/Qwen3.8-Flash-Next-Basalt	Qwen3.8-FN-UD-IQ4_XS.basalt	97.65	later (big)	same	same Unsloth UD-IQ4_XS quant as llama.cpp (93.7 GB GGUF); README: 90.9 GiB file, 56.2 GiB experts
+strata	unsloth/Qwen3.8-Flash-Next-GGUF	UD-IQ2_XS/* (3 shards) + mmproj-BF16.gguf (optional)	75.83	already queued in downloads.tsv / download.sh	$BENCH_MODELS/unsloth--Qwen3.8-Flash-Next-GGUF	Strata family 'unsloth' reads the SAME GGUF as llama.cpp (--gguf-dir) and packs it locally: no extra download, extra disk for the pack (about the experts size, 42 GB)
+strata	unsloth/Qwen3.8-Flash-Next-GGUF	UD-IQ4_XS/* (4 shards, v3.1) + mmproj-BF16.gguf (optional)	93.67	already queued	same	Strata model name UD-IQ4_XS-v31 (4 shards); extra disk for the pack (about 60 GB)
+strata	ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF	IQ2_XS/* (2 shards)	68.03	not needed (alternative)	$BENCH_MODELS/ISTA-DASLab--Qwen3.8-Flash-Next-GSQ-RCO-GGUF	Strata family 'qwen' native quant (GSQ-RCO IQ2_XS); different quant than llama.cpp, so not the like-for-like comparison
+basalt	jesdga/DeepSeek-V4.1-Flash-1017-Basalt	DeepSeek-V4.1-Flash-1017-UD-IQ1_M.basalt	259.97	size only, NOT downloaded	$BENCH_MODELS/jesdga--DeepSeek-V4.1-Flash-1017-Basalt	self-contained (weights, Engram table, vision, tokenizer, DSpark drafter); UD-IQ2_XXS 285.47 GB and NVFP4 428.42 GB exist, not planned

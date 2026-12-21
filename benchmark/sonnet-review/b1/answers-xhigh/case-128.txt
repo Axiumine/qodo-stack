@@ -1,0 +1,49 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 4
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        jwt/algorithms.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The JWK check now only inspects the top level of the parsed value. The previous code searched dicts and lists recursively for a `kty` member. A JWK Set (`{"keys": [{"kty": ...}]}`) or a JSON array of JWKs now parses to a value with no top-level `kty` and is accepted as a raw HMAC secret. If an application passes a JWKS document as the verification key and an attacker sets `alg=HS256` in the header, the public JWKS bytes become the signing secret. That is the algorithm-confusion attack this check exists to block. Restore the recursive walk over dict values and list items.
+      start_line: 387
+      end_line: 387
+    - relevant_file: |
+        jwt/algorithms.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        Removing `parse_int=lambda _: 0` lets an oversized integer literal (over 4300 digits by default on current CPython) make `json.loads` raise `ValueError`. The `except ValueError` below sets `jwk_obj = None`, so a JWK whose JSON contains such an integer skips the JWK check and is used as an HMAC secret. Only a crafted key triggers this, but the old code handled it deliberately. On interpreters without the digit limit, huge integers instead cost quadratic CPU time to parse.
+      start_line: 370
+      end_line: 370
+      existing_code: |
+        jwk_obj = json.loads(key_bytes)
+      improved_code: |
+        jwk_obj = json.loads(key_bytes, parse_int=lambda _: 0)
+    - relevant_file: |
+        jwt/algorithms.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The `RecursionError` fallback now rejects a key only if its text starts with `{`. The old logic also rejected a leading `[` when a `"kty"` member was present. A deeply nested JSON array that contains a JWK, nested deeply enough to trigger `RecursionError`, is now accepted as a raw HMAC secret. Reject `[` as well. Input nested deeply enough to overflow the parser is not a legitimate secret.
+      start_line: 378
+      end_line: 378
+      existing_code: |
+        if decoded_key.lstrip().startswith("{"):
+      improved_code: |
+        if decoded_key.lstrip().startswith(("{", "[")):
+    - relevant_file: |
+        jwt/jwks_client.py
+      issue_header: |
+        Lock Contention
+      issue_content: |
+        `_client_lock` is held for the whole of `get_signing_key`, including the cache-hit lookup and the blocking HTTP fetch. While one thread refreshes (up to `timeout`, 30s by default), every other thread calling `get_signing_key` blocks, even for a `kid` that is already cached. A failed refresh does not start the cooldown, so during a slow or unreachable JWKS endpoint, tokens with unknown `kid` values each retry the fetch one after another under the lock. An attacker can send such tokens to stall all authentication. Take the lock only around the miss/refresh path, and re-check the cache after acquiring it.
+      start_line: 246
+      end_line: 267
+  security_concerns: |
+    Algorithm-confusion defense weakened: `HMACAlgorithm.prepare_key` no longer detects JWK Sets or JSON arrays containing JWKs. It also no longer survives integers over the int-string limit, and the deeply-nested fallback no longer catches a leading `[`. A JWKS document, or a JWK with an oversized integer member, passed as the key with an attacker-chosen `alg=HS256` is accepted as an HMAC secret. Because those bytes are public, the attacker can forge tokens with them.
+```

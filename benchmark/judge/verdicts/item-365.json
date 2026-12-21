@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`os.DirEntry.is_symlink()` and `is_dir()` return False when the entry has disappeared and normally use the type already read by scandir, so a vanished file does not raise out of `collect`."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Cron does not act on the exit status of a job and the failures are logged to syslog on purpose; a failing `cd` is also not hidden, because only the python command is piped into `logger`."}
+]

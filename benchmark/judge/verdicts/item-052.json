@@ -1,0 +1,13 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Line 5 builds the key as `summary:${month}` without tenantId while the query at line 11 filters by tenant_id, so a second tenant gets the first tenant's cached totals."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 5 key omits tenantId, so any tenant requesting the same month within the 3600s TTL (line 14) receives another tenant's data from Redis."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "JSON.parse at line 8 is unguarded and would throw on a corrupt entry, but the only writer shown stores JSON.stringify output, so a bad value is unlikely."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "Line 5 key uses only month, so Tenant A's cached summary is returned to Tenant B for the same month."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "JSON.parse(hit) at line 8 has no try/catch and a malformed cache value would fail the request, but the shown code only writes valid JSON, so this is an unlikely case."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Key `summary:${month}` at line 5 lacks the tenant, so the first tenant's totals are served to all others for an hour while the SQL scopes by tenant_id."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Line 5 key omits tenantId, so a cache hit at line 6 returns another tenant's invoice totals."},
+{"id": "R08", "verdict": "NOT_A_BUG", "reason": "The `if (hit)` check at line 7 already skips null/undefined (and empty string), so JSON.parse is never called on a missing value."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "The key built at line 5 has no tenantId, so the hit at lines 6-9 returns another tenant's financial data until expiry."},
+{"id": "R10", "verdict": "REAL_BUG", "reason": "Line 5 key lacks tenantId although the query filters on it, so subsequent tenants get the first tenant's cached rows."},
+{"id": "R11", "verdict": "REAL_BUG", "reason": "Line 5 key is month-only, so Tenant B's request hits Tenant A's cached entry at line 6 and returns its invoice data."}
+]

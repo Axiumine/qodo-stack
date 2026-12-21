@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`collect_recipients` appends to its mutable default list, and `send_monthly_reports` calls it without a list on line 59, so each later tenant's report also goes to the subscribers of earlier tenants."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The `ReportSubscriber` model lacks the `created_at` column and the unique index on (tenant_id, lower(email)) of migration 0042, so test schemas differ from production; inserts still work."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`session.rollback()` on line 66 expires the ORM objects, so `tenant.id` on line 68 runs a new SELECT, which can raise inside the handler and end the loop when the database connection is the cause."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "The default `recipients: list[str] = []` on line 31 is shared by all calls and is appended to, so addresses of tenant 1 stay in the list when tenant 2 is mailed."}
+]

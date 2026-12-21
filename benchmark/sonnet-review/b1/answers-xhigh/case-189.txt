@@ -1,0 +1,55 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        app/Http/Controllers/Api/MaintenancesController.php
+      issue_header: |
+        Authorization Bypass
+      issue_content: |
+        The validation of a changed `asset_id` was removed and the controller now mass-assigns the whole request with `fill($request->all())`. `asset_id` is mass-assignable (the removed code had to exclude it explicitly), and the remaining access check only covers the maintenance's current asset. With multi-company support enabled, a user in company A who can edit one of their maintenances can send the `asset_id` of an asset in company B (or a nonexistent ID) and re-attach the maintenance to it. The target asset is never checked for existence or access.
+      start_line: 282
+      end_line: 282
+      existing_code: |
+        $maintenance->fill($request->all());
+      improved_code: |
+        $newAssetId = $request->input('asset_id');
+        if ($request->filled('asset_id') && (int) $newAssetId !== $maintenance->asset_id) {
+            $newAsset = Asset::find($newAssetId);
+            if (! $newAsset || ! Company::isCurrentUserHasAccess($newAsset)) {
+                return response()->json(Helper::formatStandardApiResponse('error', null, trans('general.action_permission_denied', ['item_type' => trans('general.asset'), 'id' => $newAssetId, 'action' => trans('general.edit')])), 403);
+            }
+        }
+
+        $maintenance->fill($request->all());
+    - relevant_file: |
+        app/Http/Controllers/Api/MaintenancesController.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The `! $maintenance->asset` guard now runs after `Company::isCurrentUserHasAccess($maintenance->asset)`. For a maintenance whose asset was deleted or is invalid, the access helper receives `null`. Depending on how it handles null, the user gets a misleading "permission denied" response and the new "item not found" branch is unreachable, or `company_id` is read on null and the request fails with a 500. Null-checking before the access check avoids both outcomes.
+      start_line: 272
+      end_line: 280
+      existing_code: |
+        // Can this user manage this asset?
+        if (! Company::isCurrentUserHasAccess($maintenance->asset)) {
+            return response()->json(Helper::formatStandardApiResponse('error', null, trans('general.action_permission_denied', ['item_type' => trans('admin/maintenances/general.maintenance'), 'id' => $id, 'action' => trans('general.edit')])));
+        }
+
+        // The asset this miantenance is attached to is not valid or has been deleted
+        if (! $maintenance->asset) {
+            return response()->json(Helper::formatStandardApiResponse('error', null, trans('general.item_not_found', ['item_type' => trans('general.asset'), 'id' => $id])));
+        }
+      improved_code: |
+        // The asset this maintenance is attached to is not valid or has been deleted
+        if (! $maintenance->asset) {
+            return response()->json(Helper::formatStandardApiResponse('error', null, trans('general.item_not_found', ['item_type' => trans('general.asset'), 'id' => $id])));
+        }
+
+        // Can this user manage this asset?
+        if (! Company::isCurrentUserHasAccess($maintenance->asset)) {
+            return response()->json(Helper::formatStandardApiResponse('error', null, trans('general.action_permission_denied', ['item_type' => trans('admin/maintenances/general.maintenance'), 'id' => $id, 'action' => trans('general.edit')])));
+        }
+  security_concerns: |
+    Broken access control: in `MaintenancesController::update`, the check that a changed `asset_id` points to an existing asset the current user can access was removed. The request is now mass-assigned with `fill($request->all())`. In a multi-company installation, a user can move a maintenance record onto an asset belonging to another company by sending that asset's ID in `asset_id`. This is a cross-tenant write.

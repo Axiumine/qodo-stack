@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/deploy.sh
+      issue_header: |
+        Destructive Sync
+      issue_content: |
+        The new `-p` option accepts an empty value, for example `-p "$TARGET_DIR"` when that variable is unset in the caller. The `:-` default has already been applied by then, so `upload` runs `rsync --delete` against `HOST:/`. This syncs into the remote root and deletes non-excluded files there that the SSH user has permission to remove.
+      start_line: 68
+      end_line: 68
+      existing_code: |
+        p) DEPLOY_PATH="$OPTARG" ;;
+      improved_code: |
+        p) DEPLOY_PATH="${OPTARG:?-p needs a non-empty path}" ;;
+  security_concerns: |
+    No

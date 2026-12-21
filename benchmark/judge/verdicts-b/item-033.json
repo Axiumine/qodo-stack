@@ -1,0 +1,16 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "Line 41 accepts `-p \"\"` without validation, so the rsync destination becomes HOST:/ with --delete; real but needs an empty argument from a wrapper."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "HOST is an operator-supplied CLI argument also used for ssh, so there is no untrusted input path and no concrete failure; curl only builds a URL from it."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "EXCLUDES holds literal single quotes and is expanded unquoted at line 30, so rsync gets patterns like 'node_modules' with quotes that match nothing; .env/.git/node_modules are synced and --delete can remove the host-only .env."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "Line 35 wraps $DEPLOY_PATH in single quotes inside the remote command, so a path containing a quote breaks the quoting; the value comes from the operator's own -p/env, so impact is limited."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "Quoted patterns in EXCLUDES are passed to rsync with literal quotes (line 30), so nothing is excluded and the local .env overwrites or --delete removes the host's hand-made .env, contradicting docs line 7-8."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Same mechanism: unquoted $EXCLUDES leaves literal quotes in the rsync patterns, so node_modules, .git and .env are uploaded and the host .env is overwritten or deleted by --delete."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "healthcheck.sh line 14 curls http://$HOST/health with the same HOST used for ssh, and deploy.sh now runs it under set -e, so an ssh alias or non-port-80 app makes the deploy report failure after a successful reload."},
+{"id": "R08", "verdict": "REAL_MINOR", "reason": "With defaults, 10 attempts at up to 5s curl plus 3s sleep can take about 80s, so the docs' 'up to 30 seconds' (lines 4-5) is inaccurate for a hanging host."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "Line 30 expands $EXCLUDES unquoted, so rsync receives patterns with literal quotes that match nothing; the host's .env is deleted or overwritten and .git/node_modules are copied."},
+{"id": "R10", "verdict": "NOT_A_BUG", "reason": "The remark is about a hypothetical array fix that is not in the code; EXCLUDES is a string, and the remark states no defect of its own beyond the conditional advice."},
+{"id": "R11", "verdict": "REAL_MINOR", "reason": "A -p value containing a single quote ends the quoting at line 35 and breaks or alters the remote command, but the value is supplied by the operator running the script."},
+{"id": "R12", "verdict": "REAL_MINOR", "reason": "A single quote in DEPLOY_PATH does break out of the remote quotes at line 35 (the `x'; rm -rf ~; '` example works), but the $(...)/backtick example is wrong because those stay literal inside the remote single quotes, and input is operator-controlled."},
+{"id": "R13", "verdict": "REAL_BUG", "reason": "Line 11 stores literal single quotes in EXCLUDES and line 30 expands it unquoted, so rsync gets quoted patterns that match nothing and .env, .git and node_modules are synced."},
+{"id": "R14", "verdict": "REAL_MINOR", "reason": "The loop at lines 13-20 runs sleep after the final failed attempt before log_error, adding an unnecessary 3s delay before failure."}
+]

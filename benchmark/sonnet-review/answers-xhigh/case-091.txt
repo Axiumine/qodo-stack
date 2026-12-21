@@ -1,0 +1,141 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        app/plugins/installer.py
+      issue_header: |
+        Leftover Staging
+      issue_content: |
+        An exception from `read_manifest` or `scan_sources` leaves the extracted files in `.staging`. For example, a non-UTF-8 `.py` file raises `UnicodeDecodeError` after the manifest has passed. `load_installed` treats `.staging` as an installed plugin, so this never-scanned code runs at the next restart. An invalid manifest name left there also makes startup and the listing endpoint raise `ValueError`. These errors, and `BadZipFile`, return 500 instead of 400. Clean up on every failure, and also skip dot-prefixed directories in `load_installed` and `list_installed`, since a crash mid-install can still leave one.
+      start_line: 39
+      end_line: 45
+      existing_code: |2
+            with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+                bundle.extractall(staging)
+            manifest = read_manifest(staging)
+            problems = scan_sources(staging)
+            if problems:
+                shutil.rmtree(staging, ignore_errors=True)
+                raise PluginRejected("; ".join(problems[:5]))
+      improved_code: |2
+            try:
+                with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+                    bundle.extractall(staging)
+                manifest = read_manifest(staging)
+                problems = scan_sources(staging)
+                if problems:
+                    raise PluginRejected("; ".join(problems[:5]))
+            except Exception as error:
+                shutil.rmtree(staging, ignore_errors=True)
+                raise PluginRejected(f"plugin rejected: {error}") from error
+    - relevant_file: |
+        app/plugins/installer.py
+      issue_header: |
+        Scan Bypass
+      issue_content: |
+        Only `*.py` files are scanned, but Python also imports sourceless `.pyc` files and native extensions (`.so`, `.pyd`). A plugin that ships its entrypoint or a helper in one of these forms passes the scan and runs arbitrary code when loaded.
+      start_line: 54
+      end_line: 54
+      existing_code: |2
+            problems: list[str] = []
+      improved_code: |2
+            problems: list[str] = [
+                f"{p.name}: compiled modules are not allowed"
+                for p in sorted(root.rglob("*"))
+                if p.suffix.lower() in {".pyc", ".pyo", ".so", ".pyd"}
+            ]
+    - relevant_file: |
+        app/plugins/installer.py
+      issue_header: |
+        Weak Denylist
+      issue_content: |
+        The scan matches only literal module roots and dotted call names. `from os import system; system(cmd)`, `import os as o; o.system(cmd)`, `builtins.eval(...)` or `importlib.import_module("subprocess")` all pass. Since the registry is community-published, this check cannot be relied on as a safety boundary. Real protection needs something like signed or reviewed plugins, or process isolation.
+      start_line: 62
+      end_line: 72
+    - relevant_file: |
+        app/plugins/installer.py
+      issue_header: |
+        Race Condition
+      issue_content: |
+        All installs share one `.staging` directory, and the sync endpoint can run requests concurrently. A second install can delete or replace the files while the first is between scanning and renaming. This can fail the install or move unscanned content into the first plugin's target. Use a unique directory per request (requires `import tempfile`), and have the loader and listing skip dot-prefixed directories.
+      start_line: 36
+      end_line: 38
+      existing_code: |2
+            staging = Path(settings.plugin_dir) / ".staging"
+            shutil.rmtree(staging, ignore_errors=True)
+            staging.mkdir(parents=True)
+      improved_code: |2
+            Path(settings.plugin_dir).mkdir(parents=True, exist_ok=True)
+            staging = Path(tempfile.mkdtemp(prefix=".staging-", dir=settings.plugin_dir))
+    - relevant_file: |
+        app/plugins/loader.py
+      issue_header: |
+        Startup Failure
+      issue_content: |
+        Any broken installed plugin (missing entrypoint module, missing dependency, no `register`, or an invalid manifest) raises out of `load_installed`. Installation never imports the plugin, so such a package is accepted and can then stop application startup, which also blocks removing it through the API.
+      start_line: 32
+      end_line: 37
+      existing_code: |2
+                manifest = read_manifest(plugin_dir)
+                sys.path.insert(0, str(plugin_dir))
+                module = importlib.import_module(manifest.entrypoint)
+                module.register(app)
+                loaded.append(manifest.name)
+                log.info("loaded installed plugin %s %s", manifest.name, manifest.version)
+      improved_code: |2
+                try:
+                    manifest = read_manifest(plugin_dir)
+                    sys.path.insert(0, str(plugin_dir))
+                    module = importlib.import_module(manifest.entrypoint)
+                    module.register(app)
+                except Exception:
+                    log.exception("failed to load installed plugin in %s", plugin_dir)
+                    continue
+                loaded.append(manifest.name)
+                log.info("loaded installed plugin %s %s", manifest.name, manifest.version)
+    - relevant_file: |
+        app/plugins/loader.py
+      issue_header: |
+        Module Collision
+      issue_content: |
+        Entrypoints are imported as top-level modules. If two plugins both use a name such as `main` or `plugin`, the second gets the first one's cached module from `sys.modules`: its code never runs, the first is registered twice, and the second is still reported as loaded. An entrypoint matching an already imported module behaves the same way. Prepending each plugin directory to `sys.path` also lets plugin files shadow stdlib or dependency modules imported later. Load each plugin under a unique package namespace instead.
+      start_line: 33
+      end_line: 34
+    - relevant_file: |
+        app/plugins/installer.py
+      issue_header: |
+        Missing Directory
+      issue_content: |
+        `list_installed` calls `iterdir()` without checking that `plugin_dir` exists. On a deployment where nothing has been installed yet and the directory is absent, `GET /admin/plugins` raises `FileNotFoundError` and returns 500, although `load_installed` handles this case.
+      start_line: 98
+      end_line: 99
+      existing_code: |2
+            root = Path(settings.plugin_dir)
+            return [read_manifest(path) for path in sorted(root.iterdir()) if (path / "plugin.json").exists()]
+      improved_code: |2
+            root = Path(settings.plugin_dir)
+            if not root.is_dir():
+                return []
+            return [read_manifest(path) for path in sorted(root.iterdir()) if (path / "plugin.json").exists()]
+    - relevant_file: |
+        app/plugins/installer.py
+      issue_header: |
+        Zip Bomb
+      issue_content: |
+        `MAX_ARCHIVE` limits only the compressed download. A highly compressible archive under that limit can expand to many gigabytes during `extractall` and fill the disk holding `plugin_dir`.
+      start_line: 39
+      end_line: 40
+      existing_code: |2
+            with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+                bundle.extractall(staging)
+      improved_code: |2
+            with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+                if sum(info.file_size for info in bundle.infolist()) > 5 * MAX_ARCHIVE:
+                    raise PluginRejected("plugin archive expands to too much data")
+                bundle.extractall(staging)
+  security_concerns: |
+    Remote code execution: installed plugins run inside the application process, and the static scan is the only content check on community-published code. It can be bypassed with aliased or `from` imports, with compiled `.pyc` or `.so` files, or by making the scan raise so that unscanned files stay in `.staging` and are loaded at restart. Concurrent installs sharing that directory can also swap content after it was scanned.
+
+    Resource exhaustion: archive extraction has no uncompressed size limit, so a zip bomb can fill the disk.

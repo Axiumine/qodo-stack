@@ -1,0 +1,46 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        lib/index.js
+      issue_header: |
+        ReDoS Regression
+      issue_content: |
+        Removing the trailing `|[^\=\*\s]+` alternative (and its explanatory comment) reintroduces quadratic backtracking in the global scan. A name that is not followed by `=` (for example a long run of characters such as `aaaa...` with no `=`) is no longer consumed in one match. The regex engine retries from every following character and backtracks over the rest of the run each time. A long parameter string in a `content-disposition` header from an untrusted client can then block the event loop with a small request. The removed comment said this was the reason the alternative existed. No test accompanies the removal.
+      start_line: 95
+      end_line: 96
+      existing_code: |
+        //                                        1: name     2: *            3: ext-value                      4: quoted  5: token
+        internals.contentDispositionParamRegex = /([^\=\*\s]+)(\*)?\s*\=\s*(?:([^;'"\s]+\'[\w-]*\'[^;\s]+)|(?:\"([^"]*)\")|([^;\s]*))/g;
+      improved_code: |
+        // The trailing alternative consumes a name that isn't followed by "=", otherwise the global scan retries from every
+        // character of it and backtracks quadratically, any later start in the same run would fail the same way anyway.
+
+        //                                        1: name     2: *            3: ext-value                      4: quoted  5: token     skipped
+        internals.contentDispositionParamRegex = /([^\=\*\s]+)(\*)?\s*\=\s*(?:([^;'"\s]+\'[\w-]*\'[^;\s]+)|(?:\"([^"]*)\")|([^;\s]*))|[^\=\*\s]+/g;
+    - relevant_file: |
+        lib/index.js
+      issue_header: |
+        Removed Guard
+      issue_content: |
+        The `$1 === undefined` early return is removed. It is only safe if the regex can never match without group 1. That holds only while the skip alternative is also removed. If the regex is restored to fix the ReDoS issue above, the callback runs with an undefined `$1` for skipped names, and the later code treats it as a parameter name. The two changes must be kept consistent.
+      start_line: 116
+      end_line: 119
+    - relevant_file: |
+        .github/workflows/ci-module.yml
+      issue_header: |
+        Unpinned Workflow
+      issue_content: |
+        The CI job now calls `hapijs/.github/.github/workflows/ci-module.yml@master`, a mutable branch reference. Any change pushed to that external workflow runs in this repository's CI with its token permissions, without review here. Pin it to a tag or commit SHA. The inline OS and Node matrix (ubuntu, windows, macos; Node current, 14, 12) is removed as well, so coverage now depends entirely on the external workflow.
+      start_line: 12
+      end_line: 12
+      existing_code: |
+        uses: hapijs/.github/.github/workflows/ci-module.yml@master
+      improved_code: |
+        uses: hapijs/.github/.github/workflows/ci-module.yml@<commit-sha>
+  security_concerns: |
+    Denial of service (ReDoS): removing the trailing alternative from `contentDispositionParamRegex` brings back quadratic backtracking on attacker-controlled `content-disposition` form-data headers. A long parameter name with no `=` can stall request processing. Also, the CI workflow is pulled from an unpinned `@master` reference.
+```

@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "The certificate made at test line 77 is valid for one day and is still in place at line 80, so the hook refuses it at the expiry check and the missing-key path is never tested."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "A failing mktemp or chown at deploy-hook.sh lines 47-50 ends the hook under set -e before nginx is reloaded, which needs a wrong tls-copies entry and is reported by certbot."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "copy_for_services runs before the nginx reload, so an unwritable copy target keeps nginx on the old certificate, a real effect that needs a configuration mistake."}
+]

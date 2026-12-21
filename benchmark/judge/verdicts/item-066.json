@@ -1,0 +1,15 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "The sleep at line 43 runs after the final failed attempt (delay 2**4 = 16s) before the RuntimeError at line 44, a pointless delay."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "The except at line 39 only catches ConnectionError and Timeout, and requests raises ChunkedEncodingError (a plain RequestException) for mid-body drops in iter_content, so those failures are not retried."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "The scheme check at line 32 covers only the initial URL and requests.get follows redirects (including https to http), so plaintext fetch is possible, but it needs a server that redirects to http."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "The member checks were removed and line 29 calls extractall(dest) with no filter; on Python 3.12/3.13 (requires-python >=3.12) the default is fully trusted, so a downloaded archive can write outside dest, and the checksum is optional."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "shutil.move into an existing DATA_ROOT/<name> directory nests the data inside it, but lines 44-46 are unchanged by the PR and the behaviour pre-dates it."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Line 29 extractall(dest) has no filter after the member checks were removed, so on 3.12/3.13 a downloaded archive with ../, absolute paths or links can write anywhere the service user can, and the checksum is optional."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "The removed _checked_members was the only guard and extractall(dest) at line 29 now runs unfiltered under the fully_trusted default of 3.12/3.13, allowing traversal and symlink writes from a downloaded archive."},
+{"id": "R08", "verdict": "REAL_MINOR", "reason": "The https check at line 32 only covers the initial URL while requests.get follows redirects, so an https endpoint redirecting to http is fetched in cleartext, but it needs a redirecting server."},
+{"id": "R09", "verdict": "REAL_MINOR", "reason": "After the last failed attempt the loop still computes delay = 2**4 and sleeps 16s (lines 41-43) before raising at line 44."},
+{"id": "R10", "verdict": "REAL_BUG", "reason": "Removed _checked_members leaves extractall(dest) at line 29 unfiltered, and the fully_trusted default on 3.12/3.13 lets a remotely downloaded archive with ../, absolute or symlink members write outside dest."},
+{"id": "R11", "verdict": "REAL_MINOR", "reason": "The scheme check at line 32 does not cover redirect targets and requests.get follows https to http redirects, so the archive could travel in plaintext, which needs a redirecting server."},
+{"id": "R12", "verdict": "REAL_MINOR", "reason": "ChunkedEncodingError raised by iter_content is not a ConnectionError or Timeout, so the except at line 39 does not retry mid-download drops."},
+{"id": "R13", "verdict": "REAL_MINOR", "reason": "The sleep at line 43 also runs after the last attempt (16s with BACKOFF_SECONDS**4) before the RuntimeError, needlessly delaying failure."}
+]

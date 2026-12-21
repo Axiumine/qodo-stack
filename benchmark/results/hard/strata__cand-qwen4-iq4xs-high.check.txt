@@ -1,0 +1,207 @@
+== cache-invalidation-bulk-path
+EXTRA [src/catalog/pricing.ts
+] Missing Upper Bound
+: `priceCents` is only checked for being a non-negative integer, but the bulk update casts the parameter to `int[]` (int4). A payload containing a value above 2147483647 (e.g. a client sending cents instead of the smallest unit, or a typo with extra digits) passes validation and then fails in PostgreSQL with "value out of range for type integer", turning the whole batch into a 500 instead of a 400.
+
+== clean-ci-quoted-shell
+EXTRA [scripts/deploy.sh
+] Wrong Source Dir
+: `build` and `stage` both operate on `./`, i.e. whatever directory the script is invoked from, while `upload` pushes that tree with `rsync --delete`. Running the script from anywhere other than the repository root (for example `bash scripts/deploy.sh host` from the home directory, or a CI job with a different `working-directory`) stages that directory instead of the project, and the `--delete` upload then removes everything on the host that is not part of it. `SCRIPT_DIR` is already resolved for sourcing `lib/log.sh`, so anchor the script at the repository root instead of relying on the caller's cwd.
+
+== clean-cors-url-parse
+EXTRA [apps/gateway/src/config.ts
+] Weak Production Gate
+: `devOrigins` is populated for any value of `NODE_ENV` other than the exact string `production`. A deployment that leaves `NODE_ENV` unset or uses a variant such as `prod`/`Production` will honour `CORS_DEV_ORIGINS`, and because the middleware reflects the origin together with `Access-Control-Allow-Credentials: true`, any origin listed there (or added by a misconfigured environment) gains credentialed cross-origin access in what is meant to be a production environment. Note that `config.env` above already defaults to `development` when `NODE_ENV` is unset, so the two fields disagree about what "non-production" means. Gating on an explicit opt-in flag removes the dependence on `NODE_ENV` being set correctly.
+EXTRA [apps/gateway/src/config.ts
+] Possible Bug
+: `Number()` on a non-numeric `CORS_MAX_AGE` value (for example `CORS_MAX_AGE=5m`, or an empty value left in a `.env` file) yields `NaN`, which is then stringified into the `Access-Control-Max-Age: NaN` response header. Browsers reject that value, so preflight caching is silently disabled and every request from the browser is preceded by an extra `OPTIONS` round trip. Clamping to a finite, non-negative number avoids the invalid header.
+
+== clean-money-integer-cents
+EXTRA [src/billing/money.ts
+] Range Bound Mismatch
+: `sumCents` only validates the invoice net against `MAX_CENTS`, but `totalCents` (net + VAT) is never checked and `formatCents` re-applies the same upper bound. Any invoice whose net is above roughly 819,672,131,147 cents (e.g. 10,000,000 units at 1.00 each, net exactly `MAX_CENTS`) builds successfully and then throws a `RangeError` from `describeInvoice`, turning a valid invoice into a 500 on `GET /orders/:id/invoice`. Since `formatCents` is display-only, it should not enforce the calculation bound.
+EXTRA [src/billing/routes.ts
+] Breaking Response Shape
+: The JSON body of `GET /orders/:id/invoice` changes shape: the previous `net`, `vat`, `total` (decimal numbers) and `lines[].unitPrice` fields are replaced by `netCents`, `vatCents`, `totalCents` and `lines[].unitCents`/`lines[].netCents`. Any existing client or downstream consumer reading `total` or `unitPrice` will silently get `undefined` after deploy. If consumers exist outside this repo, keep the old fields alongside the new ones or ship this behind a versioned route.
+EXTRA [src/billing/invoice.ts
+] Strict Parsing Regression
+: `getOrder` now returns `unit_price::text`, and `toCents` only accepts `^\d{1,9}(\.\d{1,2})?$`. The previous `parseFloat` was lenient, so any stored value that does not match this pattern - more than two decimal places (a `numeric` column without a fixed scale), a negative amount such as a credit/discount line, or an amount of 1e9 or more - now throws a `RangeError` that the route forwards via `next(error)` as an opaque 500. Consider normalizing the column scale in the query and mapping parse failures to a 4xx/422 instead of a generic server error.
+
+== clean-python-list-materialised
+EXTRA [reports/export_invoices.py
+] Stale Output Files
+: `export_invoices` writes deterministic names (`invoices-001.csv`, ...) into `target_dir` but never removes files left over from a previous run. If an earlier export produced more chunks than the current one (e.g. a smaller dump, or more rows filtered out via `skip_status`), the extra files from the previous run stay in the directory and will be picked up by the accounting import, producing duplicated invoices. Either clear the previous `invoices-*.csv` files before writing (only if the directory is dedicated to this export) or write into a fresh/temporary directory and swap it in.
+EXTRA [reports/export_invoices.py
+] No Streaming Benefit
+: `read_rows` was converted to a generator to avoid loading the whole dump, but `select_rows` immediately materialises every surviving row into a list, and `chunked` then requires a `Sequence` (it calls `len()`). For a large dump the peak memory is the same as before the change, so the chunking only bounds file size, not memory. Filtering and flushing a chunk as rows arrive (e.g. accumulate into a buffer and call `write_chunk` when it reaches `chunk_size`) would keep memory bounded by `chunk_size`.
+
+== clean-rn-hooks-refactor
+EXTRA [src/screens/OrdersScreen.tsx
+] Page Skipping
+: `onEndReached` advances `page` optimistically and the only guard is `loading`, which the hook sets asynchronously inside its effect (the initial state is `loading: false`). If `onEndReached` fires again before that state update is committed, `setPage((current) => current + 1)` runs twice and a whole page is never requested. The same happens after a failed request: `page` stays incremented while `hasMore` stays `true`, so the next trigger loads the following page and the failed page is silently lost from the list. Consider tracking the next page to load inside the hook (or an in-flight ref) so the page index only advances once a page has actually been fetched.
+EXTRA [src/screens/OrdersScreen.tsx
+] Silent Failures
+: The new hook tracks and returns an `error` (and the tests assert on it), but the screen destructures only `orders`, `loading`, `hasMore`, `reload`. When a request fails the user just sees an empty list or a stale list with no message and no retry affordance, so the error state added in this PR is never surfaced.
+
+== clean-sort-whitelist
+EXTRA [src/orders/routes.ts
+] Unhandled Rejection
+: The new catch block re-throws non-`FilterError` failures from an `async` Express handler. Express 4 does not await handler promises, so a rejected promise (e.g. a DB error from `listOrders`, or a driver timeout) is never routed to the error middleware: the client request hangs until timeout, and on Node >= 15 the default `--unhandled-rejections=throw` mode crashes the process. Either forward the error with `next(error)` (requires adding the `next` parameter to the handler) or send an explicit 500 response.
+EXTRA [src/orders/sort.ts
+] Breaking Change
+: The sort direction encoding changed from a separate `dir` parameter to a `-` prefix, and the default flipped. Previously `?sort=total` (no `dir`) returned `o.total_cents DESC` and `?sort=created` returned `o.created_at DESC`; both now return ASC. Existing clients that still send `?sort=total&dir=desc` are silently ignored and get ascending results with no error. If any consumer of this endpoint exists, keep accepting `dir` (or at least reject an unknown/unsupported `dir` value) rather than dropping it silently.
+
+== clean-ssrf-guarded-webhook
+EXTRA [apps/api/src/integrations/safe-fetch.ts
+] SSRF Bypass
+: `isBlockedV6` matches textual spellings literally, so non-canonical forms of loopback and unique-local addresses slip through: `net.isIPv6('0:0:0:0:0:0:0:1')` and `net.isIPv6('::0001')` are both true, but neither equals `'::1'`, and the first-group extraction yields 0, so the function returns false and the address is treated as public. Today the input comes from `dns.lookup`, which normally returns canonical text, but `isBlockedAddress` is exported and its contract is "anything that is not a plain public unicast address is blocked". Normalizing before matching closes the gap.
+EXTRA [apps/api/src/integrations/safe-fetch.ts
+] SSRF Bypass
+: IPv6 prefixes that embed an IPv4 address are never decoded: 6to4 (`2002::/16`), Teredo (`2001:0::/32`) and NAT64 (`64:ff9b::/96`). A name resolving to `2002:7f00:0001::` (127.0.0.1) or `64:ff9b::7f00:1` passes every check and is then connected to. This is reachable on hosts with 6to4/NAT64 configured, and by an attacker controlling a DNS record for a customer-supplied webhook URL. Blocking these prefixes (fail-closed) is safer than trying to decode them.
+EXTRA [apps/api/src/integrations/safe-fetch.ts
+] Missing Range
+: `isBlockedV4` does not cover `198.18.0.0/15` (RFC 2544 benchmarking), which is used by some cloud/transparent-proxy setups and is on most SSRF blocklists. A DNS answer in that range is currently accepted as public.
+EXTRA [apps/api/src/jobs/redeliver-webhooks.ts
+] Duplicate Delivery
+: `nextBatch` only reads rows; nothing marks them in flight until after the HTTP call finishes. If two workers run this job concurrently, or a run overlaps the next scheduled run (likely, see the sequential-loop issue), the same pending rows are selected twice and the webhook payload is delivered twice to the customer. `scheduleRetry` also writes `attempts = $2` from the snapshot value instead of incrementing, so concurrent runs overwrite each other's attempt count. Claim the rows atomically (e.g. `FOR UPDATE SKIP LOCKED` inside a transaction, or an `UPDATE ... SET status = 'in_flight' ... RETURNING`) and increment attempts in SQL.
+EXTRA [apps/api/src/jobs/redeliver-webhooks.ts
+] Head-of-Line Blocking
+: Deliveries are processed strictly one at a time with a 10s timeout each, so a batch of 50 against slow or unreachable targets can take ~8 minutes per run. One hung target delays every other tenant's delivery, and runs that overlap the scheduler interval re-select the same rows. Consider a small bounded concurrency (or a much smaller batch) so a single slow endpoint cannot stall the queue.
+EXTRA [apps/api/src/integrations/webhook-routes.ts
+] Content Reflection
+: The test endpoint now returns the fetched response body and the raw `Location` header to the caller. Combined with `safeFetch` this lets any authenticated tenant use the API as a read proxy for arbitrary public URLs and get untrusted remote content back in a JSON field that clients typically render or store. If the body is only needed for debugging, drop it or gate it behind an internal flag and return only the status.
+
+== clean-upsert-membership
+EXTRA [src/db/migrations/0021_memberships_unique.ts
+] Migration Failure
+: `CREATE UNIQUE INDEX` aborts with a unique-violation error if the `memberships` table already contains duplicate `(org_id, user_id)` rows. Such duplicates are plausible in existing data: the previous `acceptInvite` did a count check followed by a plain `INSERT` with no conflict handling, so two concurrent acceptances of different invites for the same user could both insert. The migration would then fail and block the deploy, with no indication of which org/user is duplicated. Deduplicate (or fail with a descriptive error listing the offending rows) before creating the index.
+EXTRA [src/db/migrations/0021_memberships_unique.ts
+] Table Locking
+: The index is built without `CONCURRENTLY`, which takes a write-blocking lock on `memberships` for the duration of the build. On a large memberships table this stalls all membership writes (joins, removals, plan changes) for the whole migration window. If the table is big enough to matter, build the index outside the transaction with `CREATE UNIQUE INDEX CONCURRENTLY` (and guard against it being run inside a transaction block).
+EXTRA [src/teams/seats.ts
+] Raw Error
+: When the organization row is missing (e.g. an invitation that outlives the org, or an org deleted between invite creation and acceptance), a plain `Error` is thrown. Inside `acceptInvite` this escapes as an unhandled failure and surfaces as a 500 rather than a domain error the HTTP layer can map to a status code, unlike the other failure modes here (`InviteNotFoundError`, `InviteExpiredError`, `SeatLimitError`). Throw a dedicated not-found error type instead.
+EXTRA [src/teams/accept-invite.ts
+] Role Mismatch
+: When the user is already a member, `reserveSeat` returns `inserted: false` and the existing membership role is left untouched, but the outcome still reports `role: invite.role` (the invited role) and the invitation is consumed. A caller that uses `outcome.role` to grant or display permissions will report the invited role instead of the role the user actually holds. Either return the stored membership role or skip consuming the invitation in the `alreadyMember` case.
+
+== cors-regex-unanchored
+EXTRA [src/http/cors.ts
+] Dev Origins In Prod
+: `config.devOrigins` is consulted unconditionally, with no environment check. If `CORS_DEV_ORIGINS` is set in a production deployment (e.g. a value copied from a staging config, or a leftover in the environment), arbitrary origins such as `http://localhost:5173` are reflected with credentials, which is exploitable from any page that can make the victim's browser issue the request. Gate the dev list on a non-production environment.
+EXTRA [src/config.ts
+] Invalid Config Value
+: `Number(process.env.CORS_MAX_AGE ?? 600)` yields `NaN` when the variable is set to a non-numeric value (e.g. `CORS_MAX_AGE=10m`). `String(NaN)` is then sent as `Access-Control-Max-Age: NaN`, an invalid header value that browsers discard, so preflight caching silently stops working. Falling back to the default on a non-finite value avoids this.
+
+== cursor-equal-timestamps
+EXTRA [src/feed/import.ts
+] Empty Import
+: When `items` is an empty array the loop body never runs, but if it did the generated SQL would end with a bare `VALUES` and no tuples, which is a syntax error. More importantly, an empty export file now reaches `db.query` with an empty `tuples` array only if the loop guard is ever relaxed; as written the guard is correct, so the real risk is the missing early return making the empty case silently depend on loop bounds. Add an explicit early return so the empty-input path is unambiguous and cannot produce malformed SQL.
+EXTRA [src/feed/import.ts
+] Duplicate Timestamps
+: Every imported row is stamped with the single `importedAt` value computed once per call, so a large import produces hundreds of rows with an identical `created_at`. That makes the feed ordering within the import arbitrary (only `id` breaks the tie) and, combined with the `created_at < cursor` filter in `listActivity`, causes whole pages to be skipped. If historic timestamps are not available, either keep the per-row `now()` semantics or spread the values (e.g. add a millisecond offset per row) so the ordering key stays unique.
+
+== dst-day-boundary
+EXTRA [src/reports/usage.ts
+] Performance
+: Each returned row triggers a linear `buckets.find(...)` scan, so cost is O(rows x days). A customer with a multi-year range and many usage events (e.g. hourly rows over 3 years = ~26k rows against ~1100 buckets) turns this into tens of millions of comparisons per request. Indexing buckets by their `day` key makes the lookup O(1) and also removes the boundary comparisons.
+EXTRA [src/routes/usage.ts
+] Unbounded Range
+: `parseRange` only validates that the dates parse and are ordered, so `/usage/daily?from=1970-01-01&to=2026-12-05` is accepted. That builds ~20k `DayBucket` objects, pulls every usage row for the customer over 56 years into memory, and then runs the per-row bucket scan. A single request from any authenticated customer can exhaust memory/CPU. Capping the accepted span (or rejecting it with 400) bounds the work.
+
+== email-case-uniqueness
+EXTRA [src/db/migrations/0014_users_email_unique.ts
+] Migration Risk
+: `CREATE UNIQUE INDEX` on `users (email)` will abort the migration if the existing table already contains duplicate addresses. Since registration previously stored whatever case the client sent, `Ann@Example.com` and `ann@example.com` can both exist and the index creation fails, blocking deployment. Normalizing existing rows (and resolving any remaining duplicates) before creating the index would make this safe.
+EXTRA [src/auth/users.ts
+] Unhandled Conflict
+: The check-then-insert in `registerUser` (and the check-then-update in `changeEmail`) is not atomic. With the new unique index, two concurrent registrations for the same address both pass the `findByEmail` check and the second INSERT raises a Postgres unique-violation (23505). Neither `/register` nor `/me/email` in `routes.ts` maps that error, so the client gets a 500 instead of the intended 409 `email_taken`. Catching the unique-violation error code and rethrowing `EmailTakenError` would keep the behaviour consistent.
+EXTRA [src/auth/users.ts
+] Possible Bug
+: `changeEmail` returns `rows[0]` without checking that the UPDATE matched a row. If the user id no longer exists (deleted account, stale session), `rows` is empty, the function returns `undefined` while typed as `User`, and `PUT /me/email` throws a TypeError when reading `user.emailVerified` (500). The success log is also emitted even though nothing changed.
+
+== gha-github-script-injection
+EXTRA [.github/workflows/pr-triage.yml
+] Module Resolution
+: `actions/github-script` writes the inline script into its own action directory and requires it from there, so a relative `require('./.github/scripts/triage.js')` resolves against the action folder rather than the repository root and fails with MODULE_NOT_FOUND, breaking the "Label by title" step on every PR. Resolve the module from `GITHUB_WORKSPACE`.
+EXTRA [.github/workflows/pr-triage.yml
+] Label Removal
+: `sync-labels: true` makes the labeler strip labels that are not produced by `.github/labeler.yml`. The `type:*` and `breaking` labels added by the "Label by title" step are not in that config, so they can be removed on a later run (e.g. a `synchronize` push), causing labels to flap on and off across runs. Either drop `sync-labels` or have the title step manage those labels with the same sync semantics.
+EXTRA [.github/workflows/pr-triage.yml
+] Stale Labels
+: The workflow now triggers on `edited`, but the title step only adds labels and never removes the ones from a previous classification. Editing a title from `feat: ...` to `fix: ...` leaves both `type:feat` and `type:fix` on the PR, so the labels no longer reflect the current title. Remove previously applied `type:*` labels (or use `github.rest.issues.setLabels`) before adding the new ones.
+
+== jwt-aud-includes-substring
+EXTRA [src/auth/middleware.ts
+] next() In Try
+: `next()` is called inside the `try` block, so any error thrown synchronously by a downstream middleware is caught here. The handler then logs it as an auth failure and attempts to send a 401/500 response, which either masks the real downstream error or triggers `ERR_HTTP_HEADERS_SENT` when the downstream handler already responded. Move the `next()` call outside the `try`/`catch` so only token verification errors are handled here.
+EXTRA [src/auth/verify.ts
+] Scope Parsing
+: `scopesOf` only understands a space-delimited string `scope` claim. Tokens that carry scopes as an array (`scope: ['invoices:read']`) or under a `scopes` claim silently yield an empty array, so `req.user.scopes` is empty and every scope check downstream denies access with no error or log to explain it. Consider normalizing both shapes.
+
+== money-cents-float
+EXTRA [src/invoicing/totals.ts
+] Inconsistent Totals
+: `netCents` is derived by flooring the unrounded sum of the lines, while each `LineTotal.netCents` is floored individually. Whenever a unit price carries sub-cent precision the two disagree, so the per-line amounts rendered by `describeLines` do not add up to the net shown by `describeTotals` on the same invoice (e.g. three lines of "1.005" render as 1.00 + 1.00 + 1.00 = 3.00 while the net prints as 3.01). Deriving the net from the already-rounded line totals keeps the invoice internally consistent.
+
+== non-idempotent-payment-retry
+EXTRA [src/config.ts
+] Unvalidated Retry Config
+: `Number()` on an environment variable yields `NaN` for any non-numeric value (e.g. `PSP_RETRY_ATTEMPTS=three`), and `??` does not protect against an empty string either. With `retryAttempts` as `NaN`, the guard `attempt >= options.attempts` in `withRetry` is always false, so the client retries forever against the PSP; with `retryBackoffMs` as `NaN` the computed delay is `NaN`, `setTimeout` fires immediately, and the loop becomes a tight hammering loop. Parse and clamp both values so a bad deployment value degrades to the default instead of an unbounded retry loop.
+EXTRA [src/payments/client.ts
+] Timeout Detection
+: The timeout branch relies on `error instanceof DOMException`. Depending on the runtime/fetch implementation (undici vs. other fetch polyfills, cross-realm/worker contexts, or a jsdom test environment) the abort rejection may not be an instance of the global `DOMException`, in which case the check silently fails, a raw abort error is rethrown, and `isTransient` classifies it as non-transient so timeouts are never retried. Matching on the error name is runtime-agnostic and keeps the timeout path working.
+
+== order-by-injection
+EXTRA [src/customers/routes.ts
+] Negative Limit
+: `pageParams` only clamps the upper bound, so a negative value passes through: `GET /customers?limit=-1` yields `limit = -1`, which Postgres rejects ("LIMIT must not be negative"), turning a malformed query into a 500 instead of a 400 or a clamped default. This now affects the new `/customers` endpoint as well as `/contacts`.
+EXTRA [src/customers/repository.ts
+] Unescaped Wildcards
+: The `q` value is wrapped in `%...%` and used with `ILIKE` without escaping LIKE metacharacters. A search for `100%` or `a_b` is interpreted as a pattern rather than a literal, so `?q=%` matches every customer and `?q=_` matches any single-character name, returning results the caller did not ask for. Escaping `\`, `%` and `_` before wrapping fixes it.
+
+== promise-all-partial-failure
+EXTRA [src/checkout/checkout.ts
+] Error Masking
+: If `releaseStock` itself rejects (inventory service down, or nothing was ever reserved because `reserveStock` was the failing step), the `await` throws out of the catch block and `CheckoutError` is never constructed. The route's `instanceof CheckoutError` checks then fail and the client gets a generic 500 instead of the mapped 409/402, and the original failure is lost. Guard the release so the wrapping error is always thrown.
+EXTRA [test/checkout/checkout.test.ts
+] Test Defect
+: The out-of-stock test invokes `checkout(order)` twice: once for the `rejects.toBeInstanceOf` assertion and again to inspect the error. This doubles the recorded side effects (`reserveStock`/`chargeCustomer`/`releaseStock` call counts) and makes any future call-count assertion misleading, while the first invocation's result is discarded. Assert on a single invocation and reuse that error.
+
+== python-generator-twice
+EXTRA [etl/normalise.py
+] Timestamp Parsing
+: `datetime.fromisoformat` only accepts the subset of ISO-8601 that Python's version supports; on Python 3.9/3.10 (the minimum implied by the runtime `dict[str, str]` alias) a trailing "Z" or a compact offset such as "+0100" raises `ValueError`, and any malformed value aborts the whole export with no indication of which order row failed. If the shop dump uses "Z"-suffixed timestamps, the export fails on the first row.
+
+== rn-stale-effect-deps
+EXTRA [src/screens/OrdersScreen.tsx
+] Unhandled Rejection
+: The `loadOrders` promise chain has `.then()` and `.finally()` but no `.catch()`. If the request fails (offline, 5xx, auth expiry), the rejection is unhandled — React Native logs an unhandled promise rejection warning and, depending on the global handler, may surface a red box/crash — and the user gets no feedback: the spinner stops and the stale or empty list stays on screen. Add a rejection handler that sets an error state and renders a retry affordance.
+EXTRA [src/screens/OrdersScreen.tsx
+] Possible Duplicate Fetch
+: `onEndReached` guards on the `loading` state, but `loading` is only set to `true` inside the effect after the render caused by `setPage`. FlatList can invoke `onEndReached` several times in quick succession (especially when the content does not fill the viewport), so a second callback in that window passes the `!loading` check and increments `page` again, skipping a page of results. Guard with a ref that is set synchronously in the callback (or check the pending page inside the effect) instead of relying on render state.
+
+== ssrf-webhook-test
+EXTRA [src/webhooks/redeliver.ts
+] Duplicate Delivery
+: `nextBatch` selects rows with `status = 'pending'` but nothing marks them as in-flight before the HTTP call, and the status is only updated after `deliver` finishes. If `redeliverPending` runs again while a previous run is still working (a cron/timer that fires every minute with a batch of 50 deliveries, each allowed up to 10s, can easily overlap), the same rows are still `pending` and will be fetched and POSTed a second time, producing duplicate webhook events for the subscriber. Claim the rows atomically (e.g. an `UPDATE ... WHERE id IN (SELECT ... FOR UPDATE SKIP LOCKED)` that flips them to an in-progress state) instead of a plain SELECT.
+EXTRA [src/webhooks/redeliver.ts
+] Batch Aborted
+: `scheduleRetry` is awaited inside the `catch` block of `deliver`. If that UPDATE fails (transient DB error, connection drop), the rejection escapes `deliver` and propagates out of the `for` loop in `redeliverPending`, so the remaining deliveries in the batch are never attempted and the caller sees a rejected promise. Wrap the retry bookkeeping so a single failure only affects that delivery. Also note `(error as Error).message` is `undefined` when a non-Error value is thrown, which would store a null `last_error`.
+EXTRA [src/webhooks/redeliver.ts
+] DNS Rebinding
+: `assertPublicUrl(delivery.url)` resolves the hostname and validates the resulting addresses, but the return value is discarded and `fetch` is called with the original `delivery.url`, which triggers a second, independent DNS resolution. A target that returns a public address for the first lookup and a private one (e.g. `127.0.0.1` / `169.254.169.254`) for the second defeats the guard. This is a known limitation of validate-then-connect, but it is worth pinning the validated address (connect to the resolved IP with a Host header / SNI override) rather than re-resolving.
+EXTRA [src/webhooks/url-guard.ts
+] Guard Gaps
+: The address filters still allow several non-public ranges through. On the IPv6 side only `::1`, `fc..`, `fd..` and `fe80..` are rejected, so the unspecified address `::` and multicast `ff00::/8` (e.g. `http://[ff02::1]/`) pass the check; on the IPv4 side `224.0.0.0/4` (multicast), `240.0.0.0/4` (reserved), `192.0.0.0/24` and `198.18.0.0/15` (benchmarking, used by some transparent proxies) are not covered. A webhook target pointing at these ranges will be accepted and fetched.
+
+== toctou-seat-limit
+EXTRA [src/invitations/accept.ts
+] Possible Bug
+: `orgs[0].plan` is dereferenced without checking that the organization row exists. If an invitation outlives its organization (org deleted, or a token from another environment), the query returns zero rows and this throws `TypeError: Cannot read properties of undefined`, which the route rethrows as an unhandled 500 instead of a clean error response.
+EXTRA [src/invitations/accept.ts
+] Limit Bypass
+: `plan` comes straight from the database as an untyped value, so a plan that is not present in `SEAT_LIMITS` (a newly added tier, or a null/legacy value) makes `seatLimitFor` return `undefined` at runtime. `seatsUsed >= undefined` is always false, so the seat limit is silently skipped and unlimited members can be added. Fail loudly instead of treating an unknown plan as "no limit".
+EXTRA [src/invitations/accept.ts
+] Lost Repository Logic
+: The call to `addMember` was replaced with a raw `INSERT INTO memberships`. Whatever the members repository did beyond the insert (duplicate detection, audit/notification side effects, cache invalidation) is now skipped. Concretely, if the invited user is already a member of the org (invited twice, or the same token accepted twice before `accepted_at` is visible), this either creates a duplicate membership row or raises a unique-violation that surfaces as a 500, and `countMembers` will then over-count the org's seats.

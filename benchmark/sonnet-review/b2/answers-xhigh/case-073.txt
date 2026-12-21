@@ -1,0 +1,29 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/terraform.yml
+      issue_header: |
+        Unreviewed Apply Plan
+      issue_content: |
+        The `production` approval is requested before the apply job runs `terraform plan`, so the reviewers approve without seeing what will be applied, and the freshly generated plan is applied right away with no further check. If the state drifted or another change landed on `main` since the PR plan was reviewed, the extra changes (including destroys) are applied on an approval that only covered the PR comment. Consider a plan job before the environment gate that uploads `tfplan` and shows it, and an apply job gated by `production` that applies that exact artifact.
+      start_line: 134
+      end_line: 135
+    - relevant_file: |
+        .github/workflows/terraform.yml
+      issue_header: |
+        Silent Truncation
+      issue_content: |
+        `plan.slice(0, 60000)` cuts the plan without any marker, while the collapsible section is still titled `Full plan`. For a large plan the tail is dropped silently, so a destroy near the end can be missed by a reviewer who assumes the comment is complete.
+      start_line: 94
+      end_line: 94
+      existing_code: |
+                      plan.slice(0, 60000),
+      improved_code: |
+                      plan.length > 60000 ? plan.slice(0, 60000) + '\n... truncated, see the job log for the full plan' : plan,
+  security_concerns: |
+    Privilege escalation via unrestricted environment: the apply role trusts only the subject `repo:<owner>/<repo>:environment:production`, and the documented setup limits the `production` environment only with required reviewers. Without a deployment branch policy (`main` only) or a ref condition in the trust policy, anyone with push access can create a branch whose workflow declares `environment: production` with `id-token: write`. If a reviewer approves that pending deployment, arbitrary code runs with the apply role. Restrict the environment's deployment branches to `main`.
+
+    Sensitive information exposure: the full plan is posted as a PR comment, so any attribute not marked `sensitive` (for example Lambda environment variables or `user_data`) is visible to everyone who can read the repository, and publicly if the repository is public.

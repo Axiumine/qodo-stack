@@ -1,0 +1,11 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Line 5 computes offset = page * limit while line 3 documents 1-based pages, so page 1 starts at offset limit and the first page is never returned."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 5 uses page * limit with documented 1-based pages, so listUsers(1, limit) skips the first limit rows; (page - 1) * limit is needed."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Line 5 gives offset = limit for page 1 under the 1-based contract in line 3, so the first limit rows are unreachable."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "Line 5 treats pages as 0-indexed while the comment says 1-based, so page 1 skips the first limit records."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "Page 1 yields offset = limit at line 5 instead of 0, so the first page of users is skipped."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "With 1-based pages (line 3), offset page * limit (line 5) makes page 1 return the second page and the first page unreachable."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Line 5 makes listUsers(1, 20) start at offset 20 (rows 21-40), so the first page is unreachable; the side note about negative inputs is a valid minor extra."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "For page=1, limit=10 line 5 yields offset 10 rather than 0, so the first 10 users are never returned under the 1-based contract."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "Line 5 shifts every page by one under the documented 1-based numbering, so the first limit users are unreachable."}
+]

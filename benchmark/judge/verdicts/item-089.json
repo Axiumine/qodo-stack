@@ -1,0 +1,10 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Line 382 shows the (int) cast removed from $category in the diff, so the value is concatenated raw into the JCR-SQL2 string, which allows injection or an invalid query."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 295 shows the (int) cast removed from $targetGroupId, so a non-numeric or crafted value goes unescaped into the query, which is a regression introduced by the PR."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Line 295 drops the (int) cast on $targetGroupId, so the raw value is appended to the query and can alter the condition or break it."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "Line 382 concatenates $category without the removed (int) cast, so a crafted or non-numeric value can change the filter logic or cause a syntax error."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "Line 336 removes the (int) cast on $tag, so it is concatenated unquoted into the SQL2 condition and a value like '0 OR ...' changes the query."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Line 336 removes the (int) cast on $tag, leaving it unescaped in the SQL2 where clause, so non-numeric or crafted input breaks or manipulates the query."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "Line 46 redirects to getPathInfo(), which excludes the base URL, so under a subdirectory or front-controller prefix the redirect drops that prefix; this is real but only for such deployments."},
+{"id": "R08", "verdict": "REAL_MINOR", "reason": "Line 46 uses getPathInfo() without getBaseUrl(), so with a subdirectory or /index.php prefix the post-SSO redirect loses the prefix; real but limited to those setups."}
+]

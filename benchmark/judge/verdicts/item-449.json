@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Whether the endpoint merges partial updates depends on `updateNotificationSettings` and the server, which the diff does not show, and the remark only asks to confirm it."},
+  {"id": "R02", "verdict": "STYLE", "reason": "It criticises the strength of a test assertion at toggleState.test.ts lines 9-13 and names no defect in the code."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The message at useNotificationSettings.ts line 49 already reads 'Could not save the change. Please try again.', so the quoted typo does not exist."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "The screen now shows a clear error where the old code spun forever, and opening it again reloads the data; a retry button is a feature request."}
+]

@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The trigger counts the tenant's active notes on every insert (migration lines 28-30) and the migration adds no index for tenant_id with archived_at, which costs time for tenants with many notes."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The UPDATE in `archiveNotes` (repository.ts lines 103-107) filters only by id and never uses `tenantId`, so a tenant can archive the notes of another tenant."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`listNotes` at line 35 neither selects nor filters `archived_at`, so `toNote` reports null for archived notes, but the shown route now uses `searchNotes` instead."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "`archiveNotes` has no tenant condition in its WHERE clause at line 105, so known ids of any tenant are archived."}
+]

@@ -1,0 +1,16 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The harm is conditional on scan_tree following symlinks, and scan_tree is not shown, so nothing in the diff supports a concrete failure."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "config is in FIXED_FILES and downloaded from the target, then `git checkout` (line 128) runs in that repo, so keys like core.fsmonitor, core.hooksPath, filter smudge and core.worktree let a hostile site execute code or write outside the workdir."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "str.splitlines (line 141) also splits on \\x0b, \\x0c, \\x1c, \\x85 and U+2028, so a subject containing one yields a short fragment and an uncaught ValueError at line 142, but such characters are rare."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "git checkout and git log run against the downloaded .git/config with the full environment from _git_env, so core.fsmonitor or a smudge filter executes attacker-chosen commands on the scanner host."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "rebuild_worktree and read_history share one try (lines 27-31), so a failed checkout, likely on partial dumps where _fetch returned None, skips read_history and the report shows 0 commits."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "text=True decodes git log strictly, so non-UTF-8 author or subject bytes (e.g. Latin-1 names) raise UnicodeDecodeError, which scan_target does not catch, so f.result() in run() aborts every target's report."},
+{"id": "R07", "verdict": "NOT_A_BUG", "reason": "The symlink scanning and /dev/zero hang depend on scan_tree following links, which is not shown, so the claim is speculative."},
+{"id": "R08", "verdict": "REAL_MINOR", "reason": "subprocess.run raises FileNotFoundError if git is missing, and the except at line 30 catches only CalledProcessError and TimeoutExpired, so the whole batch fails; this is a deployment-level condition."},
+{"id": "R09", "verdict": "NOT_A_BUG", "reason": "The remark itself says the controlled --format makes a missing separator unlikely and offers only a speculative git-version difference, with no concrete failing case."},
+{"id": "R10", "verdict": "REAL_MINOR", "reason": "read_history uses limit=50 by default, so summary() at line 36 reports len(self.commits) and the author count as totals, which understates them for longer histories."},
+{"id": "R11", "verdict": "REAL_MINOR", "reason": "The newline-in-author case cannot occur (header lines and %s are single-line), but the UnicodeDecodeError part is correct and uncaught in the worker; the mixed claim gets a minor verdict."},
+{"id": "R12", "verdict": "REAL_BUG", "reason": "text=True strict decoding of attacker-controlled commit metadata raises UnicodeDecodeError, which scan_target does not catch, so f.result() in run() raises and all reports are lost."},
+{"id": "R13", "verdict": "REAL_MINOR", "reason": "Both calls share one try (lines 27-31), so a non-zero `git checkout -- .` on an incomplete dump skips read_history even when commits could be read, leaving 0 commits in the report."},
+{"id": "R14", "verdict": "REAL_BUG", "reason": "git checkout (line 128) and git log read the downloaded .git/config, which can name fsmonitor, hooks or filter commands, and _git_env passes the full environment, so a malicious target can run code on the scanner."}
+]

@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "tasks.py line 19 uses the result of `carrier_for`, which is the string 'unknown' for an unmapped prefix, so the task calls `/unknown/<number>` and fails with a misleading HTTP error."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`requests.post` in `post_status` (client.py lines 29-33) has no `timeout`, so a CRM that does not answer blocks the Celery worker without end, unlike `get_status`."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "`post_status` passes no `timeout` to `requests.post`, and requests has no default, so a stalled CRM gateway holds the worker that runs `push_status_to_crm`."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "Mode 0600 is a fact of `mkstemp`, but no reader under another user appears in the PR, so the PermissionError is speculation."}
+]

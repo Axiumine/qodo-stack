@@ -1,0 +1,22 @@
+[
+ {
+  "id": "R01",
+  "verdict": "NOT_A_BUG",
+  "reason": "The lambda takes no arguments and calls sync_tenant(tenant) itself; the claim about every_hour's signature is speculation about code not shown."
+ },
+ {
+  "id": "R02",
+  "verdict": "NOT_A_BUG",
+  "reason": "Replacing run_now with every_hour is the evident purpose of the change; the 'could be a bug if intent was' claim is speculative."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "lambda: sync_tenant(tenant) (line 6) closes over the loop variable, so every deferred hourly job syncs the last tenant."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "The late-binding lambda on line 6 runs after the loop ends and uses the final tenant, so only the last tenant is synced."
+ }
+]

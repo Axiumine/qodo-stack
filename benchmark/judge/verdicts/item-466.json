@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`Number(process.env.CORS_MAX_AGE ?? 600)` at config.ts line 10 gives NaN for a value such as `10m`, and the invalid header only disables preflight caching."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "cors.ts line 30 sends `Access-Control-Max-Age: NaN` when the setting is not a number, which only causes extra preflight requests."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "ORIGIN_PATTERN at cors.ts line 5 has no end anchor, so `https://example.com.evil.io` is accepted and gets an allow-origin header with credentials."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "The list at lines 10-12 is empty by default and holds only origins the operator sets explicitly, as the former CORS_ORIGINS did, so a wrong production value is an assumed misconfiguration."}
+]

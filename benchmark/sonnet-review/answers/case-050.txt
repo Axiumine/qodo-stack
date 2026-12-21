@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/http/cors.ts
+      issue_header: |
+        CORS Bypass
+      issue_content: |
+        `ORIGIN_PATTERN` is anchored only at the start, so any origin that merely begins with the trusted host passes, such as `https://example.com.evil.io` or `https://app.example.com.attacker.net`. The middleware then reflects it with `Access-Control-Allow-Credentials: true`, letting an attacker's page make credentialed requests and read the responses. Anchor the end of the pattern, and add a test for a look-alike suffix domain.
+      start_line: 5
+      end_line: 5
+      existing_code: |
+        const ORIGIN_PATTERN = /^https:\/\/([a-z0-9-]+\.)?example\.com/
+      improved_code: |
+        const ORIGIN_PATTERN = /^https:\/\/([a-z0-9-]+\.)?example\.com$/
+  security_concerns: |
+    CORS misconfiguration: `ORIGIN_PATTERN` in `src/http/cors.ts` has no `$` anchor, so attacker-registrable origins such as `https://example.com.evil.io` are treated as allowed and reflected in `Access-Control-Allow-Origin` with credentials enabled. This can expose authenticated API data to a malicious site wherever the browser attaches the user's credentials to the cross-origin request.
+```

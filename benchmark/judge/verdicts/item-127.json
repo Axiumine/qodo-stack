@@ -1,0 +1,11 @@
+[
+{"id":"R01","verdict":"REAL_MINOR","reason":"select_rows (line 27) builds a full list, so the whole dump is held in memory and read_rows' laziness is wasted, though memory use is unchanged from before the PR."},
+{"id":"R02","verdict":"REAL_MINOR","reason":"Fixed chunk names are written into target_dir (lines 44-47) with no cleanup, so a rerun with fewer chunks or an empty dump leaves old invoices-NNN.csv files behind."},
+{"id":"R03","verdict":"NOT_A_BUG","reason":"chunked on an empty sequence correctly yields nothing (range(0, 0, size) is empty), and the remark itself concedes this is correct."},
+{"id":"R04","verdict":"REAL_MINOR","reason":"chunked is a generator, so the ValueError for chunk_size 0 is raised only at the loop on line 44, after rows are read and target_dir is created, which is a late but clear failure."},
+{"id":"R05","verdict":"REAL_MINOR","reason":"Chunk files with fixed names are never cleaned between runs, so a smaller dump leaves stale trailing files, a regression from the old single overwritten file that matters only if the import reads the whole directory."},
+{"id":"R06","verdict":"REAL_MINOR","reason":"export_invoices never removes earlier invoices-NNN.csv files, so a run with fewer chunks leaves stale files that a directory-wide import could double-count."},
+{"id":"R07","verdict":"REAL_MINOR","reason":"select_rows returns a list and chunked takes a Sequence, so the entire dump is materialized in memory and the lazy read_rows brings no memory benefit, though memory use is unchanged from before."},
+{"id":"R08","verdict":"NOT_A_BUG","reason":"write_chunk is only called with chunks produced by chunked, which are never empty, so the empty-chunk case cannot occur."},
+{"id":"R09","verdict":"NOT_A_BUG","reason":"Lines 33-34 are unchanged context lines whose display is offset by the diff marker column; they sit at 8 spaces under the `with` at 4, so there is no IndentationError."}
+]

@@ -1,0 +1,6 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The declared contract ends the feed with a null or missing nextCursor, and nothing shows the API returning an empty string."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "formatTime at ActivityFeed.vue line 26 builds a new Intl.DateTimeFormat for every item on each render of a growing list, a limited performance cost."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "Nothing in the PR shows server-side rendering, so navigator.language in script setup is safe in this client-side app."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "ActivityItem declares all four fields as strings, so refusing a page that breaks the contract is intended, and null actors or epoch times are invented."}
+]

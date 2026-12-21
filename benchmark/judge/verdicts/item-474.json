@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`display()` at search.ts line 23 builds a new Intl.NumberFormat for each of up to 50 rows although one per request is enough, which wastes a little time."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "search.ts line 36 awaits `getRate` also for EUR, whose rate is always 1, so every default search pays for an unnecessary Redis request."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Only `writeCache` writes the `rate:` keys, with a value from a numeric column, so a non-numeric cache entry at currency.ts line 30 needs an invented foreign writer."}
+]

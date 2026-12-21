@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "plans.py line 58 uses `payload.get(\"trial_days\") or DEFAULT_TRIAL_DAYS`, so an explicit 0, documented as billing right away, becomes a 14-day trial."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "A 4xx other than 402 and 429 raises HTTPStatusError on line 44 and leaves the row active and due, so `renew_due` queues the same failing renewal every 10 minutes; it needs a permanent PSP rejection."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The PR has no code that cancels a subscription, and each Celery retry runs the task from the start and reads the status again on line 69, so the window of several minutes does not exist."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "The `or` on plans.py line 58 treats the valid value 0 as missing and replaces it with 14, against the module docstring."}
+]

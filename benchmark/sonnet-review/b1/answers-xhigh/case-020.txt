@@ -1,0 +1,51 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        controllers/admin/AdminLoginController.php
+      issue_header: |
+        Information Disclosure
+      issue_content: |
+        The reset-token check was removed. Previously `reset_email` was assigned to the template only when `reset_token` matched `$employee->getValidResetPasswordToken()`. Now any request with `id_employee` set assigns the employee's email as soon as the employee loads. The login page is reachable without authentication, so anyone can request it with `id_employee=1`, `2`, `3`, ... and read the email of every back-office employee from the rendered reset form. This also reveals which employee IDs exist. The email should only be exposed when the supplied token is the employee's valid reset token.
+      start_line: 164
+      end_line: 170
+      existing_code: |
+        if ($id_employee = Tools::getValue('id_employee')) {
+            $this->context->smarty->assign('id_employee', $id_employee);
+            $employee = new Employee($id_employee);
+            if (Validate::isLoadedObject($employee)) {
+                $this->context->smarty->assign('reset_email', $employee->email);
+            }
+        }
+      improved_code: |
+        if ($id_employee = Tools::getValue('id_employee')) {
+            $this->context->smarty->assign('id_employee', $id_employee);
+            $employee = new Employee($id_employee);
+            $valid_reset_token = $employee->getValidResetPasswordToken();
+            if ($reset_token && $valid_reset_token !== false && $valid_reset_token === $reset_token) {
+                $this->context->smarty->assign('reset_email', $employee->email);
+            }
+        }
+    - relevant_file: |
+        admin-dev/themes/new-theme/js/pages/order/order-shipping-manager.ts
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `select2('destroy')` is called without checking that Select2 is already attached to the element. In Select2 4.x, calling a method on an element that is not initialized logs an error and then throws a `TypeError`. This happens if the constructor runs before the global Select2 initialization, or if this select is not Select2-enabled. The exception would escape the `OrderShippingManager` constructor and could stop the rest of the order page initialization. It is a no-op only when the select is absent from the DOM. Guard the destroy call with a check for existing Select2 data.
+      start_line: 50
+      end_line: 52
+      existing_code: |
+        $select.select2('destroy').select2({
+          dropdownParent: $modal,
+        });
+      improved_code: |
+        if ($select.data('select2')) {
+          $select.select2('destroy');
+        }
+        $select.select2({
+          dropdownParent: $modal,
+        });
+  security_concerns: |
+    Sensitive information exposure: in `AdminLoginController`, the `reset_email` template variable is now assigned for any `id_employee` passed in the query string, without validating `reset_token` against `getValidResetPasswordToken()`. An unauthenticated visitor can enumerate employee IDs (for example `?id_employee=1`, `2`, ...) and collect back-office employee email addresses from the login page, which makes targeted phishing or password-guessing easier. Restore the token validation before exposing the email.

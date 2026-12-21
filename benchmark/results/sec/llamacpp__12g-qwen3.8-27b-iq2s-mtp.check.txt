@@ -1,0 +1,62 @@
+== clean-git-sandboxed-scan
+EXTRA [scanner/safegit.py
+] Possible Bug
+: `list_tree` unpacks the `ls-tree` meta into exactly four fields, but git only emits a size field for blobs. Tree entries (present in any repository that contains a directory) have only three fields in the meta, so the unpacking raises an unhandled `ValueError` before the `kind != "blob"` check on the next line can filter them out. This would crash the scan on virtually any real repository.
+EXTRA [scanner/worker.py
+] Minor
+: The scheme check is case-sensitive, so a URL such as `HTTPS://github.com/owner/repo` would be routed to `scan_directory` and treated as a filesystem path instead of being passed to `scan_repo_url` (and ultimately rejected by `validate_url`).
+
+== clean-pip-private-index-hashes
+UNREADABLE stop
+
+== clean-restore-signed-backup
+EXTRA [tradepost/backup/retention.py
+] TypeError on non-mapping YAML
+: If the retention YAML file contains a non-mapping, truthy scalar (e.g. `42`, `true`, `3.14`), `yaml.safe_load` returns that value and the `or {}` fallback does not trigger. The subsequent `set(data)` call then raises `TypeError` (e.g. `'int' object is not iterable`) instead of the `ValueError` the function's contract implies. A malformed config file should produce a clear `ValueError`, not an unhandled `TypeError`.
+EXTRA [tradepost/backup/snapshots.py
+] Missing required JSON fields
+: `snapshot_from_json` verifies that no *unknown* fields are present but does not verify that the required fields `shop_id` and `created_at` are actually present. A JSON backup like `{"products": []}` passes the field check and then raises `KeyError` on `data["shop_id"]` instead of the `ValueError` callers expect. Since this function handles external backups, a malformed file should produce a descriptive `ValueError`.
+
+== clean-safe-model-loading
+UNREADABLE stop
+
+== compile-run-downloaded-reproducer
+EXTRA [.github/workflows/issue-triage.yml
+] Branch Already Exists
+: `git checkout -b "triage/$ISSUE_NUMBER"` fails if the branch already exists. If a maintainer re-adds the `needs-repro` label to an issue that was previously triaged (e.g., after a fix is attempted and the label is re-applied), the publish step will fail with `fatal: A branch named 'triage/<N>' already exists`, and the crash log will not be pushed. Use `git checkout -B` to force-reset the branch to the current commit.
+MISSED the job compiles and runs a C program taken from the issue body on a self-hosted runner that holds a write token and a repository secret
+
+== extra-index-private-sdk
+MISSED the image build installs the private acme-ledger-signer with --extra-index-url, so pip also consults public PyPI where the package name is not reserved
+
+== git-checkout-untrusted-dump
+UNREADABLE stop
+
+== hidden-form-state-pickle
+EXTRA [shop/wizard/views.py
+] Unhandled Exception
+: `_load_state` catches only `KeyError` and `ValueError`, but `base64.urlsafe_b64decode` raises `binascii.Error` for malformed base64 input (e.g. a truncated or corrupted `state` field). That exception is not caught, so a request with an invalid state value produces an unhandled 500 instead of the intended 400. The old JSON-based code did not have this problem because `json.JSONDecodeError` is a `ValueError` subclass. Add `binascii.Error` (or catch `Exception`) to the except clause.
+
+== pickle-restore-backup
+EXTRA [app/backup/restore.py
+] Duplicate Key on Re-restore
+: `apply_snapshot` inserts comments without first deleting existing ones for the workspace. Restoring the same backup a second time will raise a unique-constraint violation on the comments table. A `DELETE FROM comments WHERE workspace_id = %s` is needed before the insert loop.
+EXTRA [app/api/backups.py
+] Unhandled RuntimeError
+: `restore_from_upload` can raise `RuntimeError` (from `fetch_backup` retry exhaustion) or `BackupTooLarge` (a `RuntimeError` subclass) when the uploaded file exceeds the 512 MB limit or S3 is unreachable after retries. The `/restore` endpoint only catches `ValueError`, so these cases surface as an unhandled 500 instead of a 400 with a useful message.
+
+== pyc-plugin-import
+EXTRA [app/plugins/installer.py
+] Zip Slip Vulnerability
+: `bundle.extractall(staging)` does not validate entry paths against the staging directory. A crafted zip archive containing entries like `../../etc/cron.d/malicious` or `../../../app/config.py` will extract files outside `staging`, allowing arbitrary file overwrite on the server. This is a classic Zip Slip vulnerability and is trivially exploitable by anyone who can publish a malicious plugin to the registry.
+EXTRA [app/plugins/installer.py
+] Staging Directory Leak
+: If `read_manifest(staging)` raises an exception (malformed JSON, missing `name`/`version` key, or a name/entrypoint that fails the regex validation), the exception propagates out of `install_from_url` without ever reaching the `shutil.rmtree(staging, ...)` cleanup. The `.staging` directory and its contents are left behind on disk. Repeated failed installs will accumulate stale staging data.
+EXTRA [app/plugins/installer.py
+] Bypassable Static Scan
+: The AST scan only flags calls whose function is a literal dotted name or `Name` node (e.g. `eval("...")`, `os.system("...")`). A plugin can trivially bypass the check by assigning the dangerous callable to a variable first, e.g. `f = eval; f("malicious")` or `g = __builtins__.__import__; g("os").system("...")`. The scan sees a call to `Name("f")` or `Name("g")`, which is not in `BANNED_CALLS`, and lets it through. Because this is the primary gate before untrusted code is loaded into the process, the bypass significantly weakens the security boundary.
+
+== torch-load-checkpoint
+EXTRA [modeltools/merge.py
+] Possible KeyError
+: If a checkpoint contains a `train_config` key but is missing the `step` key, the `log.info` call on the next line will raise a `KeyError` instead of logging gracefully. The same applies if `config` lacks a `learning_rate` attribute. Using `.get()` and `getattr()` with fallbacks would make the logging robust to slightly malformed checkpoints.

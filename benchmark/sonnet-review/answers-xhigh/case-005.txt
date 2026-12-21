@@ -1,0 +1,50 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/happy-dom/src/module/ECMAScriptModuleCompiler.ts
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        Without the identifier check, any non-empty part of an export list is emitted into the generated code. `removeMultilineComments` appears to leave `//` comments in place. In a multiline `export { ... }`, a comment after a comma becomes part of the next entry, producing a quoted key with a raw newline, which is a `SyntaxError` for the whole module. A comment after the last entry instead exports it under a name that includes the comment text. Strip line comments before splitting.
+      start_line: 374
+      end_line: 374
+      existing_code: |
+        				const parts = this.removeMultilineComments(match[16]).split(/\s*,\s*/);
+      improved_code: |
+        				const parts = this.removeMultilineComments(match[16])
+        					.replace(/\/\/.*$/gm, '')
+        					.split(/\s*,\s*/);
+    - relevant_file: |
+        packages/happy-dom/src/nodes/html-element/HTMLElementUtility.ts
+      issue_header: |
+        Shadow DOM
+      issue_content: |
+        The ancestor walk in `isInert` stops at a `ShadowRoot`, which has no `getAttribute` and does not reach its host through `parentNode`. An element inside a shadow tree can therefore still be focused when the shadow host, or one of the host's ancestors, has `inert`. Continue the walk through the shadow root's `host`.
+      start_line: 108
+      end_line: 116
+      existing_code: |
+        		let current: HTMLElement | SVGElement | null = <HTMLElement | SVGElement>(
+        			(element[PropertySymbol.proxy] || element)
+        		);
+        		while (current && typeof current.getAttribute === 'function') {
+        			if (current.getAttribute('inert') !== null) {
+        				return true;
+        			}
+        			current = <HTMLElement | SVGElement | null>current[PropertySymbol.parentNode];
+        		}
+      improved_code: |
+        		let current: any = element[PropertySymbol.proxy] || element;
+        		while (current) {
+        			if (typeof current.getAttribute === 'function' && current.getAttribute('inert') !== null) {
+        				return true;
+        			}
+        			// A shadow root has no parent node, so continue from its host.
+        			current = current[PropertySymbol.parentNode] || current.host;
+        		}
+  security_concerns: |
+    No
+```

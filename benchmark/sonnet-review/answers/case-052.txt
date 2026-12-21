@@ -1,0 +1,22 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        ui/position.js
+      issue_header: |
+        XSS Regression
+      issue_content: |
+        A string `options.of` is now passed straight to `$()`, which parses strings such as `<img src=x onerror=...>` as HTML instead of treating them as selectors. If a caller feeds `of` from user-controlled data (URL, data attribute, stored setting), this can execute script. The removed code used `$( document ).find()` for strings specifically to prevent this.
+      start_line: 151
+      end_line: 151
+      existing_code: |
+        target = $( options.of ),
+      improved_code: |
+        // Make sure string options are treated as CSS selectors
+        target = typeof options.of === "string" ?
+        	$( document ).find( options.of ) :
+        	$( options.of ),
+  security_concerns: |
+    Cross-site scripting (XSS): in `ui/position.js`, `target = $( options.of )` lets a string `of` value be interpreted as HTML. For example, `of: "<img src=x onerror=alert(1)>"` would create the element and run the handler. Restore the `$( document ).find( options.of )` path for string values.

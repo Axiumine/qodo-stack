@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Duplicate scopes from line 22 of routes.ts are stored and returned as they are, and no code in the PR behaves differently for `['read', 'read']`, so the confusion downstream is speculation."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Express `res.send` compares If-None-Match with the ETag header that is already set and answers 304 by itself, so the conditional request on lines 49-50 works."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The lower-case calls `hincrby` and `hgetall` are the ioredis API, and ioredis returns an empty object for a missing hash, so `usage[key.id]` does not throw."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "keys.ts line 35 checks `startsWith('ApiKey ')` case-sensitively although HTTP auth schemes are case-insensitive, so a client that sends `apikey` gets a 401 with a valid token."}
+]

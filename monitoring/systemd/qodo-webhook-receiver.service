@@ -1,0 +1,58 @@
+# The webhook receiver as a systemd service, for hosts without containers (Debian, Ubuntu, Fedora, RHEL, Rocky, Alma). Install steps:
+# docs/monitoring-host.md, "Without containers". Copy to /etc/systemd/system/, then: systemctl daemon-reload && systemctl enable --now qodo-webhook-receiver
+# The service runs as its own system user qodo-receiver, which can read /etc/qodo-monitoring/receiver (root:qodo-receiver, 0750) and nothing of the recorder's.
+# Needs systemd 247 or newer (Debian 11, Ubuntu 22.04, RHEL 9 and later); older ones ignore the options they do not know.
+[Unit]
+Description=Qodo webhook receiver: GitHub organisation webhook to Prometheus metrics and qodo.github_runs
+Documentation=https://github.com/Axiumine/qodo-stack/blob/main/docs/monitoring-host.md
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=qodo-receiver
+Group=qodo-receiver
+UMask=0077
+# Not secret: where the database is, the ports, the queue time. The file is shared with the recorder.
+EnvironmentFile=/etc/qodo-monitoring/qodo.env
+ExecStart=/opt/qodo-monitoring/venv/bin/python -I /opt/qodo-monitoring/qodo_webhook_receiver.py \
+  --secret-file /etc/qodo-monitoring/receiver/webhook.secret \
+  --pg-password-file /etc/qodo-monitoring/receiver/pg.pass \
+  --pg-sslrootcert /etc/qodo-monitoring/receiver/pg-nodes.crt
+# systemctl reload: read the webhook secret file again, without a restart (a rotation: docs/monitoring-host.md).
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=5
+
+# Sandbox: the service listens on the network, talks to the database, writes nothing.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+RemoveIPC=yes
+MemoryMax=256M
+TasksMax=128
+# Optional, when this host has a fixed network: IPAddressDeny=any plus IPAddressAllow= the database, the tunnel (127.0.0.0/8) and Prometheus.
+
+[Install]
+WantedBy=multi-user.target

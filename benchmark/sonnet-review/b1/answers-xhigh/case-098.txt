@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        mlflow/server/handlers.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The PR deletes `_validate_non_local_source_contains_relative_paths` and its only call in `_validate_source`. Model version sources with a non-local scheme (`http`, `https`, `mlflow-artifacts`, `s3`, etc.) or an absolute path are no longer checked for `..` segments. An authenticated user can call `_create_model_version` with a source such as `mlflow-artifacts://host:port/../../../../` or `http://host:port/api/2.0/mlflow-artifacts/artifacts/../../../../`. The server may then resolve that source against its own filesystem when model version artifacts are listed or downloaded. That is a path traversal that can read arbitrary files on the tracking server. The remaining checks in `_validate_source` only cover local and `file:` URIs, so they do not catch this. Unless there is an equivalent check elsewhere, restore the validation and its call at the end of `_validate_source`. Nothing in the PR description explains why the guard is safe to drop.
+      start_line: 1347
+      end_line: 1353
+  security_concerns: |
+    Path traversal: removing `_validate_non_local_source_contains_relative_paths` and its call lets `_create_model_version` accept sources containing `../` segments for `http`, `https`, `mlflow-artifacts` and similar schemes. A user with permission to create model versions could use this to make the tracking server read files outside the intended artifact root, such as `mlflow-artifacts://host:port/../../../../etc/passwd`. That exposes arbitrary server files.
+```

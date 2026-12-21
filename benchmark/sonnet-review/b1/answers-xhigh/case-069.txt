@@ -1,0 +1,38 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        jwt/api_jwt.py
+      issue_header: |
+        Input Mutation
+      issue_content: |
+        `_merge_options` now writes the `verify_*` defaults straight into the caller's `options` dict instead of a copy. This only happens when `verify_signature` is False, but the caller's dict is then changed permanently. If the dict is reused (for example `opts = {"verify_signature": False}` for one call, then `opts["verify_signature"] = True` for the next), the leftover `verify_exp`, `verify_aud`, `verify_iss` and similar entries stay False and silently turn off claim validation. Expired or wrong-audience tokens are then accepted. A shared module-level options dict gets polluted in the same way. The removed `dict(options)` copy was what prevented this.
+      start_line: 80
+      end_line: 88
+      existing_code: |
+        if not options.get("verify_signature", True):
+            options["verify_exp"] = options.get("verify_exp", False)
+            options["verify_nbf"] = options.get("verify_nbf", False)
+            options["verify_iat"] = options.get("verify_iat", False)
+            options["verify_aud"] = options.get("verify_aud", False)
+            options["verify_iss"] = options.get("verify_iss", False)
+            options["verify_sub"] = options.get("verify_sub", False)
+            options["verify_jti"] = options.get("verify_jti", False)
+        return {**self.options, **options}
+      improved_code: |
+        merged_options = cast("Options", dict(options))
+        if not merged_options.get("verify_signature", True):
+            merged_options["verify_exp"] = merged_options.get("verify_exp", False)
+            merged_options["verify_nbf"] = merged_options.get("verify_nbf", False)
+            merged_options["verify_iat"] = merged_options.get("verify_iat", False)
+            merged_options["verify_aud"] = merged_options.get("verify_aud", False)
+            merged_options["verify_iss"] = merged_options.get("verify_iss", False)
+            merged_options["verify_sub"] = merged_options.get("verify_sub", False)
+            merged_options["verify_jti"] = merged_options.get("verify_jti", False)
+        return {**self.options, **merged_options}
+  security_concerns: |
+    Validation bypass via input mutation: `_merge_options` modifies the caller's `options` dict in place. If an application reuses one dict, first with `verify_signature: False` and later with `verify_signature: True`, the earlier call leaves `verify_exp`, `verify_aud`, `verify_iss` and the other claim checks set to False. The later call then skips claim validation without any warning. This needs the caller to reuse the dict, so it is narrow, but it can quietly accept expired or wrong-audience tokens.
+```

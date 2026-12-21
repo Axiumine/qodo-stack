@@ -1,0 +1,45 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        app/auth/permissions.py
+      issue_header: |
+        Stale Permissions Cache
+      issue_content: |
+        `get_permissions` is memoized per user id with `lru_cache`, but `grant_role` and `revoke_role` never invalidate it. After a role is revoked, the user keeps the old scopes until the process restarts or the entry is evicted. For example, a revoked `admin` can still call every `roles:write` endpoint, and a revoked `owner` still passes `guard_owner_role`. A newly granted role does not take effect if the user's permissions were already cached. With several worker processes, clearing one process's cache would not be enough, so a short TTL or a per-request lookup is needed. Revocation is a security control and must take effect immediately.
+      start_line: 30
+      end_line: 32
+      existing_code: |
+        @lru_cache(maxsize=4096)
+        def get_permissions(user_id: int) -> frozenset[str]:
+            return scopes_for(active_roles(user_id))
+      improved_code: |
+        def get_permissions(user_id: int) -> frozenset[str]:
+            return scopes_for(active_roles(user_id))
+    - relevant_file: |
+        app/api/admin_users.py
+      issue_header: |
+        Swallowed IntegrityError
+      issue_content: |
+        When `commit` raises `IntegrityError`, the handler rolls back and carries on. The endpoint then returns 201 and logs "role granted", although nothing was written. This covers a duplicate active role, but also any other integrity failure, such as a foreign-key violation on `granted_by` or the CHECK constraint on `role`. The caller and the audit log get a false success. Return 409 (or a 200 for the duplicate case) and skip the "granted" log line.
+      start_line: 62
+      end_line: 66
+      existing_code: |
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+        logger.info("role %s granted to user %s by %s", role, user_id, actor)
+      improved_code: |
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            raise HTTPException(status.HTTP_409_CONFLICT, "role already granted")
+        logger.info("role %s granted to user %s by %s", role, user_id, actor)
+  security_concerns: |
+    Authorization bypass after revocation: because permissions are cached in `get_permissions` without invalidation, a user whose role was revoked (including `owner` or `admin`) keeps their old privileges until the cache entry is evicted or the process restarts.
+```

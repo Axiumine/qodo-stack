@@ -1,0 +1,49 @@
+# Who writes the review comments
+
+## What you see
+
+On a pull request the Qodo review appears as comments "PR Reviewer Guide", "PR Description" and "Code Suggestions" (and the answers to the `/review`,
+`/describe` and `/improve` commands). The author is `github-actions[bot]`, the built-in identity of the `GITHUB_TOKEN` of the workflow, or your own
+GitHub App when you set one up (below). The bot is not a model: it is only the account that publishes the text of the local model.
+
+## Where the text comes from
+
+```
+pull request opened (or /review comment by a member)
+  -> caller workflow in the repository  (rollout/pr-agent-caller.yml, pinned to a commit of the reusable one)
+  -> your copy of rollout/reusable-workflow/pr-agent.yml, in a public repository of yours
+  -> a runner with the label pr-agent    (docs/runners.md)
+  -> PR-Agent 0.51.0 in a Python venv    (python -m pr_agent.servers.github_action_runner)
+  -> https://<endpoint>/r/<owner>/<repo>/<pr>/v1   (docs/repository-in-path.md)
+  -> nginx -> qodo-dispatcher (fair queue per repository, GPU gate) -> llama.cpp router
+  -> model qodo-review (Bonsai 2.5 27B), or qodo-backup (Qwen4-35B-A3B) when the first fails
+  -> PR-Agent posts the answer
+```
+
+The review job holds `contents: read`, `issues: write` and `pull-requests: write` (the reusable workflow sets them on the job; the top level is
+`permissions: {}`).
+
+## What is skipped
+
+The job does not run when the person who caused the event is a bot (`github.event.sender.type != 'Bot'`): Dependabot pull requests get no review, and
+the comments of `github-actions[bot]` cannot start a new review. It also skips draft pull requests and pull requests from forks. A command comment
+(`/review`, ...) starts a run only from an `OWNER`, `MEMBER` or `COLLABORATOR`.
+
+## Where to look when a comment is missing or wrong
+
+- the run `pr-agent / Review` in the Actions tab of the pull request (the step "Model address" shows the endpoint, the PR-Agent step the model calls);
+- the dispatcher: metrics `dispatcher_*` (Grafana dashboard `qodo`), the request log line `source=owner/repo#N`, and the audit database;
+- the model switch: `qodo-backup` answers when `qodo-review` fails; both ids are the organisation variables `PR_AGENT_MODEL` and `PR_AGENT_FALLBACK_MODELS`.
+
+## Posting as your own GitHub App (optional)
+
+- Create a GitHub App owned by your organisation and install it on the repositories that run Qodo. Permissions: Contents read, Issues write,
+  Pull requests write. No webhook, no user authorisation.
+- Set the organisation variable `PR_AGENT_APP_ID` to the App id and the organisation secret `PR_AGENT_APP_PRIVATE_KEY` to its private key,
+  visible only to the repositories that run Qodo.
+- The reusable workflow makes a token for the repository of the run only, with the three permissions above (`actions/create-github-app-token`,
+  pinned to a commit). When the id or the key is missing or the App is not installed, the review is still posted with the workflow token.
+- PR-Agent keeps one "Persistent review" comment and updates it; it cannot edit a comment of another author, so after switching identity the first
+  run adds a new comment.
+- Who can use the key: every workflow of the repositories that can see the secret. A leaked key gives read access to the contents of all
+  repositories where the App is installed, so keep the list small and rotate the key when needed.

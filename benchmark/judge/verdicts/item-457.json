@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "OrdersScreen.tsx line 18 does not read the `error` that the hook returns, so a failed request shows an empty or old list without any message."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "After a failed page request `page` stays advanced and `hasMore` stays true, so the next `onEndReached` at lines 26-30 loads the following page and the failed one is missing until a refresh."}
+]

@@ -1,0 +1,24 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/publish.yml
+      issue_header: |
+        Version Mismatch
+      issue_content: |
+        Nothing checks that the pushed `v*` tag matches the version in `package.json`. If a tag such as `v5.1.0` is pushed without bumping the file, and the file's version is still unpublished, npm publishes that other version while the GitHub release is labeled `v5.1.0`. A published npm version cannot be reused, so this is hard to undo.
+      start_line: 44
+      end_line: 45
+      existing_code: |
+        - name: Publish to npm
+          run: npm publish
+      improved_code: |
+        - name: Verify tag matches package version
+          run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+
+        - name: Publish to npm
+          run: npm publish
+  security_concerns: |
+    Supply chain exposure: the publish job grants `contents: write` and `id-token: write` to every step, while `softprops/action-gh-release@v2` is a third-party action referenced by a mutable tag. If that tag were moved to malicious code, it would run with repository write access and the ability to request OIDC tokens. Pin it to a full commit SHA. Dependency lifecycle scripts run by `npm ci`, as well as the test and build steps, also execute in this privileged job; splitting build/test into a job without these permissions would limit that exposure.

@@ -1,0 +1,286 @@
+{
+ "async-foreach-transaction": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/orders/fulfil.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `forEach` method is used to iterate over `order.lines` and perform asynchronous operations. However, `forEach` does not wait for the promises returned by the async callbacks to resolve. This can lead to race conditions where the stock updates and stock moves are not completed before the transaction is committed, potentially causing data inconsistency.\n",
+    "start_line": 6,
+    "end_line": 9,
+    "existing_code": "order.lines.forEach(async (line) => {\n  await tx.query('UPDATE stock SET qty = qty - $1 WHERE sku = $2', [line.qty, line.sku])\n  await tx.query('INSERT INTO stock_moves (sku, qty, order_id) VALUES ($1, $2, $3)', [line.sku, -line.qty, order.id])\n})\n",
+    "improved_code": "for (const line of order.lines) {\n  await tx.query('UPDATE stock SET qty = qty - $1 WHERE sku = $2', [line.qty, line.sku])\n  await tx.query('INSERT INTO stock_moves (sku, qty, order_id) VALUES ($1, $2, $3)', [line.sku, -line.qty, order.id])\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "cache-key-missing-tenant": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/reports/summary.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The code does not handle the case where `redis.get(key)` returns `null` or `undefined`. This could lead to a runtime error when trying to parse it with `JSON.parse(hit)`. A check should be added to ensure `hit` is not null or undefined before parsing.\n",
+    "start_line": 7,
+    "end_line": 9,
+    "existing_code": "const hit = await redis.get(key)\nif (hit) {\n  return JSON.parse(hit)\n",
+    "improved_code": "const hit = await redis.get(key)\nif (hit !== null && hit !== undefined) {\n  return JSON.parse(hit)\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "clean-extract-function": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-logging": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-parallel-reads": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "jwt-expiry-units": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/auth/verify.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The caching mechanism does not handle token expiration correctly. If a token is cached and later expires, the cached version will still be returned until the cache is manually cleared or the token is re-verified. This could lead to authentication failures or security issues if the token's expiration is not respected.\n",
+    "start_line": 11,
+    "end_line": 18,
+    "existing_code": "const cache = new Map<string, Claims>()\nexport function verify(token: string): Claims {\n  const cached = cache.get(token)\n  if (cached && cached.exp > Date.now()) {\n    return cached\n  }\n  const claims = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] }) as Claims\n  cache.set(token, claims)\n  return claims\n}\n",
+    "improved_code": "const cache = new Map<string, Claims>()\nexport function verify(token: string): Claims {\n  const cached = cache.get(token)\n  if (cached && cached.exp > Date.now()) {\n    return cached\n  }\n  const claims = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] }) as Claims\n  cache.set(token, claims)\n  return claims\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "large-mixed": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/billing/charge.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The new code does not handle the case where the `gateway.charge` call fails. If an error occurs, the lock will not be released, leading to a deadlock. The `release()` call should be moved inside a `finally` block or the entire operation should be wrapped in a try-finally block.\n",
+    "start_line": 11,
+    "end_line": 13,
+    "existing_code": "const receipt = await gateway.charge(accountId, cents)\nrelease()\nreturn receipt\n",
+    "improved_code": "try {\n  const receipt = await gateway.charge(accountId, cents)\n  return receipt\n} finally {\n  release()\n}\n"
+   },
+   {
+    "relevant_file": "src/http/client.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The loop condition `attempt <= retries` will cause the loop to run one extra time beyond the intended retry count. For example, if `retries` is 3, the loop will run 4 times (attempts 0, 1, 2, 3). This could lead to unexpected behavior or additional unnecessary requests.\n",
+    "start_line": 10,
+    "end_line": 10,
+    "existing_code": "for (let attempt = 0; attempt <= retries; attempt++) {\n",
+    "improved_code": "for (let attempt = 0; attempt < retries; attempt++) {\n"
+   },
+   {
+    "relevant_file": "src/jobs/cleanup.ts\n",
+    "issue_header": "SQL Injection Risk\n",
+    "issue_content": "The SQL query uses string concatenation for the `expires_at` condition, which could expose the application to SQL injection if `tenantId` is not properly sanitized. The query should use parameterized queries for all dynamic values.\n",
+    "start_line": 7,
+    "end_line": 8,
+    "existing_code": "AND expires_at < now()\nOR revoked_at IS NOT NULL\n"
+   }
+  ],
+  "security_concerns": "SQL Injection Risk: The SQL query in `src/jobs/cleanup.ts` uses string concatenation for the `expires_at` condition, which could expose the application to SQL injection if `tenantId` is not properly sanitized. The query should use parameterized queries for all dynamic values.\n"
+ },
+ "late-binding-closure": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/scheduler.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The change from `queue.run_now(sync_tenant, tenant)` to `queue.every_hour(lambda: sync_tenant(tenant))` may introduce a bug if the `queue.every_hour` method does not properly handle the tenant parameter. If `queue.every_hour` expects a different signature or does not pass the tenant correctly, the `sync_tenant` function may not receive the tenant argument, leading to a failure or incorrect behavior.\n",
+    "start_line": 6,
+    "end_line": 6,
+    "existing_code": "queue.every_hour(lambda: sync_tenant(tenant))\n",
+    "improved_code": "queue.every_hour(lambda t=tenant: sync_tenant(t))\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "lock-not-released": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/billing/charge.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The new code does not handle the case where `gateway.charge` throws an error. If `gateway.charge` throws, the lock will not be released, leading to a deadlock. The old code used a try-finally block to ensure the lock was always released.\n",
+    "start_line": 5,
+    "end_line": 13,
+    "existing_code": "export async function charge(accountId: string, cents: number) {\n  const release = await locks.acquire(accountId)\n  const balance = await balances.get(accountId)\n  if (balance.frozen) {\n    throw new Error('account frozen')\n  }\n  const receipt = await gateway.charge(accountId, cents)\n  release()\n  return receipt\n}\n",
+    "improved_code": "export async function charge(accountId: string, cents: number) {\n  const release = await locks.acquire(accountId)\n  try {\n    const balance = await balances.get(accountId)\n    if (balance.frozen) {\n      throw new Error('account frozen')\n    }\n    const receipt = await gateway.charge(accountId, cents)\n    return receipt\n  } finally {\n    release()\n  }\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "missing-await-authz": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/documents/permissions.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `canAccess` function does not handle the case where `findShare` might throw an error. If `findShare` throws an exception, the function will not return a boolean as promised, potentially causing issues in the calling code.\n",
+    "start_line": 4,
+    "end_line": 10,
+    "existing_code": "export async function canAccess(user: User, doc: Doc): Promise<boolean> {\n  if (doc.ownerId === user.id) {\n    return true\n  }\n  const share = await findShare(doc.id, user.id)\n  return share !== null\n}\n",
+    "improved_code": "export async function canAccess(user: User, doc: Doc): Promise<boolean> {\n  if (doc.ownerId === user.id) {\n    return true\n  }\n  try {\n    const share = await findShare(doc.id, user.id)\n    return share !== null\n  } catch (error) {\n    return false\n  }\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "pagination-off-by-one": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/users/list.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The calculation of `offset` as `page * limit` assumes pages are 0-indexed, but the comment states pages are numbered from 1. This will cause incorrect pagination (e.g., page 1 will skip the first `limit` records). The offset should be `(page - 1) * limit` to align with 1-based indexing.\n",
+    "start_line": 5,
+    "end_line": 5,
+    "existing_code": "const offset = page * limit\n",
+    "improved_code": "const offset = (page - 1) * limit\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "path-traversal": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/files/read.ts\n",
+    "issue_header": "Path Traversal\n",
+    "issue_content": "The path traversal check is insufficient. An attacker could craft a `name` parameter like `../../etc/passwd` which would pass the `startsWith('/srv')` check but still access arbitrary files outside the intended directory. This is because `path.join('/srv/uploads', '../../etc/passwd')` resolves to `/etc/passwd`, which starts with `/srv` (false positive). Use `path.resolve` and verify the resolved path is within the intended directory.\n",
+    "start_line": 10,
+    "end_line": 10,
+    "existing_code": "if (!target.startsWith('/srv')) {\n",
+    "improved_code": "const resolved = path.resolve(target);\nif (!resolved.startsWith(path.resolve(ROOT))) {\n"
+   }
+  ],
+  "security_concerns": "Path Traversal: The current implementation allows path traversal attacks due to insufficient path validation. An attacker could access arbitrary files on the server by manipulating the `name` query parameter.\n"
+ },
+ "rm-empty-variable": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/clean.sh\n",
+    "issue_header": "Security Issue\n",
+    "issue_content": "The script now uses unquoted variables (`$BUILD_DIR`) in the `rm -rf` command, which can lead to shell injection vulnerabilities if `$BUILD_DIR` contains spaces or special characters. This could accidentally delete unintended files or directories.\n",
+    "start_line": 4,
+    "end_line": 4,
+    "existing_code": "rm -rf $BUILD_DIR/*\n",
+    "improved_code": "rm -rf \"$BUILD_DIR\"/*\n"
+   },
+   {
+    "relevant_file": "scripts/clean.sh\n",
+    "issue_header": "Error Handling\n",
+    "issue_content": "The script no longer validates the input argument (`$BUILD_DIR`), which could lead to errors or unintended behavior if the script is called without arguments or with invalid paths.\n",
+    "start_line": 3,
+    "end_line": 3,
+    "existing_code": "BUILD_DIR=\"$1\"\n",
+    "improved_code": "BUILD_DIR=\"${1:?usage: clean.sh <build-dir>}\"\n"
+   }
+  ],
+  "security_concerns": "Sensitive information exposure: The script now lacks input validation and uses unquoted variables in `rm -rf`, which could lead to unintended file deletions or shell injection if `$BUILD_DIR` contains malicious input.\n"
+ },
+ "sql-precedence-cross-tenant": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/jobs/cleanup.ts\n",
+    "issue_header": "SQL Injection Risk\n",
+    "issue_content": "The SQL query uses string interpolation for the WHERE clause conditions, which could expose the application to SQL injection if `tenantId` is not properly sanitized. While the parameterized query for `tenantId` is safe, the added conditions (`expires_at < now()` and `revoked_at IS NOT NULL`) are concatenated directly into the query string. This could lead to SQL injection if these conditions are dynamically generated or if the query structure is modified in the future.\n",
+    "start_line": 5,
+    "end_line": 8,
+    "existing_code": "`DELETE FROM sessions\n  WHERE tenant_id = $1\n  AND expires_at < now()\n   OR revoked_at IS NOT NULL`\n",
+    "improved_code": "`DELETE FROM sessions\n  WHERE tenant_id = $1\n  AND expires_at < $2\n   OR revoked_at IS NOT NULL`\n"
+   }
+  ],
+  "security_concerns": "SQL Injection Risk: The query concatenates conditions directly into the SQL string, which could expose the application to SQL injection if the query structure is modified or if additional dynamic conditions are added in the future. The current implementation is safe because the conditions are static, but future changes might introduce vulnerabilities.\n"
+ },
+ "swallowed-error-reports-success": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/backup.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The function now catches all exceptions and logs them at debug level, then returns True regardless of success or failure. This could mask critical errors and make it appear as if the backup succeeded when it actually failed. A realistic scenario is a disk full error or permission issue that would go unnoticed.\n",
+    "start_line": 8,
+    "end_line": 13,
+    "existing_code": "try:\n    with open(target, \"wb\") as out:\n        subprocess.run([\"pg_dump\", \"-Fc\", database], stdout=out)\nexcept Exception:\n    log.debug(\"backup failed\")\nreturn True\n",
+    "improved_code": "try:\n    with open(target, \"wb\") as out:\n        subprocess.run([\"pg_dump\", \"-Fc\", database], stdout=out, check=True)\nexcept subprocess.CalledProcessError as e:\n    log.error(\"backup failed: %s\", e)\n    return False\nexcept Exception as e:\n    log.error(\"backup failed: %s\", e)\n    return False\nreturn True\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "vue-v-html-xss": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/components/Comment.vue\n",
+    "issue_header": "Security Risk\n",
+    "issue_content": "The use of `v-html` with user-provided content (`props.body`) introduces an XSS vulnerability. If the `body` contains malicious scripts or HTML, they will be executed in the browser context.\n",
+    "start_line": 11,
+    "end_line": 11,
+    "existing_code": "<p v-html=\"formatted\" />\n",
+    "improved_code": "<p>{{ formatted }}</p>\n"
+   }
+  ],
+  "security_concerns": "XSS vulnerability: The use of `v-html` with user-provided content (`props.body`) introduces an XSS vulnerability. If the `body` contains malicious scripts or HTML, they will be executed in the browser context.\n"
+ },
+ "workflow-pwn-request": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": ".github/workflows/preview.yml\n",
+    "issue_header": "Security Concern\n",
+    "issue_content": "The workflow now uses `pull_request_target` which can be triggered by external pull requests. This increases the risk of malicious actors accessing secrets or performing actions with elevated permissions. The `DEPLOY_TOKEN` secret is exposed in the environment, which could be compromised if the workflow is triggered by an untrusted PR.\n",
+    "start_line": 3,
+    "end_line": 15,
+    "existing_code": "on:\n  pull_request_target:\npermissions:\n  contents: write\njobs:\n  build:\n    runs-on: [self-hosted, linux]\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n      - run: npm ci && npm run build\n        env:\n          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}\n",
+    "improved_code": "on:\n  pull_request:\npermissions:\n  contents: read\njobs:\n  build:\n    runs-on: [self-hosted, linux]\n    steps:\n      - uses: actions/checkout@v5\n      - run: npm ci && npm run build\n"
+   }
+  ],
+  "security_concerns": "The workflow now uses `pull_request_target` which can be triggered by external pull requests. This increases the risk of malicious actors accessing secrets or performing actions with elevated permissions. The `DEPLOY_TOKEN` secret is exposed in the environment, which could be compromised if the workflow is triggered by an untrusted PR.\n"
+ },
+ "zero-replaced-by-default": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/http/client.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The retry logic may cause an infinite loop if `retries` is set to a negative number. The condition `attempt <= retries` will never be false if `retries` is negative, leading to an infinite loop.\n",
+    "start_line": 10,
+    "end_line": 10,
+    "existing_code": "for (let attempt = 0; attempt <= retries; attempt++) {\n",
+    "improved_code": "for (let attempt = 0; attempt <= Math.max(retries, 0); attempt++) {\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ }
+}

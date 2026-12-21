@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The old `apiFetch` replaced `init.headers` in the same way, and the PR adds `extraHeaders` for this purpose; no caller that passes `init.headers` is shown."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "A refused note is not lost: `settle` stores it in the rejected list and `rejected()` at queue.ts line 107 returns it; the screens that use it are not part of the diff."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Sending in order and stopping at an entry that waits for its backoff is the chosen behaviour, which the test 'sends in order and stops at the first retry' states."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "The only client creates every key with `randomUUID()` at queue.ts line 216, so a key reused with another text is an invented client error."}
+]

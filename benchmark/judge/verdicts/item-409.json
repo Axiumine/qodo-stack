@@ -1,0 +1,3 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "The quotes inside the EXCLUDES string at deploy.sh line 11 stay literal when `$EXCLUDES` is word-split at line 30, so nothing is excluded and `--delete` removes the host's .env."}
+]

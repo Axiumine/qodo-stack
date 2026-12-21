@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The INSERT into memberships (accept.ts line 36) and `markAccepted` (line 41) are separate statements on the pool, so a failure between them leaves a member with a still pending invitation; the old code had the same gap."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`countMembers` on line 30 and the INSERT on line 36 run without a lock or transaction, so two users who accept at the same time both see a free seat and pass the new limit."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Nothing in the PR shows that an organization can be deleted while its invitations remain, so `orgs[0]` being undefined on line 29 is speculation."}
+]

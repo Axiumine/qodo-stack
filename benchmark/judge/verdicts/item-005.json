@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The PR removes corsOrigins/CORS_ORIGINS (config.ts old lines 48-51) and the new devOrigins is forced empty in production (lines 7-8), so any production origins configured via the old variable silently stop being reflected; this is a deliberate redesign, so the impact is limited to existing deployments that used it."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Line 14 does Number(process.env.CORS_MAX_AGE ?? 600), so a value like '1h' gives NaN and cors/index.ts line 24 emits 'NaN' in Access-Control-Max-Age, but this needs an operator misconfiguration and the effect is only a lost preflight cache."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Allowing the apex domain plus all its subdomains and the pr-N preview pattern is the explicit, commented design of origins.ts (lines 3-7), and the takeover/XSS/arbitrary-branch scenarios are hypothetical, with no defect shown in the code, whose tests reject look-alike and malformed origins."}
+]

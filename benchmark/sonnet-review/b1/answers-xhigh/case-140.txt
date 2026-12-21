@@ -1,0 +1,41 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/datasets/packaged_modules/folder_based_builder/folder_based_builder.py
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        The validation of the metadata `file_name` value was removed, so the value is joined to `downloaded_metadata_dir` without any check. An absolute value such as `/etc/passwd` makes `os.path.join` discard `downloaded_metadata_dir`, and a value such as `../../home/user/.ssh/id_rsa` survives `normpath` and escapes the dataset directory. The referenced local file is then opened by the builder as the image/audio/etc. feature and its bytes are embedded in the loaded dataset. Anyone who loads a dataset whose metadata file is attacker-controlled (for example a Hub repo) can have arbitrary host files read. The `://` scheme rejection is gone as well. This change is unrelated to the PR title and description, so it looks accidental.
+      start_line: 404
+      end_line: 405
+      existing_code: |
+                                    file_relpath = os.path.normpath(item).replace("\\", "/")
+                                    item = os.path.join(downloaded_metadata_dir, file_relpath)
+      improved_code: |
+                                    file_relpath = os.path.normpath(item).replace("\\", "/")
+                                    if "://" in item or os.path.isabs(item) or os.path.isabs(file_relpath) or file_relpath == ".." or file_relpath.startswith("../"):
+                                        raise ValueError(f"Invalid metadata file_name '{item}': `file_name` must be a relative path inside the directory containing the metadata file.")
+                                    item = os.path.join(downloaded_metadata_dir, file_relpath)
+    - relevant_file: |
+        src/datasets/utils/_dill.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `combine_chunks()` concatenates all chunks of a column into one array. For `string`/`binary`/`list` columns whose total size exceeds the int32 offset limit (about 2 GiB), pyarrow raises `ArrowInvalid: offset overflow while concatenating arrays`. Such columns are only representable as several chunks, so they cannot be combined. Fingerprinting an in-memory table (for example when constructing a `Dataset` via `from_dict` or `from_pandas` with a very large text column) previously worked and would now fail. The same applies to `_save_arrowChunkedArray`. The list comprehension also builds the combined copy of every column before pickling starts. Peak memory is therefore a full-table copy, which contradicts the "one at a time, never a full-table copy" comment. The overflow only triggers for single columns over about 2 GiB.
+      start_line: 163
+      end_line: 163
+      existing_code: |
+            args = (obj.schema, [column.combine_chunks() for column in obj.columns])
+      improved_code: |
+            def combine(column):
+                try:
+                    return column.combine_chunks()
+                except pa.ArrowInvalid:  # e.g. int32 offset overflow on >2GiB string columns
+                    return column
+
+            args = (obj.schema, [combine(column) for column in obj.columns])
+  security_concerns: |
+    Path traversal / arbitrary file read: the checks that rejected absolute paths, `..` traversal and URL schemes in the metadata `file_name` column of the folder-based builder were removed. A malicious dataset can set `file_name` to an absolute path or a `../` path so that the builder reads local files outside the dataset directory (for example `/etc/passwd` or SSH keys) and embeds their content in the dataset.

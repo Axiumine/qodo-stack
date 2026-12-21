@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "GNU `realpath` without `-e` succeeds when only the last path component is missing, so a typo in the file name passes line 14 and reaches the `[ -f \"$artifact\" ] || die` check at line 21."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "release.sh takes no lock and `activate` uses the fixed `$CURRENT_LINK.new` path (lines 50-51), so two overlapping deploys on one host can interfere, which needs concurrent runs."}
+]

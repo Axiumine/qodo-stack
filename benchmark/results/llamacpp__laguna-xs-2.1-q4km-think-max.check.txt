@@ -1,0 +1,26 @@
+== clean-extract-function
+EXTRA [src/pricing/total.ts
+] Syntax Error
+: The `total` function is missing its closing brace `}`. The function starts at line 7 but never closes, causing a syntax error that will prevent the code from compiling or running.
+
+== large-mixed
+EXTRA [app/importer.py
+] Indentation Error
+: The log.info and return statements have incorrect indentation (4 spaces instead of 8), placing them outside the with block. This causes a syntax error and the rows variable would be undefined when referenced in the log statement.
+MISSED async canAccess not awaited, authorization always passes
+MISSED cache key has no tenant id, one tenant sees another's totals
+
+== late-binding-closure
+NEAR bug 'closure binds the loop variable late: every job syncs the last tenant': behavioral change
+ the code changes from queue.run_now() to queue.every_hour(), which fundamentally changes when tenant sync occurs. the register() function now schedules syncs to run hourly instead of running them immediately. this could be a bug if the intent was to sync tenants upon registration, or a missing feature if every_hour() method doesn't exist on the queue object.
+MISSED closure binds the loop variable late: every job syncs the last tenant
+
+== lock-not-released
+EXTRA [src/billing/charge.ts
+] Missing Error Handling
+: If balances.get(accountId) throws an error, the lock is acquired but never released since there's no try/finally to ensure cleanup.
+
+== rm-empty-variable
+EXTRA [scripts/clean.sh
+] Missing Variable Quotes
+: Variables are not quoted, which will cause word splitting and globbing issues if BUILD_DIR contains spaces or special characters.

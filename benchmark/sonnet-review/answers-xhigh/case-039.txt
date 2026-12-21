@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/kit/src/utils/http.js
+      issue_header: |
+        CSRF Bypass
+      issue_content: |
+        The PR drops `.toLowerCase()`, so `is_content_type` now compares media types case-sensitively, although they are case-insensitive. A request sent with e.g. `Content-Type: Application/X-WWW-Form-Urlencoded` or `Multipart/Form-Data` no longer matches the lowercase types. Legitimate clients can be misclassified, and any form-submission or CSRF origin check relying on this helper can be skipped by a cross-origin request.
+      start_line: 64
+      end_line: 64
+      existing_code: |
+        	return types.includes(type);
+      improved_code: |
+        	return types.includes(type.toLowerCase());
+  security_concerns: |
+    CSRF protection bypass: `is_content_type` in `packages/kit/src/utils/http.js` no longer lowercases the incoming `Content-Type` before matching. If form-content detection used by the CSRF origin check relies on it, an attacker's page can send a credentialed cross-origin POST with a mixed-case form content type (e.g. `Application/x-www-form-urlencoded`). It would not be recognized as a form submission and so would avoid the check, subject to the victim's cookie `SameSite` settings.

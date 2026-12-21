@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/documents/download.ts
+      issue_header: |
+        Authorization Bypass
+      issue_content: |
+        `canAccess` is async but is called without `await`. It returns a Promise, which is always truthy, so `!canAccess(...)` is always false and the 403 branch never runs. Any user who reaches this handler with a valid document ID can download the file, even if they neither own it nor have a share. A rejection from `findShare` would also go unhandled while the file is still streamed.
+      start_line: 11
+      end_line: 11
+      existing_code: |2
+          if (!canAccess(req.user, doc)) {
+      improved_code: |2
+          if (!(await canAccess(req.user, doc))) {
+  security_concerns: |
+    Broken access control (IDOR): the permission check in `download` does not await the async `canAccess`, so it never denies a request. This replaces the previous working owner check, and lets a user download any other user's document by supplying its ID in `req.params.id`.

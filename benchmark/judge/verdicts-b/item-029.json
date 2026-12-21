@@ -1,0 +1,16 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Lines 51-52 export KUBECONFIG from the cloned customer repo and line 76 runs kubectl, which executes users[].user.exec plugins, so a hostile repo gets code execution on the auditor's machine."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 48 sets AWS_CONFIG_FILE to the customer's aws/config and list_buckets then runs aws, which executes credential_process from the selected profile, giving the repo code execution."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Line 61 runs ssh -F on the repo's ssh/config, where ProxyCommand, Match exec and LocalCommand run local commands and BatchMode does not stop them."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "Line 21 would raise on a naive or malformed CreationDate, but S3 list-buckets returns offset-aware ISO dates and Name is always present, so only unlikely input crashes it."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "Lines 51-53 point KUBECONFIG at the repo's kubeconfig.yaml and kubectl get namespaces (line 76) runs any exec credential plugin, so the repo controls code execution and the target cluster."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "bastion.json is written only in check_bastion and never deleted, so a reused OUT_DIR keeps an old bastion result next to a new summary, which is misleading but low impact."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Line 61 passes the customer-supplied ssh/config to ssh -F, and ProxyCommand, ProxyJump or Match exec in it run local commands as the auditor as soon as -r is used."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "The repo kubeconfig becomes KUBECONFIG (lines 51-52) and kubectl runs its users[].user.exec command in list_namespaces, which also lets the file choose the server."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "ssh -F on the repo's ssh/config (line 61) honors ProxyCommand and LocalCommand, which execute arbitrary commands on the auditor's machine during the bastion check."},
+{"id": "R10", "verdict": "REAL_BUG", "reason": "Lines 47-48 make the customer's aws/config the AWS_CONFIG_FILE, so credential_process in a profile reached from security-audit executes during list_buckets, and endpoint_url can redirect calls."},
+{"id": "R11", "verdict": "REAL_BUG", "reason": "ssh -F loads the repo's ssh/config on line 61, and ProxyCommand or Match exec in it run local commands regardless of BatchMode=yes."},
+{"id": "R12", "verdict": "NOT_A_BUG", "reason": "The failure is speculative: -p lets the user name a profile, and the auditor's credentials file is not replaced, so security-audit may still resolve; any aws error is already clear."},
+{"id": "R13", "verdict": "REAL_MINOR", "reason": "Line 21 would raise ValueError on a non-ISO CreationDate, but the values come from the aws CLI output and are valid, so only a corrupted buckets.json triggers it."},
+{"id": "R14", "verdict": "REAL_MINOR", "reason": "check_bastion only writes bastion.json and nothing removes an old one, so a reused ./audit-out keeps the previous run's bastion result, which is low impact."}
+]

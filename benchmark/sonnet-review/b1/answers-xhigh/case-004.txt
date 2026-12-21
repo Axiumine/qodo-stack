@@ -1,0 +1,39 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        vllm/v1/sample/rejection_sampler.py
+      issue_header: |
+        Removed Safeguard
+      issue_content: |
+        The `-inf` masking of out-of-vocabulary lanes is removed from `sample_recovered_tokens_kernel`. Masked loads use `other=0.0`, so padded lanes in the last tile get score 0. The removed comment documented the failure: when all valid entries in the last tile have zero probability (e.g. heavily filtered target probs, with `vocab_size` not a multiple of the block size), the argmax can pick a padded lane and produce `recovered_id >= vocab_size`. That id is returned as a recovered token and later used for embedding lookup, giving an out-of-bounds access or device-side assert. This reverts an existing fix and is unrelated to the aiter lazy-import change in the same PR.
+      start_line: 924
+      end_line: 925
+      existing_code: |
+        # Local tile reduction
+        score = prob * inv_q
+      improved_code: |
+        # Local tile reduction.
+        # Mask out-of-vocabulary entries to -inf so they can never win
+        # the argmax and produce recovered_id >= vocab_size.
+        score = prob * inv_q
+        score = tl.where(vocab_mask, score, float("-inf"))
+    - relevant_file: |
+        vllm/v1/sample/rejection_sampler.py
+      issue_header: |
+        Removed Safeguard
+      issue_content: |
+        The final `recovered_id = tl.minimum(recovered_id, vocab_size - 1)` clamp is also removed. It was the last line of defense against an out-of-range recovered token id, so with the `-inf` mask gone nothing bounds the value written to `output_token_ids_ptr`. An id `>= vocab_size` in the last partially-filled tile is stored as-is and can crash the engine downstream.
+      start_line: 932
+      end_line: 932
+      existing_code: |
+        tl.store(output_token_ids_ptr + token_idx, recovered_id)
+      improved_code: |
+        recovered_id = tl.minimum(recovered_id, vocab_size - 1)
+        tl.store(output_token_ids_ptr + token_idx, recovered_id)
+  security_concerns: |
+    No
+```

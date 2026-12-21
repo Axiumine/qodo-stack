@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/gates.yml
+      issue_header: |
+        Unpinned Image
+      issue_content: |
+        The trivy scanner image is referenced by a mutable tag (`aquasec/trivy:0.70.0`), while the file header states that every `uses:` is pinned to a commit SHA precisely because "a tag is mutable". The same reasoning applies here. If the tag is repointed or the registry account is compromised, this step runs attacker-controlled code against every PR checkout. It could also report a clean scan, which would defeat the required `gates` check. The impact is limited, since the job holds only a read-only token and `persist-credentials: false`. Pin the image by digest (`aquasec/trivy:0.70.0@sha256:<digest>`) and let Dependabot's docker ecosystem or a manual bump keep it current.
+      start_line: 115
+      end_line: 115
+  security_concerns: |
+    No
+```

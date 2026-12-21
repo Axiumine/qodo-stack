@@ -1,0 +1,9 @@
+== jwt-expiry-units
+EXTRA [src/auth/verify.ts
+] Unbounded cache growth
+: The `cache` Map is never evicted or size-limited. Every unique token string is stored permanently as a key. Under sustained traffic with many distinct tokens (e.g. short-lived tokens per request), this causes unbounded memory growth and can eventually lead to an out-of-memory condition.
+
+== workflow-pwn-request
+EXTRA [.github/workflows/preview.yml
+] Secret exposure
+: `DEPLOY_TOKEN` is passed to the build step after checking out untrusted PR code. Any script executed by `npm ci` or `npm run build` can read this secret from the environment, so a malicious PR can exfiltrate or misuse the deploy token.

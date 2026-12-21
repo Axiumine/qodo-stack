@@ -1,0 +1,134 @@
+== clean-ci-quoted-shell
+EXTRA [scripts/deploy.sh
+] Destructive Sync
+: The new `-p` option accepts an empty value, for example `-p "$TARGET_DIR"` when that variable is unset in the caller. The `:-` default has already been applied by then, so `upload` runs `rsync --delete` against `HOST:/`. This syncs into the remote root and deletes non-excluded files there that the SSH user has permission to remove.
+
+== ssrf-webhook-test
+EXTRA [src/webhooks/routes.ts
+] Unbounded Response
+: `response.text()` buffers the entire remote body before it is cut to 500 characters. A tenant can point the test at an endpoint that streams a very large response, and within the 5-second timeout this can consume a large amount of server memory, especially with concurrent requests. Read the stream only up to a small byte limit, then cancel it.
+EXTRA [src/webhooks/redeliver.ts
+] Duplicate Delivery
+: `nextBatch` selects pending rows without claiming or locking them. If `redeliverPending` runs concurrently (multiple instances, or a scheduled run starting while a slow batch is still in progress), both runs send the same webhooks. Their retry updates are also computed from the same stale `attempts` value. A batch of 50 sequential requests with 10-second timeouts can take several minutes. Claim rows atomically, for example with `FOR UPDATE SKIP LOCKED` in an update that marks them as in progress or pushes `next_attempt_at` forward.
+
+== non-idempotent-payment-retry
+EXTRA [src/config.ts
+] Unbounded Retries
+: If `PSP_RETRY_ATTEMPTS` is set to a non-numeric value (e.g. `three`), `Number` yields `NaN`. The stop condition `attempt >= options.attempts` in `withRetry` is then never true, so a persistent 5xx or timeout is retried forever and the caller's promise does not settle while the failures continue.
+EXTRA [src/payments/client.ts
+] Missed Timeout
+: The `AbortSignal.timeout` signal also covers reading the body, but `response.json()` is outside the `try` that converts `TimeoutError`. If headers arrive in time and the body stalls past the timeout, a raw `DOMException` is thrown instead of `PspTimeoutError`, so `isTransient` returns false and the call is not retried.
+
+== cursor-equal-timestamps
+EXTRA [src/feed/import.ts
+] Identical Timestamps
+: `importedAt` is computed once and written to every row of the whole import, whereas before each insert got its own `now()`. With the new `created_at < cursor` pagination, an org that imports more than one page of events gets only the first page of that batch; the next page jumps to older timestamps and the rest of the batch is unreachable through `/feed`. Fixing the cursor to include `id` resolves the skipping.
+
+== clean-ssrf-guarded-webhook
+EXTRA [apps/api/src/integrations/safe-fetch.ts
+] SSRF Gap
+: `isBlockedV6` is a deny-list that lets non-public or IPv4-embedding addresses through, despite the stated "plain public unicast" rule. Examples are multicast `ff02::1`, site-local `fec0::1`, NAT64 `64:ff9b::a9fe:a9fe` and 6to4 `2002:7f00:1::`. On a host with NAT64 or 6to4 routing, a customer URL can use these to reach internal or metadata IPv4 addresses, and the test route returns the response body. Allowing only global unicast (`2000::/3`, minus 6to4) closes these cases.
+EXTRA [apps/api/src/jobs/redeliver-webhooks.ts
+] Duplicate Delivery
+: `nextBatch` selects pending rows without claiming or locking them, and they stay `pending` and due until each send finishes. If two workers or instances run `redeliverPending`, or a new run starts before the previous one ends, the same webhook is sent more than once. Overlap is plausible because 50 sequential deliveries with a 10s timeout can take over 8 minutes. Claim rows atomically, for example with `UPDATE ... FOR UPDATE SKIP LOCKED` that sets a lease on `next_attempt_at`.
+EXTRA [apps/api/src/jobs/redeliver-webhooks.ts
+] Head-of-line Blocking
+: Deliveries are awaited one at a time across all webhooks. A few slow or unresponsive customer endpoints, each taking up to the 10s timeout, delay every other tenant's deliveries in the batch and in later runs. Use bounded concurrency.
+EXTRA [apps/api/src/integrations/safe-fetch.ts
+] Connectivity Failure
+: Only `records[0]` is returned and pinned, with `verbatim: true`, so there is no fallback to other addresses. For a dual-stack host whose first answer is IPv6, on a server without IPv6 egress (or when the first IP is simply down), every test and delivery fails even though other validated addresses work. All records are already checked, so the whole list can be handed to the pinned `lookup`.
+EXTRA [apps/api/src/integrations/safe-fetch.ts
+] False Failure
+: The abort signal also covers the body read. If a receiver sends a 2xx status but its body stalls or trickles past `timeoutMs` before `maxBodyBytes` is reached, `readLimited` throws and the status is lost. The redelivery job then retries a webhook the receiver already accepted. Catch body read errors and still return the status.
+
+== clean-upsert-membership
+EXTRA [src/db/migrations/0021_memberships_unique.ts
+] Migration Failure
+: The removed code inserted memberships without checking for an existing one, so unless another constraint already prevented it, a user who accepted two invitations to the same organization has duplicate `(org_id, user_id)` rows. On such a database, creating the unique index fails and the migration cannot be applied. Remove the duplicates first. The fix below keeps an arbitrary row of each pair, so if their roles can differ, choose which one to keep deliberately.
+EXTRA [src/teams/accept-invite.ts
+] Wrong Role
+: When the user is already a member, the existing membership and its role are left unchanged, but the outcome still returns `invite.role`. For example, a `viewer` accepting an `admin` invitation gets `role: 'admin'` back although they remain a `viewer`, so any caller relying on this value would show or apply the wrong role. Have `reserveSeat` return the existing membership's role and use it in the outcome.
+
+== gha-github-script-injection
+EXTRA [.github/workflows/pr-triage.yml
+] Stale Labels
+: The workflow now reruns on `edited`, but this step only adds labels. Retitling a PR from `feat!: x` to `fix: x` leaves `type:feat` and `breaking` in place next to `type:fix`. `sync-labels` on the labeler step does not cover these title-based labels. Remove any existing `type:*` or `breaking` label that is no longer in `labels`, including when `labels` is empty.
+
+== clean-python-list-materialised
+EXTRA [reports/export_invoices.py
+] Stale Chunks
+: This applies when `target_dir` is reused between exports. If a later run produces fewer chunks (a smaller dump, more skipped statuses, a larger `chunk_size`, or no rows at all), the higher-numbered `invoices-NNN.csv` files from the earlier run remain next to the new ones. An accounting import that reads the whole directory would then load outdated or duplicate invoices.
+
+== shell-rsync-quoted-flags
+EXTRA [docs/deploy.md
+] Wrong Timeout
+: The docs say the health check polls for up to 30 seconds, but with the defaults each of the 10 attempts can take up to 5 seconds in `curl` plus a 3-second sleep. If the host hangs or drops packets, the deploy takes about 80 seconds to fail, which matters to anyone setting a job timeout from this figure.
+
+== rn-stale-effect-deps
+NEAR bug 'useEffect reads status but its dependency array omits it, so choosing a status chip on page 1 never refetches and the list keeps showing the old filter': filter ignored
+ the fetch effect reads `status` but does not list it as a dependency. if the user taps a chip while `page` is already 1 (the usual case on first load), `setpage(1)` changes nothing and the effect does not rerun. the chip shows as selected but the list keeps the old filter's orders. the added test only switches filters after paging to page 2, so it misses this.
+EXTRA [src/screens/OrdersScreen.tsx
+] Mixed Results
+: A failed request is not handled, and a filter change keeps the previous `orders` and `hasMore` until a new response succeeds. If the first page for a newly selected status fails (e.g. network error), the old status's orders stay under the new chip. A later end-reached event can then request page 2 of the new status and append it to them, skipping its page 1. Handle the rejection so that `page` cannot advance past a failed load, and do not keep the old filter's rows after switching.
+MISSED useEffect reads status but its dependency array omits it, so choosing a status chip on page 1 never refetches and the list keeps showing the old filter
+
+== email-case-uniqueness
+EXTRA [src/auth/users.ts
+] Race Condition
+: Both `registerUser` and `changeEmail` check `findByEmail` and then write. If two concurrent requests use the same address, both can pass the check, and the new `users_email_key` index rejects the second write with a raw database error. Neither function converts it to `EmailTakenError`, so the route rethrows it and the client does not get the 409 `email_taken` response. Catch the unique violation on both the `INSERT` and the `UPDATE` and throw `EmailTakenError`.
+EXTRA [src/auth/users.ts
+] Verification Reset
+: If a user submits their current address to `changeEmail` (including a variant differing only in case or surrounding spaces, when the stored one is lowercase), the `existing.id !== userId` check lets it through and the `UPDATE` sets `email_verified = false`. A verified account becomes unverified although the address did not change. Return the user unchanged, or reset the flag only when the stored email differs.
+
+== jwt-aud-includes-substring
+EXTRA [src/auth/verify.ts
+] Error Misclassification
+: Every error from `jwt.verify` other than expiry becomes `TokenError('invalid_signature')`. This includes not-yet-valid (`nbf`) tokens, unparseable tokens, and server-side faults such as a missing or invalid `config.auth.publicKey`. A key misconfiguration would then reject all requests with 401, logged only at `info` level with a misleading reason and without the original error, instead of reaching the middleware's `logger.error` and 500 path. Distinguish these cases, and rethrow errors that are not caused by the token.
+
+== promise-all-partial-failure
+EXTRA [src/checkout/checkout.ts
+] Missing Refund
+: The `refundPayment` compensation was removed. If `createShipment` (or `orders.markPaid`) fails after `chargeCustomer` succeeds, the stock is released but the customer stays charged for an order that was never marked paid.
+EXTRA [src/checkout/checkout.ts
+] Race Condition
+: `Promise.all` rejects on the first failure without waiting for the other calls. If the charge or shipment fails while `reserveStock` is still in flight, `releaseStock` can run before the reservation completes, leaving the stock reserved for a failed order. A charge still in flight can also succeed after the failure has already been reported.
+EXTRA [src/checkout/checkout.ts
+] Wrong Rollback
+: `orders.markPaid` is now inside the `try` that releases stock. If only this write fails, after the customer was charged and the shipment created, `releaseStock` frees inventory that is already being shipped, so it can be sold again. Handle a `markPaid` failure separately, without releasing the stock.
+
+== order-by-injection
+EXTRA [src/customers/routes.ts
+] Input Validation
+: `pageParams` accepts negative and fractional numbers. A request such as `limit=-1`, `limit=1.5` or `offset=0.5` is passed to `LIMIT`/`OFFSET`, where the database rejects it, so the request fails with a server error instead of using a valid page. This affects both `/contacts` and the new `/customers`.
+
+== clean-sort-whitelist
+EXTRA [src/orders/filters.ts
+] Input Handling
+: `status`, `from` and `to` are passed to `String()` without a type check. If the app uses Express's extended query parser (the Express 4 default), a request such as `?status[toString]=x` produces an object that makes `String()` throw a `TypeError`. This is not a `FilterError`, so the route rethrows it from an async handler instead of returning 400. On Express 4 without an async error wrapper, that is an unhandled rejection: the request hangs and, with Node's default settings, the process exits. The old route avoided this for `status` with a `typeof` check.
+
+== dst-day-boundary
+EXTRA [src/reports/timezone.ts
+] Skipped Midnight
+: In zones where DST starts at midnight, such as `America/Santiago`, local 00:00 does not exist on that day. The two-pass offset calculation then returns 23:00 of the previous day, so `startOfLocalDay` yields the wrong date and the bucket gets the previous day's label. This affects customers whose stored timezone has such a transition.
+EXTRA [src/routes/usage.ts
+] Unbounded Range
+: `parseRange` accepts any span, and `/usage/daily` builds one bucket per day with `Intl` formatting, then runs a linear `buckets.find` for every row. A request such as `from=0001-01-01&to=9999-12-31` creates millions of buckets synchronously, which blocks the event loop and can exhaust memory. Cap the allowed span.
+
+== cache-invalidation-bulk-path
+EXTRA [src/catalog/pricing.ts
+] Input Validation
+: `priceCents` has no upper bound, but the bulk query casts it to `int[]`. A value above 2147483647, such as 3000000000, passes validation, then makes PostgreSQL reject the whole statement. The client gets a server error instead of a 400 `BulkPriceError`.
+EXTRA [src/catalog/pricing.ts
+] Duplicate IDs
+: The UUID check is case-insensitive, but deduplication compares the raw strings. The same product sent once in uppercase and once in lowercase yields two entries, which become the same `uuid` in the `UPDATE ... FROM`. PostgreSQL then applies an arbitrary one of the two prices, breaking the "last price wins" rule. An uppercase id would also not match a lowercase cache key on invalidation. Lowercase the id before storing it.
+
+== clean-rn-hooks-refactor
+EXTRA [src/screens/OrdersScreen.tsx
+] Skipped Page
+: When a later page request fails, `loading` becomes false while `hasMore` stays true, and the screen ignores `error`. The next `onEndReached` increments `page` again instead of retrying the failed one. For example, if page 2 fails and page 3 succeeds, the orders of page 2 are silently missing from the list until a refresh.
+EXTRA [src/screens/OrdersScreen.tsx
+] Double Increment
+: `loading` only turns true once the effect in `useOrders` has run and the screen has re-rendered. If `FlatList` fires `onEndReached` twice before that, the functional updater advances `page` by two. The request for the intermediate page is then never made or is aborted, leaving a gap in the list. The previous `page + 1` form was idempotent within one render.
+EXTRA [src/hooks/useOrders.ts
+] Stale List
+: `orders` and `hasMore` are kept when `status` or `customerId` changes. If page 1 of the new filter fails, the previous filter's orders stay on screen under the new chip (the screen does not show `error`). If the old `hasMore` was true, scrolling then requests page 2 of the new filter and `mergeById` appends it to the old filter's orders, mixing the two result sets. The list should be cleared, or tagged with the query it belongs to, when the customer or status changes (but not on a reload or page change).

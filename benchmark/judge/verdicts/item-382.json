@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "STYLE", "reason": "It only asks for a CI job that runs scripts/image-tags.test.sh and names no defect in the script or the workflow."},
+  {"id": "R02", "verdict": "STYLE", "reason": "It asks for a stronger smoke test than lines 51-55 without showing any runtime file that is missing from the final image."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`*.pem` at .dockerignore line 5 does match only the context root, so nested keys reach the build stage through `COPY . .`, but the final image copies only dist and CI builds from a clean checkout."}
+]

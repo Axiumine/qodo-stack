@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`const offset = query.page * limit` at repository.ts line 61 starts page 1 at row `limit`, so the first page of orders is never returned although the docs say that pages start at 1."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The offset at line 61 should be `(query.page - 1) * limit`; as written every page is shifted by one and the newest orders are skipped."}
+]

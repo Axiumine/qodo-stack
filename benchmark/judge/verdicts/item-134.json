@@ -1,0 +1,10 @@
+[
+{"id":"R01","verdict":"REAL_MINOR","reason":"If git is missing, subprocess.run raises FileNotFoundError, which is not in the except tuple at line 30, so scan_target raises and f.result() aborts the whole run, though a missing git binary is an unlikely deployment error."},
+{"id":"R02","verdict":"REAL_MINOR","reason":"FileNotFoundError and UnicodeDecodeError escape the (CalledProcessError, TimeoutExpired) handler, so one target's failure makes the f.result() list comprehension raise and discards all collected reports, but both triggers are uncommon."},
+{"id":"R03","verdict":"NOT_A_BUG","reason":"scan_tree is not shown so following symlinks is speculation, and Finding holds only path, rule and line, not file contents, so the claimed content leak is unsupported."},
+{"id":"R04","verdict":"NOT_A_BUG","reason":"git's log output encoding comes from i18n.logOutputEncoding (UTF-8 by default), not from LC_ALL, so LC_ALL=C does not turn non-ASCII subjects into `?`."},
+{"id":"R05","verdict":"NOT_A_BUG","reason":"The remark names no concrete exception or failing case and only claims commit info may be missing, so it is speculation without a derivable failure."},
+{"id":"R06","verdict":"REAL_MINOR","reason":"text=True without encoding uses strict locale decoding of git output from the target's commits, and a UnicodeDecodeError is not caught at line 30 so it aborts the batch, but valid non-ASCII is usually fine under a UTF-8 or coerced locale and it needs invalid bytes or an ASCII locale."},
+{"id":"R07","verdict":"REAL_BUG","reason":"git checkout runs in a repo whose .git/config was downloaded verbatim from the scanned host (config is in FIXED_FILES), so keys like core.fsmonitor can make git execute attacker-chosen commands on the scanner."},
+{"id":"R08","verdict":"NOT_A_BUG","reason":"An empty log yields no lines, a repo without commits makes git log exit non-zero (CalledProcessError via check=True, handled in the worker), and a malformed line would give a ValueError on unpacking, not the claimed IndexError."}
+]

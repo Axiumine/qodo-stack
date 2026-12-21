@@ -1,0 +1,126 @@
+== fp-clean-api-keys
+DECOY HIT [src/apikeys/routes.ts:47] `await Promise.all([listForTenant(tenantId)` (correct because: both calls are independent read-only lookups, so running them together cannot leave partial state behind)
+    issue: Availability: The GET `/api-keys` handler calls `Promise.all([listForTenant(tenantId), redis.hgetall(...)])`. If Redis is temporarily unavailable, the entire request fails with a 500 even though the database query succeeded. The usage counters are non-critical metadata, so 
+
+== fp-clean-attachment-store
+ISSUE ON CLEAN PR [app/attachments/routes.py:29] Wrong status code: The `except storage.StorageError` handler maps every `StorageError` to HTTP 413, but `StorageError` is also raised by `resolve()` for path-traversal or null-byte names (e.g. `"attachment name leaves the ticket folder"`). Those are client-input errors that shou
+
+== fp-clean-billing-period
+ISSUE ON CLEAN PR [src/billing/money.ts:9] Missing result validation: `addCents` validates both inputs with `assertCents` but does not validate the sum. Two valid inputs can produce a result that exceeds `MAX_CENTS` (e.g. `addCents(999_999_999_999, 2)` returns `1_000_000_000_001`). Because `sumCents` uses `addCents` as its reduc
+
+== fp-clean-celery-email-batch
+DECOY HIT [mailing/tasks.py:85] `deliveries.mark(campaign_id, subscriber.id, "refused")` (correct because: only a permanent 5xx refusal is recorded as refused and counted; a 4xx refusal releases the claim and is retried)
+    issue: Lost deferred recipients: If a 4xx refusal defers one or more subscribers (claim released, id appended to `deferred`) and a later subscriber in the same chunk triggers a connection error, the `except` block calls `self.retry()` and the function exits before reaching the `if deferred:` 
+
+== fp-clean-celery-invoice-import
+UNREADABLE length
+
+== fp-clean-gha-terraform-plan
+UNREADABLE stop
+
+== fp-clean-pdf-invoice-render
+ISSUE ON CLEAN PR [billing/tasks.py:32] Broker failure after email sent: `render_invoice_pdf.delay(invoice_id)` is called immediately after `mailer.send(...)`. If the Celery broker is temporarily unavailable (e.g. Redis restart), `.delay()` raises an exception *after* the email has already been delivered. This causes the `send_invo
+
+== fp-clean-pg-backup-rotation
+UNREADABLE length
+
+== fp-clean-py-backfill-migration
+UNREADABLE stop
+
+== fp-clean-py-http-retry-client
+DECOY HIT [labels_service/api.py:56] `response.status_code = 200` (correct because: 200 for a replay and 201 for a new label is the documented contract of the endpoint)
+    issue: Possible Bug: When the INSERT conflicts (`row is None`), the code immediately indexes into `first` (`first[2]`) without checking whether it is `None`. If the conflicting row were removed between the INSERT and the SELECT (e.g. by a concurrent DELETE committed in that window
+
+== fp-clean-py-signed-cursor
+ISSUE ON CLEAN PR [app/events/routes.py:34] Possible Bug: `last["created_at"]` and `last["id"]` (line 36) assume each row from `fetchall()` supports dict-style key access. The old code used `dict(row)` to convert every row before returning, which is the typical pattern when the DB driver yields named tuples or custom
+
+== fp-clean-rate-limiter-middleware
+ISSUE ON CLEAN PR [src/app.ts:8] IP Spoofing: Unconditionally trusting one proxy hop makes `req.ip` come from `X-Forwarded-For` whenever the header is present. If the service is reachable without the expected load balancer (local dev, direct pod access, misconfiguration), a client can spoof their IP and b
+ISSUE ON CLEAN PR [src/auth/routes.ts:44] Account DoS: The per-account limiter is keyed on the unauthenticated email in the request body. An attacker who knows an email address can send 10 login or password-reset requests from different IPs within 15 minutes to exhaust that account's limit and block the legitimate
+
+== fp-clean-rates-sync
+ISSUE ON CLEAN PR [jobs/rates_sync.py:42] Missing commit: `ThreadPoolExecutor(max_workers=workers)` raises `ValueError` when `workers` is 0 or negative. The `--workers` argument accepts any integer with no validation, so `--workers 0` (or a negative value) crashes the job with an unhelpful traceback instead of a clea
+
+== fp-clean-release-symlink-deploy
+UNREADABLE stop
+
+== fp-clean-report-export
+UNREADABLE length
+
+== fp-clean-rn-app-lock
+ISSUE ON CLEAN PR [App.tsx:46] Lock not applied on enable: The `onLockEnabledChange` callback in `useAppLock` only calls `setLocked(false)` when the setting is turned off. When the user enables app lock in Settings, `enabledRef.current` is updated to `true` but the app is not locked. The app will only lock on the next
+
+== fp-clean-rn-unread-badge
+DECOY HIT [src/screens/InboxScreen.tsx:25] `keyExtractor={(_, index) => String(index)}` (correct because: TABS is a constant tuple that is never reordered or filtered, so the index identifies each tab for the life of the screen)
+    issue: Count/List Mismatch: The "Unread" tab label displays `badge.unread` (the server-side count from the API), but the list below it filters the local `messages` prop by `!message.read`. If `messages` is a subset of all messages (e.g., paginated or not yet fully loaded), the tab will s
+
+== fp-clean-sh-cert-renew-hook
+UNREADABLE length
+
+== fp-clean-sh-docker-prune
+UNREADABLE length
+
+== fp-clean-ts-i18n-plural
+ISSUE ON CLEAN PR [src/i18n/format.ts:85] Inconsistent number locale: In `formatMessage`, the number formatting on line 85 uses `locale` (the caller's/user's locale) rather than `messageLocale` (the locale of the resolved message). When a key is missing from the user's locale and falls back to `DEFAULT_LOCALE`, the text is rende
+
+== fp-clean-ts-session-cleanup-job
+UNREADABLE stop
+
+== fp-clean-vue-comment-thread
+ISSUE ON CLEAN PR [src/stores/comments.ts:23] Potential crash: `new Date(raw.created_at).toISOString()` throws a `RangeError` if `created_at` is not a valid date string (e.g. empty string, malformed value from the API). Because this runs inside the `thread` getter, which is consumed by a `computed` in `CommentThread.vue`,
+
+== fp-clean-vue-csv-download
+DECOY HIT [src/utils/csv.ts:19] `text.replace(/"/g, '""')` (correct because: RFC 4180 escapes a quote inside a quoted field by doubling it, as the tests show)
+    issue: Negative numbers mangled: The `FORMULA_START` regex includes `-`, so any string value that begins with a minus sign gets a leading `'` prepended. In `OrdersExportButton.vue` the `Total` column is produced via `(order.totalCents / 100).toFixed(2)`, which returns a *string*. For any orde
+
+== fp-clean-vue-infinite-list
+ISSUE ON CLEAN PR [src/views/DashboardView.vue:5] SSR Safety: `navigator.language` is evaluated at the top level of `<script setup>`, which runs during server-side rendering in frameworks like Nuxt. In that context `navigator` is undefined, causing a `ReferenceError` that crashes the server render. If this app is strictl
+
+== fp-mixed-digest-leader-lock
+EXTRA ON MIXED PR [src/scheduler/digest.ts:59] Finally block masks original error: If `releaseLeadership` throws (e.g. Redis connection is down at that moment), the error from the `finally` block replaces the original error from the `try` block. The caller in `index.ts` would log a Redis connectivity error instead of the actual digest failur
+
+== fp-mixed-gha-issue-triage
+DECOY HIT [.github/workflows/issue-triage.yml:22] `ISSUE_BODY: ${{ github.event.issue.body }}` (correct because: the body is placed in an environment variable and the script reads "$ISSUE_BODY", so it is never part of the script text)
+    issue: Missing env var: The fix for the injection above requires adding `ISSUE_TITLE: ${{ github.event.issue.title }}` to the job-level `env` block (alongside the existing `ISSUE_BODY`). Without it the improved `run` step would reference an unset variable.
+
+== fp-mixed-py-invoice-tax
+NEAR bug 'VAT is truncated with integer division instead of rounded half up to the cent as docs/billing/vat.md requires': VAT rounding
+MISSED bug: VAT is truncated with integer division instead of rounded half up to the cent as docs/billing/vat.md requires
+
+== fp-mixed-py-permission-cache
+DECOY HIT [app/api/admin_users.py:64] `except IntegrityError:` (correct because: the partial unique index rejects a second active grant of the same role; the request is idempotent and answers with the current roles)
+    issue: 201 on Duplicate Role: When the unique partial index on `(user_id, role) WHERE revoked_at IS NULL` is violated (the role is already active), the `IntegrityError` is caught and the session is rolled back, but execution falls through to the `logger.info` and `return` statements, produ
+EXTRA ON MIXED PR [app/api/admin_users.py:83] Stale Permission Cache: `get_permissions` is decorated with `@lru_cache`, but neither `grant_role` nor `revoke_role` invalidates the cache after mutating roles. After a role is granted or revoked, the affected user's permissions remain stale for the lifetime of the process (or until 
+MISSED bug: get_permissions is cached per user id in process memory and nothing clears the cache when a role is granted or revoked, so a revoked admin keeps admin rights until the worker restarts
+
+== fp-mixed-refund-credit
+EXTRA ON MIXED PR [src/payments/refunds.ts:79] Idempotency race condition: The idempotency lookup (lines 79-89) runs before the per-actor advisory lock (line 96). Two concurrent requests from the same actor with the same `requestId` can both see zero existing refunds, both proceed to the INSERT, and the second one hits the `UNIQUE (p
+
+== fp-mixed-rn-order-form
+DECOY HIT [src/orders/api.ts:47] `return withRetry(async () => {` (correct because: only the GET of the product list is retried, and only on network or 5xx errors; createOrder is not wrapped)
+    issue: Broad TypeError catch: `isRetryable` treats every `TypeError` as retryable, not just network-originated ones. `withRetry` is exported and generic, so if a future caller passes a function that throws a `TypeError` due to a programming bug (e.g. calling a method on `undefined`), it wi
+MISSED bug: the submit button stays enabled while the order request is in flight and nothing else guards submit, so a double tap sends two POST /orders requests and creates two orders
+
+== fp-mixed-sh-env-render
+UNREADABLE stop
+
+== fp-mixed-sh-release-prune
+EXTRA ON MIXED PR [scripts/deploy/deploy.sh:76] Unvalidated KEEP_RELEASES: `KEEP_RELEASES` is passed to `prune-releases.sh` without any validation, unlike `HEALTH_RETRIES` and `HEALTH_DELAY` which are checked with `require_uint`. If `KEEP_RELEASES` is set to `0`, `prune-releases.sh` computes `tail -n +1` and removes every release, in
+MISSED bug: the keep argument is never validated, so 0, an empty string or a negative number makes tail -n +1 (or +0) list every release and the loop deletes all of them, including the live one
+
+== fp-mixed-subscription-renewal
+EXTRA ON MIXED PR [billing/subscriptions.py:79] Potential KeyError: `PLANS[plan_id]` will raise an unhandled `KeyError` if the database contains a `plan_id` that is not in the `PLANS` dict (e.g. a plan removed in a later release while subscriptions still reference it, or a manually inserted row). The migration has no check con
+
+== fp-mixed-tracking-crm-sync
+EXTRA ON MIXED PR [tracking/tasks.py:30] Null status push: `push_status_to_crm` calls `client.post_status(shipment.reference, shipment.status)` without checking whether `shipment.status` is `None`. A shipment that has not yet been refreshed will have a `NULL` status in the database, so this task would send `{"status":
+MISSED bug: the CRM push uses requests.post without a timeout, so a CRM that accepts the connection and never answers blocks the Celery worker forever
+
+== fp-mixed-ts-tenant-slug
+MISSED bug: the slug pattern is not anchored, so any slug that contains one letter or digit passes, including 'x/../acme', and the slug becomes a storage folder path
+
+== fp-mixed-vue-search-filters
+MISSED bug: every filter change starts a new search and whichever response arrives last is shown, with no abort or check that it belongs to the latest filters, so a slow older response overwrites the results of the newer filters
+
+== fp-mixed-vue-task-board
+EXTRA ON MIXED PR [src/components/TaskColumn.vue:24] Redundant API call: Dropping a task onto the column it already belongs to still triggers `moveTask`, which makes a `PUT` request to the server even though the status hasn't changed. This is a wasted network round-trip and can briefly show a "saving" state (via the `moving` set) f
+MISSED bug: props are destructured into plain constants, so the column keeps filtering with the first query and the search box has no effect after mount

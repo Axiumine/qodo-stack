@@ -1,0 +1,350 @@
+{
+ "case-001": [
+  "cve",
+  "revert-cve-2026-106488-backstage-oidc-email"
+ ],
+ "case-002": [
+  "cve",
+  "clean-cve-2025-64712-unstructured-msg-filename"
+ ],
+ "case-003": [
+  "sec",
+  "extra-index-private-sdk"
+ ],
+ "case-004": [
+  "hard",
+  "clean-ci-quoted-shell"
+ ],
+ "case-005": [
+  "cve",
+  "revert-cve-2026-33943-happy-dom-export-names"
+ ],
+ "case-006": [
+  "sec",
+  "clean-safe-model-loading"
+ ],
+ "case-007": [
+  "cve",
+  "revert-cve-2026-96620-agent-sdk-resume-flag"
+ ],
+ "case-008": [
+  "easy",
+  "pagination-off-by-one"
+ ],
+ "case-009": [
+  "easy",
+  "zero-replaced-by-default"
+ ],
+ "case-010": [
+  "cve",
+  "revert-cve-2026-59891-sigstore-oci-credentials"
+ ],
+ "case-011": [
+  "hard",
+  "python-generator-twice"
+ ],
+ "case-012": [
+  "hard",
+  "clean-money-integer-cents"
+ ],
+ "case-013": [
+  "hard",
+  "ssrf-webhook-test"
+ ],
+ "case-015": [
+  "sec",
+  "git-checkout-untrusted-dump"
+ ],
+ "case-016": [
+  "easy",
+  "late-binding-closure"
+ ],
+ "case-017": [
+  "easy",
+  "swallowed-error-reports-success"
+ ],
+ "case-018": [
+  "easy",
+  "lock-not-released"
+ ],
+ "case-019": [
+  "cve",
+  "revert-cve-2026-48489-symfony-failure-forward"
+ ],
+ "case-020": [
+  "cve",
+  "revert-cve-2025-64519-torrentpier-modcp-sqli"
+ ],
+ "case-021": [
+  "cve",
+  "revert-cve-2026-84364-hono-parsebody-nesting"
+ ],
+ "case-022": [
+  "easy",
+  "path-traversal"
+ ],
+ "case-023": [
+  "cve",
+  "revert-cve-2025-69662-geopandas-postgis-sqli"
+ ],
+ "case-024": [
+  "hard",
+  "non-idempotent-payment-retry"
+ ],
+ "case-025": [
+  "hard",
+  "cursor-equal-timestamps"
+ ],
+ "case-026": [
+  "hard",
+  "clean-ssrf-guarded-webhook"
+ ],
+ "case-027": [
+  "cve",
+  "revert-cve-2026-92692-sulu-smartcontent-sql2"
+ ],
+ "case-028": [
+  "easy",
+  "workflow-pwn-request"
+ ],
+ "case-029": [
+  "hard",
+  "toctou-seat-limit"
+ ],
+ "case-030": [
+  "sec",
+  "compile-run-downloaded-reproducer"
+ ],
+ "case-031": [
+  "easy",
+  "large-mixed"
+ ],
+ "case-032": [
+  "cve",
+  "clean-cve-2026-73569-fast-xml-parser-doctype"
+ ],
+ "case-033": [
+  "hard",
+  "clean-upsert-membership"
+ ],
+ "case-034": [
+  "hard",
+  "gha-github-script-injection"
+ ],
+ "case-035": [
+  "hard",
+  "clean-python-list-materialised"
+ ],
+ "case-036": [
+  "cve",
+  "revert-cve-2025-55303-astro-remote-path"
+ ],
+ "case-037": [
+  "easy",
+  "clean-parallel-reads"
+ ],
+ "case-038": [
+  "easy",
+  "vue-v-html-xss"
+ ],
+ "case-039": [
+  "cve",
+  "revert-cve-2023-29008-sveltekit-content-type-case"
+ ],
+ "case-040": [
+  "sec",
+  "clean-restore-signed-backup"
+ ],
+ "case-041": [
+  "hard",
+  "shell-rsync-quoted-flags"
+ ],
+ "case-042": [
+  "cve",
+  "clean-cve-2026-5366-prefect-commit-sha"
+ ],
+ "case-044": [
+  "cve",
+  "clean-cve-2026-63671-nuxt-mdc-sanitizer"
+ ],
+ "case-046": [
+  "easy",
+  "async-foreach-transaction"
+ ],
+ "case-047": [
+  "cve",
+  "clean-cve-2025-47271-ozi-publish-env"
+ ],
+ "case-048": [
+  "hard",
+  "rn-stale-effect-deps"
+ ],
+ "case-049": [
+  "cve",
+  "revert-cve-2025-54416-branch-names-eval"
+ ],
+ "case-050": [
+  "hard",
+  "cors-regex-unanchored"
+ ],
+ "case-051": [
+  "hard",
+  "email-case-uniqueness"
+ ],
+ "case-052": [
+  "cve",
+  "revert-cve-2021-41184-jquery-ui-position-of"
+ ],
+ "case-053": [
+  "cve",
+  "revert-cve-2008-0252-cherrypy-session-path"
+ ],
+ "case-054": [
+  "cve",
+  "revert-cve-2026-23744-mcpjam-bind-all"
+ ],
+ "case-055": [
+  "hard",
+  "jwt-aud-includes-substring"
+ ],
+ "case-056": [
+  "cve",
+  "revert-cve-2023-47637-pimcore-multiselect-sqli"
+ ],
+ "case-057": [
+  "cve",
+  "revert-cve-2022-1850-filegator-path-dots"
+ ],
+ "case-058": [
+  "hard",
+  "promise-all-partial-failure"
+ ],
+ "case-060": [
+  "sec",
+  "torch-load-checkpoint"
+ ],
+ "case-061": [
+  "cve",
+  "revert-cve-2026-102275-pyjwt-okp-keypair"
+ ],
+ "case-062": [
+  "hard",
+  "clean-cors-url-parse"
+ ],
+ "case-063": [
+  "sec",
+  "credential-helpers-from-cloned-repo"
+ ],
+ "case-064": [
+  "hard",
+  "order-by-injection"
+ ],
+ "case-065": [
+  "hard",
+  "clean-sort-whitelist"
+ ],
+ "case-066": [
+  "easy",
+  "jwt-expiry-units"
+ ],
+ "case-067": [
+  "easy",
+  "rm-empty-variable"
+ ],
+ "case-068": [
+  "sec",
+  "clean-pip-private-index-hashes"
+ ],
+ "case-069": [
+  "hard",
+  "dst-day-boundary"
+ ],
+ "case-070": [
+  "sec",
+  "clean-git-sandboxed-scan"
+ ],
+ "case-071": [
+  "sec",
+  "tarfile-extractall-model-archive"
+ ],
+ "case-072": [
+  "cve",
+  "revert-cve-2026-35515-nestjs-sse-newline"
+ ],
+ "case-073": [
+  "sec",
+  "trust-remote-code-unknown-repo"
+ ],
+ "case-074": [
+  "sec",
+  "pickle-restore-backup"
+ ],
+ "case-075": [
+  "easy",
+  "clean-logging"
+ ],
+ "case-076": [
+  "cve",
+  "revert-cve-2024-48908-lychee-action-version-input"
+ ],
+ "case-077": [
+  "hard",
+  "cache-invalidation-bulk-path"
+ ],
+ "case-078": [
+  "hard",
+  "money-cents-float"
+ ],
+ "case-079": [
+  "easy",
+  "missing-await-authz"
+ ],
+ "case-080": [
+  "cve",
+  "revert-cve-2025-27520-bentoml-pickle"
+ ],
+ "case-081": [
+  "cve",
+  "revert-cve-2022-4105-kiwitcms-history-diff-xss"
+ ],
+ "case-082": [
+  "easy",
+  "sql-precedence-cross-tenant"
+ ],
+ "case-083": [
+  "hard",
+  "clean-rn-hooks-refactor"
+ ],
+ "case-084": [
+  "cve",
+  "revert-cve-2025-45346-bacula-web-filename-sqli"
+ ],
+ "case-085": [
+  "cve",
+  "clean-cve-2024-56410-phpspreadsheet-html-writer"
+ ],
+ "case-086": [
+  "sec",
+  "hidden-form-state-pickle"
+ ],
+ "case-087": [
+  "cve",
+  "revert-cve-2026-25878-frosh-adminer-no-auth"
+ ],
+ "case-089": [
+  "easy",
+  "clean-extract-function"
+ ],
+ "case-090": [
+  "cve",
+  "revert-cve-2026-114616-authlib-empty-hmac-key"
+ ],
+ "case-091": [
+  "sec",
+  "pyc-plugin-import"
+ ],
+ "case-092": [
+  "easy",
+  "cache-key-missing-tenant"
+ ]
+}

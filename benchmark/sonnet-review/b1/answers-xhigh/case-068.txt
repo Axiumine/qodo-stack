@@ -1,0 +1,38 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        lib/asn1.js
+      issue_header: |
+        Integer Overflow
+      issue_content: |
+        `derToOid` now builds each arc with `value << 7`, which is a 32-bit signed operation, and the guard that rejected oversized arcs was removed. Any arc of roughly 2^25 or more wraps silently or turns negative. For example, an arc of 2^32+19 decodes as `19`, and an arc of 2^31 decodes as `-2147483648`. A crafted certificate or DER blob can therefore carry an OID that decodes to a different, trusted OID, which can bypass OID-based checks. Use multiplication again and throw when the value is too large for a safe shift.
+      start_line: 822
+      end_line: 822
+      existing_code: |
+            value = value << 7;
+      improved_code: |
+            // error if 7b shift would exceed Number.MAX_SAFE_INTEGER
+            if(value > 0x3fffffffffff) {
+              throw new Error('OID value too large; max is 53-bits.');
+            }
+            value = value * 128;
+    - relevant_file: |
+        lib/asn1.js
+      issue_header: |
+        Silent Truncation
+      issue_content: |
+        The check that rejected arcs above 32 bits was removed from `oidToDer`, but the encoding loop still uses `& 0x7F` and `>>> 7`, which work on 32-bit integers. An arc such as `4294967297` is silently encoded as `1`, so `oidToDer` returns DER for a different OID than the one requested instead of failing. Restore the guard after parsing the arc.
+      start_line: 775
+      end_line: 775
+      existing_code: |
+            value = parseInt(values[i], 10);
+      improved_code: |
+            value = parseInt(values[i], 10);
+            if(value > 0xffffffff) {
+              throw new Error('OID value too large; max is 32-bits.');
+            }
+  security_concerns: |
+    OID integer overflow / confusion: `derToOid` decodes arcs with a 32-bit signed shift and no longer rejects oversized arcs. An attacker-supplied certificate or ASN.1 structure can use an arc of 2^32 or more that wraps to a small value, such as `2^32+19` decoding as `19`. The resulting OID can then match a different, trusted OID in code that dispatches on OID strings (extensions, algorithm identifiers, policies). `oidToDer` has a similar silent truncation of arcs above 32 bits.

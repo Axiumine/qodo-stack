@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/components/Comment.vue
+      issue_header: |
+        XSS Vulnerability
+      issue_content: |
+        `body` is now rendered through `v-html` with only newlines replaced, so any HTML in it is parsed as markup. If a comment body is user-supplied, a value such as `<img src=x onerror=alert(document.cookie)>` runs script in every viewer's browser. Text interpolation with `white-space: pre-line` keeps the line breaks while escaping the content; `formatted` and the `computed` import can then be removed.
+      start_line: 11
+      end_line: 11
+      existing_code: |2
+            <p v-html="formatted" />
+      improved_code: |2
+            <p style="white-space: pre-line">{{ body }}</p>
+  security_concerns: |
+    XSS: `src/components/Comment.vue` passes the `body` prop to `v-html` without escaping or sanitizing it; the only transformation is converting newlines to `<br>`. If `body` holds user-authored or otherwise untrusted content, an attacker can inject markup with event handlers (e.g. `<img src=x onerror=...>`) that executes in other users' sessions.

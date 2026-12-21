@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        twisted/names/dns.py
+      issue_header: |
+        Infinite Loop (DoS)
+      issue_content: |
+        The `visited` set and the `ValueError("Compression loop in encoded name")` check were removed, so `Name.decode` no longer detects circular compression pointers. A crafted DNS message whose pointer targets itself (for example bytes `\xc0\x00` at offset 0) or two pointers that target each other makes the `while 1` loop `seek` back forever. It never reaches a zero length byte and never raises `EOFError`, because it keeps re-reading the same bytes. Any code that decodes untrusted DNS messages (resolver, server, `Message.fromStr`) can be hung with one small packet, which pins a CPU and blocks the reactor thread. The PR also removes the `@raise ValueError` docstring entry, so the loop protection is dropped from the documented contract as well. Any existing test that expects `ValueError` for a compression loop would now hang instead of fail. Restore the loop detection and the docstring entry.
+      start_line: 344
+      end_line: 350
+  security_concerns: |
+    Denial of service: removing the compression-loop check in `Name.decode` lets a malicious DNS packet with a self-referencing or cyclic compression pointer put the decoder into an infinite loop. A remote, unauthenticated attacker can hang a resolver or DNS server (CPU exhaustion, blocked reactor) with a single crafted message, for example a name made of the two bytes `\xc0\x00` at offset 0.
+```

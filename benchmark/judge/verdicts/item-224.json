@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The table has updated_at and the rates are read from it, and how it is kept current is outside this PR, so frozen rates are an assumption."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "display() at search.ts line 23 builds a new Intl.NumberFormat for each of at most 50 rows, a small avoidable cost."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "Only writeCache writes rate:<code>, always with a numeric value that the table checks to be above 0, so a corrupt entry is speculation."}
+]

@@ -1,0 +1,75 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        apps/api/src/integrations/safe-fetch.ts
+      issue_header: |
+        SSRF Gap
+      issue_content: |
+        `isBlockedV6` allows everything except loopback, unspecified, unique-local, link-local and private IPv4-mapped addresses. NAT64 (`64:ff9b::/96`), 6to4 (`2002::/16`), multicast and site-local addresses all pass. On a host with NAT64 routing, a customer's AAAA record of `64:ff9b::a9fe:a9fe` reaches the metadata service at `169.254.169.254`. Allowing only global unicast, minus 6to4, closes these cases.
+      start_line: 57
+      end_line: 60
+      existing_code: |2
+          const first = parseInt(lower.split(':')[0] || '0', 16)
+          const uniqueLocal = (first & 0xfe00) === 0xfc00
+          const linkLocal = (first & 0xffc0) === 0xfe80
+          return uniqueLocal || linkLocal
+      improved_code: |2
+          const first = parseInt(lower.split(':')[0] || '0', 16)
+          // only global unicast (2000::/3) is public; 6to4 (2002::/16) embeds an IPv4 address
+          return (first & 0xe000) !== 0x2000 || first === 0x2002
+    - relevant_file: |
+        apps/api/src/integrations/safe-fetch.ts
+      issue_header: |
+        SSRF Gap
+      issue_content: |
+        `isBlockedV4` lets through special-purpose ranges such as `192.0.0.0/24` (used for metadata endpoints by some cloud providers) and `198.18.0.0/15` (benchmarking, sometimes used for internal networks). A customer URL resolving there is treated as public.
+      start_line: 29
+      end_line: 38
+      existing_code: |2
+          const [a, b] = address.split('.').map((part) => parseInt(part, 10))
+          return (
+            a === 0 ||
+            a === 10 ||
+            a === 127 ||
+            (a === 100 && b >= 64 && b <= 127) ||
+            (a === 169 && b === 254) ||
+            (a === 172 && b >= 16 && b <= 31) ||
+            (a === 192 && b === 168) ||
+            a >= 224
+      improved_code: |2
+          const [a, b, c] = address.split('.').map((part) => parseInt(part, 10))
+          return (
+            a === 0 ||
+            a === 10 ||
+            a === 127 ||
+            (a === 100 && b >= 64 && b <= 127) ||
+            (a === 169 && b === 254) ||
+            (a === 172 && b >= 16 && b <= 31) ||
+            (a === 192 && (b === 168 || (b === 0 && c === 0))) ||
+            (a === 198 && (b === 18 || b === 19)) ||
+            a >= 224
+    - relevant_file: |
+        apps/api/src/jobs/redeliver-webhooks.ts
+      issue_header: |
+        Duplicate Delivery
+      issue_content: |
+        `nextBatch` selects pending rows without claiming them. If the job runs on several instances, or a new run starts before the previous one ends, the same deliveries are POSTed more than once. Overlap is plausible, since 50 sequential deliveries with a 10 s timeout can take over 8 minutes. Claim rows atomically, for example with `FOR UPDATE SKIP LOCKED` plus a lease on `next_attempt_at`.
+      start_line: 21
+      end_line: 32
+    - relevant_file: |
+        apps/api/src/integrations/safe-fetch.ts
+      issue_header: |
+        Lost Status
+      issue_content: |
+        A failure while reading the body (timeout or connection reset after the headers arrived) makes `safeFetch` throw and discard the status. A receiver that answers 2xx but stalls or never closes a short body is recorded as failed and gets the same webhook again. The test endpoint also reports 502 for it.
+      start_line: 150
+      end_line: 150
+      existing_code: |2
+            const body = await readLimited(response, init.maxBodyBytes ?? 4096)
+      improved_code: |2
+            const body = await readLimited(response, init.maxBodyBytes ?? 4096).catch(() => '')
+  security_concerns: |
+    SSRF: the address filter in `safe-fetch.ts` is incomplete. IPv6 forms that translate to IPv4 (for example NAT64 `64:ff9b::a9fe:a9fe`) and some special-purpose IPv4 ranges (`192.0.0.0/24`, `198.18.0.0/15`) are accepted. Exploitability depends on the deployment network. Because `/webhooks/test` now returns up to 500 characters of the response body to the caller, any such bypass would let a tenant read internal responses, not just trigger requests.

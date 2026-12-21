@@ -1,0 +1,32 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/payments/refunds.ts
+      issue_header: |
+        Missing Over-Refund Check
+      issue_content: |
+        `captured_cents` is selected but never used, and nothing sums earlier refunds of the payment. `docs/refunds.md` says all refunds of one payment together never exceed the captured amount, but the code does not enforce it. A 1,000.00 payment can be refunded repeatedly with new idempotency keys, up to the per-actor daily limit and the single-refund limit. Each refund also credits `accounts.credit_cents`, so the account is credited more than the customer paid. The `FOR UPDATE` lock on the payment row already serializes this check, so it is safe to add here. No test covers this case.
+      start_line: 93
+      end_line: 95
+      existing_code: |
+        if (!withinRefundWindow(payment.captured_at)) {
+          throw new RefundError('window_closed')
+        }
+      improved_code: |
+        if (!withinRefundWindow(payment.captured_at)) {
+          throw new RefundError('window_closed')
+        }
+        const { rows: refunded } = await client.query(
+          'SELECT COALESCE(SUM(amount_cents), 0) AS total FROM refunds WHERE payment_id = $1',
+          [paymentId],
+        )
+        if (Number(refunded[0].total) + amountCents > Number(payment.captured_cents)) {
+          throw new RefundError('over_captured_amount')
+        }
+  security_concerns: |
+    No
+```

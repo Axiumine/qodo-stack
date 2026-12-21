@@ -1,0 +1,9 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "cursor has an explicit string | null annotation and the remark itself says it may be harmless; no compile failure follows from the shown call to fetchOrderPage(cursor)."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "createdAt is a typed API timestamp and nothing shows an empty or malformed value, so the RangeError is speculation."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "The Total column returns a toFixed string, so csvField's string-only formula guard would prefix a negative total with an apostrophe; negative order totals are unlikely here."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "FORMULA_START matches '-' and Total is passed as a string, so a negative total would be exported as text; only for unlikely negative totals."},
+{"id": "R05", "verdict": "NOT_A_BUG", "reason": "The blob is fully in memory when link.click() runs, so connection speed is irrelevant and 30 seconds is ample before revokeObjectURL."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "toFixed(2) at OrdersExportButton.vue line 13 gives a string that csvField prefixes when it starts with '-', which matters only if an order total is negative."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "A negative Total string such as '-123.45' gets a leading apostrophe from csv.ts line 16-17, a real defect limited to unlikely negative totals."}
+]

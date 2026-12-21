@@ -1,0 +1,89 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/documents/download.ts
+      issue_header: |
+        Authorization Bypass
+      issue_content: |
+        `canAccess` is async, but its result is not awaited. The returned Promise is always truthy, so `!canAccess(...)` is always false and the 403 branch never runs. Any request that reaches this handler with an existing document ID can download it, regardless of ownership or sharing.
+      start_line: 11
+      end_line: 11
+      existing_code: |2
+          if (!canAccess(req.user, doc)) {
+      improved_code: |2
+          if (!(await canAccess(req.user, doc))) {
+    - relevant_file: |
+        src/jobs/cleanup.ts
+      issue_header: |
+        Cross-Tenant Deletion
+      issue_content: |
+        `AND` binds tighter than `OR`, so the condition is evaluated as `(tenant_id = $1 AND expires_at < now()) OR revoked_at IS NOT NULL`. Purging one tenant therefore deletes the revoked sessions of every tenant.
+      start_line: 7
+      end_line: 8
+      existing_code: |2
+                AND expires_at < now()
+                 OR revoked_at IS NOT NULL`,
+      improved_code: |2
+                AND (expires_at < now()
+                 OR revoked_at IS NOT NULL)`,
+    - relevant_file: |
+        src/reports/summary.ts
+      issue_header: |
+        Tenant Data Leak
+      issue_content: |
+        The cache key contains only `month`, while the query is filtered by `tenantId`. After one tenant's summary is cached, any other tenant requesting the same month within the hour receives the first tenant's invoice totals.
+      start_line: 5
+      end_line: 5
+      existing_code: |2
+          const key = `summary:${month}`
+      improved_code: |2
+          const key = `summary:${tenantId}:${month}`
+    - relevant_file: |
+        src/billing/charge.ts
+      issue_header: |
+        Lock Leak
+      issue_content: |
+        Removing the `try/finally` means `release()` runs only on success. A frozen account, or an error from `balances.get` or `gateway.charge`, leaves the account lock held, which can block later charges for that account.
+      start_line: 7
+      end_line: 13
+      existing_code: |2
+          const balance = await balances.get(accountId)
+          if (balance.frozen) {
+            throw new Error('account frozen')
+          }
+          const receipt = await gateway.charge(accountId, cents)
+          release()
+          return receipt
+      improved_code: |2
+          try {
+            const balance = await balances.get(accountId)
+            if (balance.frozen) {
+              throw new Error('account frozen')
+            }
+            return await gateway.charge(accountId, cents)
+          } finally {
+            release()
+          }
+    - relevant_file: |
+        src/http/client.ts
+      issue_header: |
+        Retry Regression
+      issue_content: |
+        `||` treats `retries: 0` as unset and replaces it with 3. Callers that disable retries for non-idempotent requests, such as a `POST`, can now have the request sent up to four times when responses are not OK, possibly duplicating side effects.
+      start_line: 8
+      end_line: 8
+      existing_code: |2
+          const retries = options.retries || 3
+      improved_code: |2
+          const retries = options.retries ?? 3
+  security_concerns: |
+    Authorization bypass: in `src/documents/download.ts`, the un-awaited `canAccess` call disables the permission check, so users can download documents that are neither theirs nor shared with them.
+
+    Sensitive information exposure: in `src/reports/summary.ts`, the cache key omits `tenantId`, so one tenant's financial totals can be served to another.
+
+    Tenant isolation: in `src/jobs/cleanup.ts`, the unparenthesized `OR` lets a purge for one tenant delete other tenants' revoked sessions.
+```

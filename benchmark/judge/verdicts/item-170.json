@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "submitError is reset only in submit() (line 93), and SignupView renders it outside the step fieldsets, so a failed submission's message stays visible after Back."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "saveDraft is called only in next() (line 64), while the last step calls submit, so seats and plan typed there are lost on reload."}
+]

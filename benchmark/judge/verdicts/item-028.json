@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "The diff deletes the `if not raw_key: raise ValueError` check from _check_key, and empty bytes match no entry in POSSIBLE_UNSAFE_KEYS, so a blank secret is now imported as a valid HMAC key and tokens signed with it verify."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The docstring at lines 235-237 references authlib.oidc.core.JWTAuthenticationRequest, but the PR adds and exports OpenIDJWTAuthenticationRequest, so the cross-reference is wrong and misleading (though it is a docs reference, not a runtime import error)."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "The base _get_raw_request_object no longer checks require_request_uri_registration (only the new OIDC subclass does), so an existing subclass with the flag and a permissive validate_request_uri override silently loses the registration check; real but needs that specific configuration and the move is intentional."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "The docstring names a nonexistent authlib.oidc.core.JWTAuthenticationRequest instead of OpenIDJWTAuthenticationRequest, which can mislead users into losing registration enforcement now that the base class no longer applies it; real but limited to docs and specific configurations."},
+  {"id": "R05", "verdict": "REAL_BUG", "reason": "Removal of the empty-key guard in _check_key (old lines 50-51) means a blank secret passes since no unsafe marker matches empty bytes, allowing forged HMAC tokens signed with an empty key."}
+]

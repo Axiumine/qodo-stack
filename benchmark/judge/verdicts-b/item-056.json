@@ -1,0 +1,13 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "path.join normalises '..', so ?name=../other-app/config.json gives /srv/other-app/config.json, which passes startsWith('/srv') at line 10 and is served."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "The check at line 10 anchors to '/srv' not ROOT, so ?name=../secrets/db.env resolves to /srv/secrets/db.env and is sent."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "Line 13 readFile now rejects for missing files or directories (?name=.) reachable by any client with no catch, which on Express 4 hangs the request and yields an unhandled rejection, but the Express version is not shown and this is secondary to the traversal."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "name=../config joins to /srv/config, which satisfies startsWith('/srv') and is served, widening access from two allowlisted files to the whole /srv tree."},
+{"id": "R05", "verdict": "NOT_A_BUG", "reason": "The stated example is wrong: ../../etc/passwd resolves to /etc/passwd, which does not start with /srv and is rejected by line 10 (the claimed false positive does not occur)."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "?name=../app/.env joins to /srv/app/.env, which passes the '/srv' prefix check and is served, and the removed ALLOWED set means all of /srv/uploads is readable too."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "?name=../secrets/internal.txt resolves to /srv/secrets/internal.txt, which passes startsWith('/srv') at line 10 and is served."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "name=../secrets/key.pem resolves to /srv/secrets/key.pem, which passes the '/srv' prefix check, and the allowlist protection was removed."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "Although the ../../../etc/passwd example is correctly blocked, ../secret.txt resolves to /srv/secret.txt and passes the startsWith('/srv') check, so files outside ROOT are served."},
+{"id": "R10", "verdict": "REAL_MINOR", "reason": "Absent name becomes 'undefined' and ?name=.. resolves to /srv; readFile rejects (ENOENT/EISDIR) at line 13 with no try/catch, giving a hung request and unhandled rejection on Express 4, though version is not shown."},
+{"id": "R11", "verdict": "REAL_MINOR", "reason": "An empty name joins to the ROOT directory, passes the check, and readFile rejects with EISDIR at line 13 with nothing catching it, so the request errors or hangs depending on the unshown Express version."}
+]

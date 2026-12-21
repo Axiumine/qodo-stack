@@ -1,0 +1,11 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Line 6 lambda reads `tenant` at call time, so after the loop every hourly job syncs the last tenant."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 6 lambda is late-bound; jobs fire after the loop ends and all use the last `tenant` value."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Line 6 lambda captures the loop variable by reference so all scheduled jobs sync the final tenant."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "Line 6 lambda looks up `tenant` when run, so with more than one tenant only the last is ever synced."},
+{"id": "R05", "verdict": "NOT_A_BUG", "reason": "The lambda takes no arguments and calls sync_tenant(tenant) itself, so the claim about every_hour failing to pass the tenant is speculation; the real issue is late binding."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Line 6 closure resolves `tenant` after the loop finishes, so all jobs sync the last tenant and others are skipped."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Line 6 lambda captures the loop variable by reference, so with two or more tenants every job syncs the last one."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "Line 6 lambda captures `tenant` by reference, unlike the old run_now(sync_tenant, tenant) which passed the value eagerly, so all jobs sync the last tenant."},
+{"id": "R09", "verdict": "NOT_A_BUG", "reason": "Switching from run_now to every_hour is the evident purpose of the PR, not an unintended side effect with a shown failure."}
+]

@@ -1,0 +1,14 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Lines 69-73 never read or cancel the fetch body, which can keep undici connections tied up until GC, but the effect is limited resource pressure."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Line 58 awaits response.text() on the whole body of a user-chosen URL before slicing to 500 chars, so memory is unbounded apart from the 5s timeout."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "The new /webhooks/test route fetches the caller's url (line 51) with redirect 'follow' and never calls assertPublicUrl, and it returns the body, giving an authenticated SSRF with read access."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "Line 58 buffers the entire remote body before the 500-char slice, so a large streamed response can use a lot of memory within the 5s window."},
+  {"id": "R05", "verdict": "REAL_BUG", "reason": "POST /webhooks/test fetches the caller-supplied url without assertPublicUrl, follows redirects (line 53) and echoes the body, so internal hosts and metadata endpoints are reachable and readable."},
+  {"id": "R06", "verdict": "REAL_BUG", "reason": "nextBatch (lines 22-33) selects pending rows without claiming them, and deliveries are sent sequentially with a 10s timeout each, so overlapping runs or several instances POST the same payload twice."},
+  {"id": "R07", "verdict": "REAL_BUG", "reason": "No row is claimed in nextBatch, and scheduleRetry's UPDATE (line 46-51) filters only on id, so a late failing run can overwrite an already delivered row back to pending as well as send duplicates."},
+  {"id": "R08", "verdict": "REAL_BUG", "reason": "The new test route (lines 51-60) fetches an arbitrary url without assertPublicUrl, uses redirect 'follow' and returns the body, which is a read SSRF to internal targets."},
+  {"id": "R09", "verdict": "REAL_BUG", "reason": "POST /webhooks/test skips assertPublicUrl, follows redirects and returns up to 500 chars of the response (lines 50-60), exposing internal services to any authenticated user."},
+  {"id": "R10", "verdict": "REAL_BUG", "reason": "nextBatch (lines 22-33) neither locks nor claims rows, so concurrent runs both send the same webhooks and compute retries from the same stale attempts value."},
+  {"id": "R11", "verdict": "NOT_A_BUG", "reason": "redirect 'manual' on line 61 is a deliberate SSRF protection, and the remark itself concedes this and only asks for documentation."},
+  {"id": "R12", "verdict": "REAL_MINOR", "reason": "scheduleRetry in the catch (line 76) is unguarded and the loop (lines 82-84) has no try/catch, so one DB error rejects the run and skips the rest of the batch, though the rows stay pending for the next run."}
+]

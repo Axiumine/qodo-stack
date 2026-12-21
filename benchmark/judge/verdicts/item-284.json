@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "config.ts line 34 only strips slashes from LEDGER_URL, so a value without a scheme passes start-up, and each `fetch` then throws a TypeError that `send` retries up to maxAttempts times."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The PR has no query that filters `ledger_entries` by `account_id`, so the slow per-account read is an assumption about code that is not shown."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The attempts and delays are bounded by design, and no caller of `send` is shown, so a request handler that blocks on it is speculation."}
+]

@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/workspaces/slug.ts
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        `SLUG_PATTERN` has no `^`/`$` anchors, so `test()` passes whenever the slug contains at least one valid character anywhere. A slug such as `../../etc/cron.d` (or `x/../../tmp/y`) is 3-40 characters long, does not start or end with a dash, is not reserved, and contains `[a-z0-9-]`, so `slugProblem` returns null and `POST /workspaces` stores it. `workspaceDir` then does `path.join(STORAGE_ROOT, slug)`, which resolves outside the storage root. The `startsWith(dir + path.sep)` check in `assetPath` only compares against that already-escaped directory, so it does not stop this. Any authenticated user can create such a workspace and then use `PUT /:slug/assets/:name` to write files with the allowed extensions (`.png`, `.svg`, `.css` and so on) into arbitrary directories the process can write to, or read such files back with GET. The unit tests do not cover malformed slugs, so this goes unnoticed.
+      start_line: 1
+      end_line: 1
+      existing_code: |
+        const SLUG_PATTERN = /[a-z0-9-]+/
+      improved_code: |
+        const SLUG_PATTERN = /^[a-z0-9-]+$/
+  security_concerns: |
+    Path traversal: the unanchored `SLUG_PATTERN` in `src/workspaces/slug.ts` lets a user register a workspace whose slug contains `/` and `..`. Asset reads and writes then escape `STORAGE_ROOT`. For example, with slug `../../srv/www`, an uploaded `x.css` lands at `/srv/www/x.css`. Anchoring the regex, and optionally re-checking in `workspaceDir` that the resolved directory is inside `STORAGE_ROOT`, fixes it.
+```

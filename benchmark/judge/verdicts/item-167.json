@@ -1,0 +1,7 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "res.type() at routes.ts line 90 runs before sendFile, and res.json keeps an existing Content-Type, so the JSON 404 for a missing asset is sent as image or CSS."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "workspaceDir joins the slug unchecked and assetPath compares with that same dir, and the unanchored SLUG_PATTERN lets '..' slugs through, so uploads can leave STORAGE_ROOT."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "SLUG_PATTERN at slug.ts line 1 has no anchors, so '../evil' is accepted and path.join(STORAGE_ROOT, slug) escapes the storage root."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "The unanchored /[a-z0-9-]+/ accepts slugs such as 'x/../victim', which workspaceDir resolves to another tenant's folder."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "slugProblem passes any slug with one valid character, so a traversal slug is stored and used in path.join for reads and writes outside the root."}
+]

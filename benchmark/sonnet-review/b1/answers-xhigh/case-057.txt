@@ -1,0 +1,69 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        index.js
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The guard that stopped IPv4 candidates from matching IPv6 subnets is removed from `trustMulti`. The trigger is narrow: a trust list containing an IPv6 subnet that covers the `::ffff:0:0/96` range without being a mapped /96-or-longer range. Examples are `::/64`, or an IPv4-mapped CIDR written with an IPv4-style prefix such as `::ffff:10.0.0.0/8`, which is effectively `::/8`. In that case every IPv4 client is converted to `::ffff:a.b.c.d` and matches the subnet, so it is treated as a trusted proxy and can spoof `X-Forwarded-For` and therefore `req.ip`. The removed check made this misconfiguration fail closed. `trustSingle` has the same removal.
+      start_line: 275
+      end_line: 275
+      existing_code: |
+        if (!ipconv) {
+      improved_code: |
+        if (subnetkind !== 'ipv4' && !(subnetrange >= 96 && subnetip.isIPv4MappedAddress())) {
+          // IPv6 subnet only spans IPv4 when it is a mapped subnet whose
+          // prefix covers the ::ffff: marker; otherwise it must not match IPv4
+          continue
+        }
+
+        if (!ipconv) {
+    - relevant_file: |
+        index.js
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The branch that rejected native IPv6 candidates against IPv4-mapped subnets is removed from `trustMulti`. Native IPv6 candidates now go through the same-family match against such subnets. With a mapped CIDR whose prefix is shorter than 96 (for example `::ffff:10.0.0.0/8`, effectively `::/8`), unrelated native addresses such as `::1` or `::2` match and are trusted. This only occurs with that kind of trust entry, but the deleted `else if` existed to prevent it.
+      start_line: 283
+      end_line: 283
+      existing_code: |
+        }
+      improved_code: |
+        } else if (kind === 'ipv6' && subnetip.isIPv4MappedAddress()) {
+          // A native IPv6 candidate cannot match an IPv4-mapped subnet
+          continue
+        }
+    - relevant_file: |
+        index.js
+      issue_header: |
+        Security Regression
+      issue_content: |
+        IPv4-mapped IPv6 candidates (`::ffff:a.b.c.d`, as seen on dual-stack sockets) are no longer canonicalized to IPv4 in `trustMulti`. Such a candidate has `kind === 'ipv6'`, so against an IPv6 subnet it takes the same-family path and is matched directly, skipping the cross-family checks. Any guard in the cross-family branch can therefore be bypassed by a mapped address, for example `::ffff:203.0.113.5` matching `::/64`. The canonicalization has to be restored together with the guards, because restoring the guards alone would not cover mapped candidates. `trustSingle` has the same removal.
+      start_line: 258
+      end_line: 259
+      existing_code: |
+        var ip = parseip(addr)
+        var ipconv
+      improved_code: |
+        var ip = parseip(addr)
+
+        if (ip.kind() === 'ipv6' && ip.isIPv4MappedAddress()) {
+          // Canonicalize IPv4-mapped candidates to IPv4 so a mapped address
+          // cannot bypass the cross-family guard via the same-family path
+          ip = ip.toIPv4Address()
+        }
+
+        var ipconv
+    - relevant_file: |
+        index.js
+      issue_header: |
+        Security Regression
+      issue_content: |
+        `trustSingle` (used when `trust proxy` is a single subnet) has all three hardening blocks removed: the mapped-candidate canonicalization, the check that an IPv6 subnet only spans IPv4 when it is a mapped range with prefix >= 96, and the rejection of native IPv6 candidates against mapped subnets. With a single entry such as `::ffff:10.0.0.0/8` or `::/64`, every IPv4 client is converted to its mapped form and matches, so it is trusted as a proxy and can control `X-Forwarded-For`. The three blocks should be restored together, or their removal should be justified and covered by tests, since the PR title and description give no indication that security checks are being dropped.
+      start_line: 310
+      end_line: 323
+  security_concerns: |
+    Trusted-proxy bypass: removing the IPv4/IPv6 cross-family guards and the IPv4-mapped canonicalization from `trustMulti` and `trustSingle` makes every IPv4 client match a `trust proxy` entry that is an IPv6 subnet with a prefix of 80 bits or shorter, such as `::/64` or a mis-written `::ffff:10.0.0.0/8`. A client treated as a trusted proxy controls `X-Forwarded-For`, and therefore `req.ip`, which allows spoofing of IP-based allowlists, rate limits and audit logs. The trigger needs such a trust entry, but the removed code made that misconfiguration fail closed.

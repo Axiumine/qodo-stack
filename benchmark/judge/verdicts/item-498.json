@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Returning the refreshed token in a response header to the client that already holds a valid token is the chosen design, and a proxy that logs this header is an assumption."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "middleware.ts line 35 issues a full new lifetime in every refresh window without an absolute maximum age, so a stolen token can now be kept alive beyond the former 8 hours."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The test 'is false once the token has expired' states this behaviour, and the 5 second tolerance at session.ts line 23 only covers clock differences, not a longer session."}
+]

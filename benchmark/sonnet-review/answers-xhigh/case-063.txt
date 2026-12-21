@@ -1,0 +1,46 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        tools/cloud-audit/audit.sh
+      issue_header: |
+        Command Execution
+      issue_content: |
+        The customer-supplied `aws/config` becomes `AWS_CONFIG_FILE`, and AWS config can run commands through `credential_process`, for example in a profile reached via `role_arn`/`source_profile` from `security-audit`. `list_buckets` can then execute arbitrary code as the auditor, with access to their local credentials. The file can also redirect requests with `endpoint_url`. Do not load this file as configuration. Use the auditor's own config and, if needed, extract only validated, non-executable values from the repository.
+      start_line: 47
+      end_line: 48
+    - relevant_file: |
+        tools/cloud-audit/audit.sh
+      issue_header: |
+        Command Execution
+      issue_content: |
+        A kubeconfig can define a `users[].user.exec` plugin, which `kubectl` runs automatically. With `-r`, a malicious or compromised customer repository therefore gets arbitrary code execution on the auditor's machine as soon as `list_namespaces` runs. The clone hardening (disabled hooks, `https` only) does not prevent this. The repository's kubeconfig should not be passed to `kubectl` on the auditor's machine.
+      start_line: 51
+      end_line: 52
+    - relevant_file: |
+        tools/cloud-audit/audit.sh
+      issue_header: |
+        Command Execution
+      issue_content: |
+        `ssh -F` honors every directive in the customer's `ssh/config`, including `ProxyCommand`, `Match exec` and `LocalCommand` with `PermitLocalCommand`, all of which run local commands. `ForwardAgent yes` would also expose the auditor's SSH agent to a host the repository chooses. Build the `ssh` call from the auditor's own settings, taking at most a validated host name, user and port from the repository.
+      start_line: 61
+      end_line: 61
+    - relevant_file: |
+        tools/cloud-audit/audit.sh
+      issue_header: |
+        Stale Output
+      issue_content: |
+        `bastion.json` is written only when the repository has `ssh/config`, and is never removed. When an output folder is reused (such as the default `./audit-out`), a later run without `-r`, or for a repository without `ssh/config`, keeps the previous run's bastion result, which can be attributed to the wrong audit.
+      start_line: 90
+      end_line: 90
+      existing_code: |2
+          mkdir -p "$OUT_DIR"
+      improved_code: |2
+          mkdir -p "$OUT_DIR"
+          rm -f "$OUT_DIR/bastion.json"
+  security_concerns: |
+    Arbitrary command execution: with `-r`, files from a customer-supplied repository are used as live configuration for `aws` (`credential_process`), `kubectl` (`exec` credential plugins) and `ssh` (`ProxyCommand`, `Match exec`, `LocalCommand`). Anyone who can write to that repository can run code on the auditor's machine and reach the auditor's credentials, SSH keys or agent, and potentially other customers' data.
+
+    Sensitive information exposure: `clone_repo` logs the full URL, so a token embedded in an `https://user:token@host/...` URL would be printed to stderr and any captured logs.

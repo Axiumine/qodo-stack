@@ -1,0 +1,63 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        apps/api/src/integrations/safe-fetch.ts
+      issue_header: |
+        SSRF Gap
+      issue_content: |
+        `isBlockedV6` is a deny-list that lets non-public or IPv4-embedding addresses through, despite the stated "plain public unicast" rule. Examples are multicast `ff02::1`, site-local `fec0::1`, NAT64 `64:ff9b::a9fe:a9fe` and 6to4 `2002:7f00:1::`. On a host with NAT64 or 6to4 routing, a customer URL can use these to reach internal or metadata IPv4 addresses, and the test route returns the response body. Allowing only global unicast (`2000::/3`, minus 6to4) closes these cases.
+      start_line: 57
+      end_line: 60
+      existing_code: |
+        const first = parseInt(lower.split(':')[0] || '0', 16)
+        const uniqueLocal = (first & 0xfe00) === 0xfc00
+        const linkLocal = (first & 0xffc0) === 0xfe80
+        return uniqueLocal || linkLocal
+      improved_code: |
+        const first = parseInt(lower.split(':')[0] || '0', 16)
+        const globalUnicast = (first & 0xe000) === 0x2000
+        const sixToFour = first === 0x2002
+        return !globalUnicast || sixToFour
+    - relevant_file: |
+        apps/api/src/jobs/redeliver-webhooks.ts
+      issue_header: |
+        Duplicate Delivery
+      issue_content: |
+        `nextBatch` selects pending rows without claiming or locking them, and they stay `pending` and due until each send finishes. If two workers or instances run `redeliverPending`, or a new run starts before the previous one ends, the same webhook is sent more than once. Overlap is plausible because 50 sequential deliveries with a 10s timeout can take over 8 minutes. Claim rows atomically, for example with `UPDATE ... FOR UPDATE SKIP LOCKED` that sets a lease on `next_attempt_at`.
+      start_line: 21
+      end_line: 32
+    - relevant_file: |
+        apps/api/src/jobs/redeliver-webhooks.ts
+      issue_header: |
+        Head-of-line Blocking
+      issue_content: |
+        Deliveries are awaited one at a time across all webhooks. A few slow or unresponsive customer endpoints, each taking up to the 10s timeout, delay every other tenant's deliveries in the batch and in later runs. Use bounded concurrency.
+      start_line: 91
+      end_line: 93
+    - relevant_file: |
+        apps/api/src/integrations/safe-fetch.ts
+      issue_header: |
+        Connectivity Failure
+      issue_content: |
+        Only `records[0]` is returned and pinned, with `verbatim: true`, so there is no fallback to other addresses. For a dual-stack host whose first answer is IPv6, on a server without IPv6 egress (or when the first IP is simply down), every test and delivery fails even though other validated addresses work. All records are already checked, so the whole list can be handed to the pinned `lookup`.
+      start_line: 97
+      end_line: 100
+    - relevant_file: |
+        apps/api/src/integrations/safe-fetch.ts
+      issue_header: |
+        False Failure
+      issue_content: |
+        The abort signal also covers the body read. If a receiver sends a 2xx status but its body stalls or trickles past `timeoutMs` before `maxBodyBytes` is reached, `readLimited` throws and the status is lost. The redelivery job then retries a webhook the receiver already accepted. Catch body read errors and still return the status.
+      start_line: 150
+      end_line: 151
+      existing_code: |
+        const body = await readLimited(response, init.maxBodyBytes ?? 4096)
+        return { status: response.status, location: response.headers.get('location'), body }
+      improved_code: |
+        const body = await readLimited(response, init.maxBodyBytes ?? 4096).catch(() => '')
+        return { status: response.status, location: response.headers.get('location'), body }
+  security_concerns: |
+    SSRF: the IPv6 check in `isBlockedAddress` is incomplete. Multicast, site-local, NAT64 (`64:ff9b::/96`) and 6to4 (`2002::/16`) addresses are treated as public. Depending on the network's routing, a customer-supplied webhook URL could reach internal services, and `/webhooks/test` returns up to 500 characters of the response to the caller.

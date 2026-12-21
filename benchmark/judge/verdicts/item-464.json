@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Keeping the editor locked while `loadedId` is not set is a deliberate guard against saving an empty text over a note that did not load, and the error is shown; a retry button is a feature request."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`setText(text + hint)` at NoteEditor.vue line 71 adds the snippet directly after the last character, so `> quote` or `- list item` does not start a line and is not rendered as such."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Every input event writes the whole note to localStorage at line 40 and renders the whole preview again, which costs time on long notes."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "`readDraft(id) ?? notes.byId(id)?.body` at line 25 always prefers the local draft without a hint or version check, so an old unsaved draft can replace a newer server text on the next save."}
+]

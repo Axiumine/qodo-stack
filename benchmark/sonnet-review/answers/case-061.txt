@@ -1,0 +1,47 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        jwt/algorithms.py
+      issue_header: |
+        Missing Validation
+      issue_content: |
+        The check that the private key `d` matches the public key `x` has been removed for OKP private JWKs. A malformed or tampered JWK with an unrelated `x` and `d` is now accepted instead of raising `InvalidKeyError`. The loaded key then signs with a key pair that differs from the public key the JWK advertises.
+      start_line: 1139
+      end_line: 1141
+      existing_code: |
+        if curve == "Ed25519":
+            return Ed25519PrivateKey.from_private_bytes(d)
+        return Ed448PrivateKey.from_private_bytes(d)
+      improved_code: |
+        if curve == "Ed25519":
+            private_key = Ed25519PrivateKey.from_private_bytes(d)
+        else:
+            private_key = Ed448PrivateKey.from_private_bytes(d)
+        if private_key.public_key().public_bytes(
+            encoding=Encoding.Raw, format=PublicFormat.Raw
+        ) != x:
+            raise InvalidKeyError("Public key does not match private key")
+        return private_key
+    - relevant_file: |
+        jwt/jwks_client.py
+      issue_header: |
+        Lock Contention
+      issue_content: |
+        `_client_lock` is held across the whole lookup, including the network fetches. While one thread is fetching (for example, a forced refresh for an unknown `kid` against a slow endpoint, up to `timeout`), all other `get_signing_key` calls on this client block, even those whose `kid` is already in a valid cached JWK Set. Consider serving cache hits without the lock and locking only around refreshes.
+      start_line: 246
+      end_line: 260
+    - relevant_file: |
+        jwt/jwks_client.py
+      issue_header: |
+        Unthrottled Refresh
+      issue_content: |
+        The cooldown starts only after a successful fetch. If the JWKS endpoint is failing or timing out and the last success is older than `cooldown_duration`, every token with an unknown `kid` triggers another forced fetch. These attempts run one after another under `_client_lock`, so attacker-supplied `kid` values can keep hammering the endpoint and stall legitimate lookups. Track the time of the last refresh attempt, including failed ones, for the cooldown.
+      start_line: 257
+      end_line: 259
+  security_concerns: |
+    Key validation weakened: loading an OKP private JWK no longer verifies that `x` corresponds to `d`, so inconsistent or tampered keys are accepted.
+
+    Denial of service: failed JWKS refreshes are not covered by the cooldown, so tokens with random `kid` values can repeatedly force blocking fetches while the endpoint is failing.

@@ -1,0 +1,30 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        action.yml
+      issue_header: |
+        Script Injection
+      issue_content: |
+        `${{ inputs.lycheeVersion }}` is now expanded directly into the shell script text, replacing the `LYCHEE_VERSION` environment variable. A value containing a single quote or `$(...)` can break out of the quoting or run in the double-quoted `FILENAME`/`DOWNLOAD_URL` assignments, executing arbitrary commands on the runner. This matters when a caller workflow fills this input from untrusted data. Restore the `env: LYCHEE_VERSION: ${{ inputs.lycheeVersion }}` block on this step and use `"${LYCHEE_VERSION}"` throughout the script.
+      start_line: 68
+      end_line: 78
+    - relevant_file: |
+        entrypoint.sh
+      issue_header: |
+        Breaking Change
+      issue_content: |
+        The exit code is no longer exported as `lychee_exit_code` to `GITHUB_ENV`; it is only written as the `exit_code` step output. Existing user workflows that check `env.lychee_exit_code` in later steps will silently get an empty value, so their conditions can stop triggering. Keep the environment export alongside the new output unless this break is intended.
+      start_line: 71
+      end_line: 71
+      existing_code: |
+        echo "exit_code=$exit_code" >> $GITHUB_OUTPUT
+      improved_code: |
+        echo "exit_code=$exit_code" >> $GITHUB_OUTPUT
+        echo "lychee_exit_code=$exit_code" >> $GITHUB_ENV
+  security_concerns: |
+    Command injection: in `action.yml`, `${{ inputs.lycheeVersion }}` is interpolated straight into the `run` script of the download step. For example, a value such as `'; id; echo '` closes the single-quoted string in the `[[ ... ]]` test and injects commands. Passing the input through an environment variable, as the previous code did, avoids this.
+```

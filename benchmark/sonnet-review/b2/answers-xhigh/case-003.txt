@@ -1,0 +1,29 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/linking/parseDeepLink.ts
+      issue_header: |
+        Unhandled Exception
+      issue_content: |
+        `parseDeepLink` calls `Linking.parse(url)` with no guard, but `Linking.parse` can throw: it validates its input (an empty string is rejected) and runs `decodeURIComponent` on the query values it gets back, so a stray `%` in a query value (for example `acme://orders/1?x=%25E0`) can raise a `URIError`. The rest of this file treats malformed escapes as "not a route" and returns `null`, but this call path does not. In `useDeepLinks`, `handle` is called from the `url` event listener without a try/catch, so a malformed link opened from another app or a web page can surface as an unhandled JS error while the app is running. On the initial-URL path the error is swallowed by the `.catch`, which logs a misleading "could not read the launch link" and silently drops the link. Returning `null` on a parse failure matches the intended behaviour for invalid links.
+      start_line: 61
+      end_line: 63
+      existing_code: |
+        export function parseDeepLink(url: string): DeepLinkRoute | null {
+          return routeFromLink(Linking.parse(url))
+        }
+      improved_code: |
+        export function parseDeepLink(url: string): DeepLinkRoute | null {
+          try {
+            return routeFromLink(Linking.parse(url))
+          } catch {
+            return null
+          }
+        }
+  security_concerns: |
+    No
+```

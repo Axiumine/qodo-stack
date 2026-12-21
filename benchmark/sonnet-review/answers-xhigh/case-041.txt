@@ -1,0 +1,31 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/deploy.sh
+      issue_header: |
+        Broken Excludes
+      issue_content: |
+        Quotes stored inside `EXCLUDES` are not removed when `$EXCLUDES` is expanded unquoted, so `rsync` receives patterns such as `'.env'` with literal quote characters, which match nothing. Every deploy therefore uploads `node_modules`, `.git` and any local `.env`. With `--delete`, deploying from a clean checkout without `.env` removes the host's hand-made environment file, and a local `.env` overwrites it.
+      start_line: 11
+      end_line: 11
+      existing_code: |
+        EXCLUDES="--exclude 'node_modules' --exclude '.git' --exclude '.env'"
+      improved_code: |
+        EXCLUDES="--exclude node_modules --exclude .git --exclude .env"
+    - relevant_file: |
+        scripts/deploy.sh
+      issue_header: |
+        Unsafe Path
+      issue_content: |
+        The new `-p` option accepts an empty value, for example `-p "$TARGET"` from a wrapper where `TARGET` is empty. The upload destination then becomes `HOST:/`, and `rsync --delete` removes files under the host's root directory wherever the SSH user has permission.
+      start_line: 41
+      end_line: 41
+      existing_code: |2
+              p) DEPLOY_PATH="$OPTARG" ;;
+      improved_code: |2
+              p) DEPLOY_PATH="${OPTARG:?-p needs a non-empty PATH}" ;;
+  security_concerns: |
+    Sensitive information exposure: the exclude patterns in `scripts/deploy.sh` do not work because of the embedded quotes, so a local `.env` (potentially holding developer or CI secrets) and the whole `.git` history are copied to the deploy directory on the host. A local `.env` also replaces the host's own environment file.

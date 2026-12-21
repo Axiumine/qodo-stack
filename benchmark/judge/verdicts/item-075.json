@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Lines 76-78 drop the (int) casts so `??` yields raw strings or arrays, a real regression in input sanitizing, but the diff shows no query that uses these values, so the SQL injection itself is not demonstrated."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Same claim: the removed (int) casts at lines 76-78 let raw strings or arrays through (`??` does not sanitize), which is a real hardening loss, but the SQL sinks are not in the diff so the injection is unproven."}
+]

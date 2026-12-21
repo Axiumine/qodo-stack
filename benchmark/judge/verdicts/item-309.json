@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "STYLE", "reason": "The remark asks for a test of the two-range query and names no defect; the OR clauses on nearby.py line 19 are correctly put in parentheses."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The query on nearby.py lines 16-22 has no LIMIT and reads every active store in the box before filtering in Python, which only costs time when a 100 km box holds very many stores."}
+]

@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The comment above `reserveStock` (reserve.ts lines 40-41) documents that a repeated call returns the existing reservations, and the response lists them, so the caller sees what is reserved."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The new 3 second lock_timeout makes PostgreSQL raise 55P03 under contention, and routes.ts line 61 passes it to `next(error)`, so a retryable conflict becomes a 500."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "The UPDATE at reserve.ts lines 62-67 also matches no row for a sku without a stock record, so an unknown sku is reported as insufficient stock."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "`client.release(discard)` at tx.ts line 29 always runs in the finally block, and pg accepts a boolean that tells it to destroy the client."}
+]

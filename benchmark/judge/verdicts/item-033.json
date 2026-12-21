@@ -1,0 +1,16 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "With `-p \"\"` DEPLOY_PATH is empty (line 41 bypasses the :- default) so line 30 targets HOST:/ with --delete, which is real but needs the operator to pass an empty value."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "HOST is an operator-supplied CLI argument also used as the ssh target, so there is no untrusted input or concrete SSRF path in the shown code."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Line 11 stores quotes inside a string and line 30 expands $EXCLUDES unquoted, so rsync gets literal quoted patterns that match nothing, copying .env/.git/node_modules and letting --delete remove or overwrite the host's .env."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "A single quote in DEPLOY_PATH does break the quoting in the line 35 remote command, but the value comes from the operator's own -p option, so the 'attacker' framing is unrealistic and impact is limited."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "Unquoted $EXCLUDES on line 30 passes literal quotes to rsync so the excludes never match and the host .env is deleted or overwritten; the node_modules --delete detail is slightly off but the main claim is correct."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "The quotes embedded in EXCLUDES (line 11) survive unquoted expansion, so the patterns match nothing and --delete removes or overwrites the hand-made host .env on every deploy."},
+{"id": "R07", "verdict": "NOT_A_BUG", "reason": "Polling http://$HOST/health matches the old script and the documented design; failure for aliases or non-80 ports depends on environment details the diff does not show."},
+{"id": "R08", "verdict": "REAL_MINOR", "reason": "healthcheck.sh allows 10 attempts of up to 5s curl plus 3s sleep, so a hanging host takes about 80s, contradicting the docs' 30 seconds."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "Line 30 expands $EXCLUDES unquoted so rsync receives patterns with literal quotes that exclude nothing, and --delete then deletes or overwrites the host .env while copying .git and node_modules."},
+{"id": "R10", "verdict": "NOT_A_BUG", "reason": "The remark is a conditional note about how a proposed fix should be applied; it names no defect in the shown code beyond what the other excludes remarks cover, and the space-in-pattern concern is hypothetical."},
+{"id": "R11", "verdict": "REAL_MINOR", "reason": "A single quote in DEPLOY_PATH terminates the quoting in line 35's remote command, but the path is chosen by the operator running the script, so the consequence is mostly a broken deploy."},
+{"id": "R12", "verdict": "REAL_MINOR", "reason": "A single quote in DEPLOY_PATH can break out of the quotes in line 35, but the $(...) and backtick example is wrong because the local shell does not re-expand it and the remote single quotes keep it literal, and the input is operator-controlled."},
+{"id": "R13", "verdict": "REAL_BUG", "reason": "Single quotes inside the double-quoted EXCLUDES on line 11 become literal characters after unquoted expansion, so none of the excludes match and .env, .git and node_modules are synced to the host."},
+{"id": "R14", "verdict": "REAL_MINOR", "reason": "The loop at lines 13-20 sleeps after the final failed attempt, which is an unnecessary delay of DELAY seconds before reporting failure."}
+]

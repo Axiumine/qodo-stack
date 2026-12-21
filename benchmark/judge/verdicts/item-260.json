@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`get_permissions` has an `lru_cache` with no expiry, and neither `grant_role` nor `revoke_role` clears it, so a revoked admin keeps access until eviction or restart."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The `except IntegrityError` on lines 64-65 falls through to the 'granted' log and a 201 although nothing was written; for a duplicate grant the role is active anyway, so the harm is a misleading log and status."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "`revoke_role` commits `revoked_at` on lines 83-84 without clearing the `get_permissions` cache, so the revoked scopes stay effective."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "`grant_role` does swallow the IntegrityError and returns 201 with a 'granted' log line, but a duplicate means the role is already active; the side claim about `revoke_role` is wrong."},
+  {"id": "R05", "verdict": "REAL_BUG", "reason": "permissions.py lines 30-32 cache permissions per process with no invalidation anywhere except the test fixture, so revocations do not take effect until the worker restarts."}
+]

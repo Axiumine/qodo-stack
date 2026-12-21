@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/PhpSpreadsheet/Writer/Html.php
+      issue_header: |
+        XSS Bypass
+      issue_content: |
+        The scheme check strips only leading `\s` characters, but browsers also ignore leading C0 control characters in an `href`. A hyperlink such as `"\x01javascript:alert(1)"` does not match the scheme regex, so `$parseScheme` is 0 and it is written as a clickable link. `htmlspecialchars` does not remove the control character. Strip control characters as well as whitespace before checking the scheme.
+      start_line: 1590
+      end_line: 1590
+      existing_code: |
+        $urlTrim = preg_replace('/^\\s+/u', '', $urlDecode1) ?? $urlDecode1;
+      improved_code: |
+        $urlTrim = preg_replace('/^[\\s\\x00-\\x20]+/u', '', $urlDecode1) ?? $urlDecode1;
+  security_concerns: |
+    Cross-site scripting: the hyperlink scheme filter in the HTML writer can be bypassed by putting a non-whitespace control character (e.g. `\x01`) before `javascript:`. A crafted spreadsheet converted to HTML could then contain a link that runs script when clicked.

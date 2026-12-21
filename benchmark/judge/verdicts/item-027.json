@@ -1,0 +1,11 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Lines 6-9 use forEach with an async callback, so the transaction callback does not wait for the per-line queries and the status update at line 10 and the commit can precede them."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "The new stock_moves INSERT at line 8 runs regardless of whether the UPDATE at line 7 matched a row, so an unknown SKU would record a movement; this needs bad data and the unchecked UPDATE already existed."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "forEach(async ...) at lines 6-9 does not await the callbacks, so the order is marked fulfilled at line 10 while per-line queries are still pending, unlike the replaced for...of loop."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "forEach discards the callback promises, so the transaction body proceeds to the status update and commits while stock queries are in flight, and rejections become unhandled instead of rolling back."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "The forEach(async) at lines 6-9 is not awaited so queries can outlive the transaction; the claim that stock_moves are never inserted is overstated but the core defect is real."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "forEach at line 6 does not await its callbacks, and the INSERT at line 8 only issues after the UPDATE resolves, so line queries can run after the status update and commit, with failures unhandled."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "The unawaited forEach(async) lets the transaction commit after the status update while stock UPDATEs and stock_moves INSERTs are still pending, and their rejections escape the transaction."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "forEach(async) at line 6 is not awaited, so line 10 marks the order fulfilled before stock changes complete and callback errors become unhandled rejections; for...of or Promise.all is the correct fix."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "forEach returns immediately at line 6, so the order status UPDATE at line 10 runs before the stock decrements and moves complete, and the transaction may commit early."}
+]

@@ -1,0 +1,35 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/customers/repository.ts
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        `listCustomers` interpolates `sort` directly into `ORDER BY`, and the `/customers` route passes `req.query.sort` through unchecked. Any authenticated user can inject SQL expressions, for example a `CASE` with a subquery that leaks other organisations' data through the row order. `listContacts` avoids this with a column allowlist, and the same is needed here.
+      start_line: 62
+      end_line: 62
+      existing_code: |
+        ORDER BY ${sort} ${dir}
+      improved_code: |
+        ORDER BY ${['c.name', 'c.segment', 'c.country', 'c.lifetime_value_cents', 'c.created_at'].includes(sort) ? sort : 'c.created_at'} ${dir}
+    - relevant_file: |
+        src/customers/routes.ts
+      issue_header: |
+        Input Validation
+      issue_content: |
+        `pageParams` accepts negative and fractional numbers. A request such as `limit=-1`, `limit=1.5` or `offset=0.5` is passed to `LIMIT`/`OFFSET`, where the database rejects it, so the request fails with a server error instead of using a valid page. This affects both `/contacts` and the new `/customers`.
+      start_line: 12
+      end_line: 13
+      existing_code: |
+        const limit = Math.min(Number(query.limit) || 25, MAX_PAGE_SIZE)
+        const offset = Math.max(Number(query.offset) || 0, 0)
+      improved_code: |
+        const limit = Math.min(Math.max(Math.trunc(Number(query.limit)) || 25, 1), MAX_PAGE_SIZE)
+        const offset = Math.max(Math.trunc(Number(query.offset)) || 0, 0)
+  security_concerns: |
+    SQL injection: the `sort` query parameter of `GET /customers` is concatenated unvalidated into the `ORDER BY` clause in `listCustomers`. An authenticated user can supply arbitrary SQL expressions, such as conditional subqueries, to infer data belonging to other organisations despite the `org_id` filter. Map or check `sort` against a fixed allowlist of columns.
+```

@@ -1,0 +1,20 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Core/XssSanitiser.php
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The scheme-detection regex now runs against the raw attribute value, because the normalisation step was removed. This reintroduces two bypasses of the `javascript:` check. (1) Control characters that browsers ignore when parsing a URL, such as `\x01javascript:` or `ja\x01vascript:`, are no longer stripped. The regex then misses the scheme, the attribute is kept, and the browser strips the control character and runs `javascript:`. (2) An attribute containing invalid UTF-8 makes `preg_match` with the `u` modifier return `false`. The `if` treats that as no match, so the attribute is kept and detection is skipped. A crafted `href`, `src`, `data` or `lowsrc` value can therefore carry an XSS payload through the sanitiser. Restore the normalisation, either by reinstating the removed helper or inline as below.
+      start_line: 188
+      end_line: 188
+      existing_code: |
+        $attrContent = $element->getAttribute($dangerAttribute);
+      improved_code: |
+        $attrContent = mb_convert_encoding($element->getAttribute($dangerAttribute), 'UTF-8', 'UTF-8');
+        $attrContent = preg_replace('#[\x00-\x08\x0E-\x1F\x7F]#u', '', $attrContent) ?? $attrContent;
+  security_concerns: |
+    XSS filter bypass: `XssSanitiser::stripAttributeContents()` no longer substitutes invalid UTF-8 or strips browser-ignored control characters (`\x00-\x08`, `\x0E-\x1F`, `\x7F`) before matching the dangerous-scheme regex. A value such as `href="ja\x01vascript:alert(1)"` or one containing invalid UTF-8 bytes is not detected, so the attribute is not removed. Browsers drop the control character and execute the `javascript:` URL.

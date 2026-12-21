@@ -1,0 +1,7 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "ProfileAbout.vue line 10 passes renderMarkdown output to v-html without sanitizeHtml, so HTML in a user's bio runs script for every visitor."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "marked keeps raw HTML and the bio is never sanitized before v-html at line 17, which is stored XSS."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "bioHtml lacks the sanitizeHtml call that ProfileStatus.vue has, so an onerror payload in the bio executes."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "The bio is rendered with v-html after renderMarkdown only, so an img with onerror executes in the viewer's browser."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "renderMarkdown(props.bio) at line 10 is injected unsanitized through v-html, which allows script injection by a profile owner."}
+]

@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`await releaseLeadership` in the `finally` on digest.ts line 60 is unguarded, so if it rejects it replaces the original error of the run in the log."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`sendOnce` marks the mail only after the send (lines 20-21), so a failed Redis `set` after a successful send counts as a failed mail and the next run sends it again; this needs a Redis error in a small window."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "leader.ts line 11 sets the key with only 'NX' and no expiry, so a process killed during a run leaves the key and every later run returns 'not-leader'."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "`claimLeadership` sets `leader:digest` without EX or PX, so a crash or deploy kill before the `finally` release stops the digest on all instances for good."}
+]

@@ -1,0 +1,73 @@
+== cache-invalidation-bulk-path
+UNREADABLE length
+
+== clean-ci-quoted-shell
+UNREADABLE length
+
+== clean-cors-url-parse
+UNREADABLE length
+
+== clean-money-integer-cents
+UNREADABLE length
+
+== clean-python-list-materialised
+UNREADABLE length
+
+== clean-rn-hooks-refactor
+UNREADABLE length
+
+== clean-sort-whitelist
+UNREADABLE length
+
+== clean-ssrf-guarded-webhook
+UNREADABLE length
+
+== clean-upsert-membership
+UNREADABLE length
+
+== cors-regex-unanchored
+UNREADABLE length
+
+== cursor-equal-timestamps
+UNREADABLE length
+
+== dst-day-boundary
+UNREADABLE length
+
+== email-case-uniqueness
+UNREADABLE length
+
+== gha-github-script-injection
+UNREADABLE length
+
+== jwt-aud-includes-substring
+UNREADABLE length
+
+== money-cents-float
+UNREADABLE length
+
+== non-idempotent-payment-retry
+UNREADABLE length
+
+== order-by-injection
+UNREADABLE length
+
+== promise-all-partial-failure
+UNREADABLE length
+
+== python-generator-twice
+EXTRA [etl/normalise.py
+] Z-Suffix Rejected
+: datetime.fromisoformat does not accept the "Z" suffix on Python < 3.11, so a dump timestamp like "2026-03-01T10:00:00Z" raises ValueError and aborts the export. Normalize the suffix to "+00:00" before parsing. This only bites on older Pythons and only if the dump uses "Z", but it is a common ISO 8601 form.
+
+== rn-stale-effect-deps
+UNREADABLE length
+
+== shell-rsync-quoted-flags
+UNREADABLE length
+
+== ssrf-webhook-test
+UNREADABLE length
+
+== toctou-seat-limit
+UNREADABLE length

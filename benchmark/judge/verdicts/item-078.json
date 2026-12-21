@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Old code read `dir` and defaulted to DESC, while parseSort (sort.ts 28-33) ignores `dir` and makes a bare key ASC, so existing `?sort=total` clients silently flip order; this is a deliberate new contract but a real compatibility consequence."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The named payload `status[toString]=x` is dropped by Express's default qs parser (allowPrototypes is false), and other object or array values stringify without throwing and end up as a FilterError 400 at lines 28-31 or parseDate line 17."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Passing a JS array as a parameter to `= ANY($n)` (lines 10-11) is the standard way node-postgres is used; the claim that the driver might not serialize it is speculation with no failing case."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "A query string cannot carry a null value, and even if one were String(null) -> 'null' is rejected with a FilterError (400), which is the correct response rather than a bug."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "Same claim as R02: `[toString]` keys are ignored by qs by default, so String() at lines 16 and 24 does not throw for the query values Express can produce; invalid objects become FilterError 400."},
+  {"id": "R06", "verdict": "REAL_MINOR", "reason": "The `throw error` at line 20 inside an async handler only becomes an unhandled rejection on Express 4, which the diff does not show, and the old handler had the same behaviour for listOrders failures, so the PR does not worsen it."}
+]

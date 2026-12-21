@@ -1,0 +1,42 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/prefect/context.py
+      issue_header: |
+        Setup Order
+      issue_content: |
+        `ensure_logging_setup()` runs before the serialized `SettingsContext` is entered. In a fresh Dask/Ray worker, logging is therefore configured from the worker's own settings, so logging settings propagated from the parent (such as level, config path or extra loggers) are not applied. Later calls skip setup because `PROCESS_LOGGING_CONFIG` is already populated. Call it after entering the settings context.
+      start_line: 167
+      end_line: 171
+      existing_code: |2
+                    ensure_logging_setup()
+
+                    # Set up settings context
+                    if settings_context := serialized_context.get("settings_context"):
+                        stack.enter_context(SettingsContext(**settings_context))
+      improved_code: |2
+                    # Set up settings context
+                    if settings_context := serialized_context.get("settings_context"):
+                        stack.enter_context(SettingsContext(**settings_context))
+
+                    # Configure logging using the propagated settings
+                    ensure_logging_setup()
+    - relevant_file: |
+        src/prefect/runner/storage.py
+      issue_header: |
+        Validation Gap
+      issue_content: |
+        Minor: `$` with `re.match` also matches just before a trailing newline, so a value like `"abc123\n"` (for example, read from a file or command output without stripping) passes validation. The newline is then kept in `self._commit_sha` and passed on to git. Use `re.fullmatch` to reject it.
+      start_line: 181
+      end_line: 181
+      existing_code: |2
+                if commit_sha and not re.match(r"^[0-9a-fA-F]{4,64}$", commit_sha):
+      improved_code: |2
+                if commit_sha and not re.fullmatch(r"[0-9a-fA-F]{4,64}", commit_sha):
+  security_concerns: |
+    No
+```

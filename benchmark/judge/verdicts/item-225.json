@@ -1,0 +1,8 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "The button at OrderFormScreen.tsx line 93 is disabled only by canSubmit, so a second tap while createOrder is in flight places a duplicate order."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "canSubmit at line 45 ignores submitting, so submit can run twice on a slow connection and post the order twice."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "withRetry is used only by fetchProducts, where fetch reports network failures as TypeError, and the remark needs a hypothetical future caller."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "submitting is set but never used in the disabled condition, so a double tap sends two createOrder requests."},
+{"id": "R05", "verdict": "NOT_A_BUG", "reason": "The Map constructor gives the map callback a contextual tuple type, so TypeScript infers [string, number] and cart.ts line 16 compiles."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "The Pressable stays enabled during the request because canSubmit does not include submitting, which allows the same order to be posted twice."}
+]

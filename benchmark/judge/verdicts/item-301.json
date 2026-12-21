@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "A failing `dropdb` on line 49 prints its own error to standard error, which the cron lines do not redirect, so cron still mails the failure even though `log` goes to standard output."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Both checks lock the same BACKUP_DIR with `flock -n` (lines 30-31) and run 30 minutes apart on Mondays, so an `appdb` check that takes longer makes the `reportsdb` check die."}
+]

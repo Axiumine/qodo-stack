@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "pr-triage.yml line 41 puts `${{ github.event.pull_request.title }}` into the JavaScript source, so a title with a double quote breaks the script or runs the author's code with the job token."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "actions/labeler v5 accepts a string or a list of globs for `any-glob-to-any-file`, so the arrays on lines 12 and 15 of labeler.yml work."}
+]

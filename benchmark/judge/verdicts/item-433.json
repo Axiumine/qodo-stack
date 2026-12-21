@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "repository.ts line 62 puts the raw `sort` query parameter into `ORDER BY ${sort}`, and the route passes any string, so a signed-in user can inject SQL."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`listCustomers` interpolates the unchecked `req.query.sort` into the ORDER BY clause at line 62, unlike `listContacts`, which maps it through a list of columns."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`%${filters.q}%` at line 34 does not escape `%` and `_`, so searches with these characters match too much within the caller's own organization."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "`Math.min(Number(query.limit) || 25, 100)` at routes.ts line 12 lets a negative limit through, which PostgreSQL rejects, so a malformed request gives a 500."}
+]

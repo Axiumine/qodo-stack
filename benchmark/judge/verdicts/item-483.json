@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`bool(os.environ.get(\"WEBHOOK_SKIP_SIGNATURE\", \"false\"))` at settings.py line 8 is true for the text `false`, so `signature.verify` returns without a check and forged webhooks are accepted."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The delivery id is used for the log line at intake.py line 33, and nothing in the PR promises deduplication in the queue."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The PR ships config/receivers.yaml and a setting for its path, so a missing or invalid file is an assumed deployment mistake, and `load` then raises an error that names the cause."}
+]

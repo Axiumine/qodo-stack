@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "stop() at sessionCleanup.ts lines 51-54 waits for the whole run, which can be up to 100 batches, so a shutdown during a large cleanup is delayed."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "The old shutdown also had no rejection handler, stop() never rejects, and Node prints an unhandled rejection and exits non-zero, so the failure is visible."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "server.close was already the gate for shutdown, Node closes idle keep-alive connections on close or after its short timeout, and deleting expired sessions meanwhile is harmless."}
+]

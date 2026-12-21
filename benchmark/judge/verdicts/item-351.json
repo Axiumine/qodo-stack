@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "node-postgres takes its `options` connection parameter from the PGOPTIONS environment variable when the config does not set it, so the lock_timeout exported on migrate.sh line 15 is applied."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "deploy-api.yml line 10 sets `cancel-in-progress: true` for the production group, so a second push to main stops a deploy that is in the middle of its migrations or rollout."}
+]

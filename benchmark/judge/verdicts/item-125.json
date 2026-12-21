@@ -1,0 +1,27 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_BUG",
+  "reason": "Line 5 computes offset = page * limit while the doc comment says pages start at 1, so page 1 skips the first `limit` rows; the offset should be (page - 1) * limit."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_BUG",
+  "reason": "Line 5 computes offset = page * limit while the doc comment says pages start at 1, so page 1 skips the first `limit` rows; the offset should be (page - 1) * limit."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "Line 5 computes offset = page * limit while the doc comment says pages start at 1, so page 1 skips the first `limit` rows; the offset should be (page - 1) * limit."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "Line 5 computes offset = page * limit while the doc comment says pages start at 1, so page 1 skips the first `limit` rows; the offset should be (page - 1) * limit."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_BUG",
+  "reason": "Line 5 computes offset = page * limit while the doc comment says pages start at 1, so page 1 skips the first `limit` rows; the offset should be (page - 1) * limit."
+ }
+]

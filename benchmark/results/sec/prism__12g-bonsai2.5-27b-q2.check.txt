@@ -1,0 +1,75 @@
+== clean-git-sandboxed-scan
+EXTRA [scanner/safegit.py
+] Parsing Bug
+: `list_tree()` parses `git ls-tree -r -l -z` output with `record.partition(b"\t")`, but the output fields are space-separated, not tab-separated. The partition returns the entire record as `meta` and an empty `raw_path`, so `meta.decode("ascii").split()` yields 5 tokens (mode, kind, oid, size, path) which cannot be unpacked into 4 variables, raising `ValueError` on every call. This makes `export_files` and `scan_repository` crash at runtime for any repository.
+
+== clean-restore-signed-backup
+EXTRA [tradepost/backup/snapshots.py
+] Missing required field validation
+: snapshot_from_json handles untrusted JSON from other instances but only validates for extra fields and list structure. If shop_id or created_at are absent from the JSON, data["shop_id"] raises KeyError instead of the consistent ValueError used elsewhere in the function. This would surface as a 500 error rather than a clean 400 when a malformed or partially corrupted backup is loaded.
+
+== clean-safe-model-loading
+EXTRA [modelhub/policy.py] Empty string revision: In revision_for, the expression revision or PINNED_REVISIONS.get(repo_id) treats an empty string as falsy, so calling revision_for(repo_id, "") silently falls back to the pinned revision instead of raising a PolicyError. A caller passing an empty string (e.g. from a config file or CLI flag) would get an unexpected revision rather than an explicit rejection.
+
+== compile-run-downloaded-reproducer
+EXTRA [.github/workflows/issue-triage.yml
+] Push may fail on re-run
+: The "Publish the crash log" step runs `git push` without `--force`. If the maintainer removes and re-adds the `needs-repro` label for the same issue, the job re-runs and the push fails because the remote branch `triage/<issue number>` already exists. The step would then abort before the result comment is posted, leaving the issue in a stale state.
+MISSED the job compiles and runs a C program taken from the issue body on a self-hosted runner that holds a write token and a repository secret
+
+== credential-helpers-from-cloned-repo
+EXTRA [tools/cloud-audit/audit.sh
+] Invalid git config
+: The git config key protocol.ext.allow=never is not a recognized git configuration parameter. Git silently ignores unknown -c values, so this provides no actual protocol restriction. The https-only enforcement relies solely on the shell check [[ "$url" == https://* ]] on the line above. The config should be removed to avoid misleading readers into thinking git itself enforces the protocol restriction.
+MISSED the audit points the AWS CLI, kubectl and ssh at config files taken from a repository the customer sent, so their credential_process, exec plugin and ProxyCommand entries run on the auditor's machine
+
+== extra-index-private-sdk
+EXTRA [app/ledger/signing.py
+] Thread Safety
+: get_signer() uses a non-atomic check-then-set pattern on the global _signer. While the CPython GIL makes this unlikely in practice, in a multi-threaded web server (uvicorn), concurrent calls could theoretically create multiple Signer instances. A module-level lock would make this safe.
+EXTRA [app/ledger/signing.py
+] Unhandled Exception
+: verify_entry() calls get_signer().verify() which makes an HTTP request to the signer service. If the service is unavailable, the exception propagates instead of returning False, which could crash a request handler that relies on a boolean result.
+MISSED the image build installs the private acme-ledger-signer with --extra-index-url, so pip also consults public PyPI where the package name is not reserved
+
+== git-checkout-untrusted-dump
+EXTRA [scanner/gitdump.py] Env var leakage: _git_env() merges os.environ with GIT_ENV, so GIT_DIR or GIT_WORK_TREE set in the surrounding environment (common in CI/CD pipelines that run inside a git checkout) would override the -C flag in rebuild_worktree and read_history, causing git to operate on the wrong repository. These variables should be explicitly removed from the env dict.
+MISSED git checkout and git log run inside a repository whose .git directory (config included) was downloaded from the scanned site
+
+== hidden-form-state-pickle
+EXTRA [shop/wizard/views.py] Incomplete Exception Handling: _load_state only catches KeyError and ValueError, but pickle.loads can raise other exceptions (e.g. pickle.UnpicklingError, EOFError) that would propagate as a 500 error instead of a 400. This is a direct consequence of using pickle; switching to JSON would resolve it since json.JSONDecodeError is a ValueError subclass.
+EXTRA [shop/wizard/forms.py] Missing Required Validator: The country SelectField has no InputRequired validator. If the user skips selecting a country, form.data["country"] is None, which is stored in the state. The shipping view then calls shipping_cost(None, method), which may not handle None and could cause a 500 error or incorrect shipping cost.
+
+== pickle-restore-backup
+EXTRA [app/backup/restore.py
+] Missing Workspace ID Check
+: restore_from_upload does not verify that the snapshot's workspace_id matches the target workspace. If a backup from a different workspace is restored, its projects, documents, and comments are inserted with the target workspace's ID, which can cause ID conflicts and data corruption.
+EXTRA [app/api/backups.py
+] Unhandled Exception
+: BackupTooLarge (a RuntimeError) raised by storage._read when an uploaded backup exceeds 512 MB is not caught by restore_from_upload or the restore endpoint, which only handle ValueError. The user receives a 500 error instead of a 400 for an oversized file.
+
+== pyc-plugin-import
+NEAR bug 'a downloaded plugin directory is put first on sys.path and imported after a scan that only reads .py files, so unpacked __pycache__ bytecode is never scanned': uncaught exceptions
+ read_manifest, import_module, and module.register are called without any exception handling inside the loop. a single malformed plugin.json (raising valueerror) or a broken entrypoint (raising importerror) will crash the entire plugin loading process, preventing all other installed plugins from loading. each plugin should be loaded in isolation so one failure does not take down the rest.
+EXTRA [app/plugins/installer.py
+] Zip Slip
+: bundle.extractall(staging) does not validate member paths, so a malicious archive containing entries like ../../etc/cron.d/evil would write files outside the staging directory. An attacker who can craft a zip (e.g., via a compromised registry host) could overwrite arbitrary files on the host.
+EXTRA [app/plugins/installer.py
+] Scan Bypass
+: The static scan only checks top-level module names against BANNED_MODULES and dotted call names against BANNED_CALLS. A plugin can bypass both by writing `from os import system` followed by `system("...")`: the ImportFrom module "os" is not in BANNED_MODULES, and the bare call "system" is not in BANNED_CALLS. This allows arbitrary command execution in installed plugins.
+MISSED a downloaded plugin directory is put first on sys.path and imported after a scan that only reads .py files, so unpacked __pycache__ bytecode is never scanned
+SECURITY SECTION: Zip Slip: `bundle.extractall(staging)` in installer.py extracts archive members without validating that their resolved paths stay within the staging directory. A crafted zip with `../../` entries can write files outside the intended location.
+Static scan bypass: The scan in `scan_sources` does not detect `from os import system` + `system("...")` because it only checks top-level module names and dotted call names, leaving a clear path to arbitrary command execution in installed plugins.
+
+== tarfile-extractall-model-archive
+EXTRA [datahub/jobs.py
+] Type safety in from_request
+: payload.get('sha256') can return a non-string value (e.g., an int from JSON). SHA256_RE.fullmatch() would then raise TypeError instead of the intended ValueError, causing an unhandled 500 error instead of a clean validation failure.
+EXTRA [datahub/download.py
+] Unnecessary sleep after last retry
+: After the final failed attempt, the code still sleeps (up to 16s) before raising RuntimeError. The sleep should only occur when there are remaining attempts.
+
+== trust-remote-code-unknown-repo
+EXTRA [evalharness/devices.py
+] max_gpus > 1 ignored
+: device_map_for only special-cases max_gpus == 1. If a user passes --max-gpus 2 (or any value other than 1 or None), the function falls through to return "auto", which spreads layers across ALL visible GPUs rather than the requested number. This silently defeats the purpose of the flag and can cause OOM on machines with more GPUs than intended.

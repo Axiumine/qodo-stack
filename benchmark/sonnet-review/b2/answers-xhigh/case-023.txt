@@ -1,0 +1,36 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/auth/reset.ts
+      issue_header: |
+        Insecure Token
+      issue_content: |
+        `newToken()` builds the password-reset token from `Math.random()`, which is not a cryptographically secure generator. V8's `Math.random` (xorshift128+) state can be recovered from a few observed outputs, each call yields at most ~52 bits, and the result has variable length (it can be only a few characters). An attacker who can predict or brute-force the token can trigger a reset for a victim's email and then call `/password/reset-confirm`, which has no per-token or per-IP throttling, to set a new password and take over the account. Generate the token with `crypto.randomBytes` instead (the `crypto` import is already present).
+      start_line: 13
+      end_line: 15
+      existing_code: |
+        function newToken(): string {
+          return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)
+        }
+      improved_code: |
+        function newToken(): string {
+          return crypto.randomBytes(32).toString('base64url')
+        }
+    - relevant_file: |
+        src/auth/reset.ts
+      issue_header: |
+        Stale Tokens Remain Valid
+      issue_content: |
+        A successful `confirmReset` marks only the presented token as used. Any other unused, unexpired reset tokens for the same user stay valid (up to 5 can be issued per hour). An older reset link, for example one sitting in a compromised or shared inbox, can still be used to change the password again for up to an hour after the legitimate user has already completed a reset. Invalidate the user's remaining tokens in the same transaction.
+      start_line: 49
+      end_line: 49
+      existing_code: |
+        await tx.query('DELETE FROM sessions WHERE user_id = $1', [userId])
+      improved_code: |
+        await tx.query('DELETE FROM sessions WHERE user_id = $1', [userId])
+        await tx.query('UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [userId])
+  security_concerns: |
+    Insecure randomness: password reset tokens in `src/auth/reset.ts` are generated with `Math.random()`, which is predictable and low-entropy. An attacker who can predict the PRNG output can compute a victim's reset token and reset the password, leading to account takeover. Use a CSPRNG such as `crypto.randomBytes(32)`.

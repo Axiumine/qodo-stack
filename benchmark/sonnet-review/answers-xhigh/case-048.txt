@@ -1,0 +1,42 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/screens/OrdersScreen.tsx
+      issue_header: |
+        Filter Ignored
+      issue_content: |
+        The fetch effect uses `status` but does not list it as a dependency. While `page` is 1 (for example, right after opening the screen), pressing another chip makes `setPage(1)` a no-op, so nothing is fetched and the previous filter's orders stay under the newly selected chip. If more pages are available, scrolling then appends page 2 of the new status to page 1 of the old one. The added filter test only switches after paging, so it misses this.
+      start_line: 40
+      end_line: 40
+      existing_code: |2
+          }, [customerId, page])
+      improved_code: |2
+          }, [customerId, status, page])
+    - relevant_file: |
+        src/screens/OrdersScreen.tsx
+      issue_header: |
+        Failure Handling
+      issue_content: |
+        A rejected `loadOrders` call is not caught, and `hasMore` keeps its previous value while `loading` is reset. If page N fails and `hasMore` is true, the next end-reached event requests page N+1, leaving a silent gap in the list. If page 1 of a newly selected filter fails, the old filter's rows remain and later pages of the new filter can be appended to them. The change below stops this mixing; a visible error with a same-page retry would be a fuller solution.
+      start_line: 31
+      end_line: 32
+      existing_code: |2
+              })
+              .finally(() => {
+      improved_code: |2
+              })
+              .catch((error) => {
+                console.warn('Failed to load orders', error)
+                if (!cancelled) {
+                  if (page === 1) {
+                    setOrders([])
+                  }
+                  setHasMore(false)
+                }
+              })
+              .finally(() => {
+  security_concerns: |
+    No

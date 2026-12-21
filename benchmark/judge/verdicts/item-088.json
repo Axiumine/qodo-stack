@@ -1,0 +1,9 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Dockerfile line 7 uses --extra-index-url so pip also consults public PyPI for the internal-only acme-ledger-signer==1.4.2, a classic dependency-confusion exposure in the production signing image, while CI and docs use the internal index only."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "The claim depends on the signer service accepting multi-key verification, which nothing in the shown code supports; the signer is built for the configured key and verify delegates to it."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "Line 35 int() truncates float/Decimal amounts so 1999 and 1999.9 produce identical canonical bytes and both verify, but non-integral cent amounts are an unlikely input."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "verify_entry (lines 50-54) never uses signed.key_id and verifies with the cached signer for the current settings.signing_key_id, so entries signed before a key change would fail verification unless the signer resolves keys itself."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "Dockerfile line 7 --extra-index-url lets pip pick the best version from public PyPI or the internal index, so a public acme-ledger-signer 1.4.2 could be installed into the signing image, unlike CI/docs which use the internal index only."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "Line 35 int() coerces 1999.9 (float/Decimal) to 1999, so an altered amount still passes verify_entry, though fractional cent values are unlikely input."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Dockerfile line 7 adds the internal index alongside public PyPI while CI (PIP_INDEX_URL) and docs (--index-url) replace it, leaving the production build open to resolving the internal package from public PyPI."}
+]

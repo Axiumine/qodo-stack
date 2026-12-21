@@ -1,0 +1,58 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        tracking/client.py
+      issue_header: |
+        Missing Timeout
+      issue_content: |
+        `post_status` calls `requests.post` with no `timeout`, while the same PR adds `TIMEOUT` for `get_status`. If the CRM gateway accepts the connection but never replies, the `push_status_to_crm` Celery task blocks forever and ties up a worker. `requests.Timeout` is also what the retry config in `refresh_shipment` relies on, so a hang here would never raise.
+      start_line: 29
+      end_line: 33
+      existing_code: |
+        response = requests.post(
+            f"{settings.CRM_URL}/shipments/{quote(reference, safe='')}/status",
+            json={"status": status},
+            headers={"Authorization": f"Bearer {settings.CRM_TOKEN}"},
+        )
+      improved_code: |
+        response = requests.post(
+            f"{settings.CRM_URL}/shipments/{quote(reference, safe='')}/status",
+            json={"status": status},
+            headers={"Authorization": f"Bearer {settings.CRM_TOKEN}"},
+            timeout=TIMEOUT,
+        )
+    - relevant_file: |
+        tracking/cache.py
+      issue_header: |
+        File Permissions
+      issue_content: |
+        `tempfile.mkstemp` creates the temp file with mode 0600, and `os.replace` moves it over the target. The snapshot therefore ends up readable only by the writing user, whatever the previous file's mode was. If another process or user (for example a separate reader service) reads `SNAPSHOT_PATH`, it fails with `PermissionError` after the first write by this task.
+      start_line: 10
+      end_line: 10
+      existing_code: |
+        descriptor, temp_name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+      improved_code: |
+        descriptor, temp_name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+        os.fchmod(descriptor, 0o644)
+    - relevant_file: |
+        tracking/tasks.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `push_status_to_crm` sends `shipment.status` without checking it. The `status` column is nullable (`all_statuses` filters `status IS NOT NULL`), so a shipment that was never refreshed is pushed to the CRM as `{"status": null}`. This can overwrite a valid CRM status with null.
+      start_line: 32
+      end_line: 32
+      existing_code: |
+        client.post_status(shipment.reference, shipment.status)
+      improved_code: |
+        if shipment.status is None:
+            log.warning("shipment %s has no status to push", shipment_id)
+            return
+        client.post_status(shipment.reference, shipment.status)
+  security_concerns: |
+    No
+```

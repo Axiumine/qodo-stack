@@ -1,0 +1,14 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "requests.post at client.py lines 29-33 has no timeout, so an unresponsive CRM blocks the Celery worker indefinitely."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "push_status_to_crm posts shipment.status unchecked although all_statuses shows the column can be NULL, so a never-refreshed shipment sends null."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "post_status omits the TIMEOUT that get_status uses, and requests has no default timeout, so the task can hang forever."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "mkstemp creates the file with mode 0600 and os.replace keeps it, so a reader under another user could not open the snapshot; such a reader is not shown."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "autoretry_for at tasks.py line 13 lists only ConnectionError and Timeout, so an HTTPError for a transient 503 from raise_for_status is not retried."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "The task sends shipment.status without a None check at line 32 although NULL statuses exist in the table."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "The CRM call has no timeout argument, so a server that accepts but never answers ties up a worker."},
+{"id": "R08", "verdict": "NOT_A_BUG", "reason": "A missing /var/lib/tracking directory is a deployment assumption that the diff does not show, and the failure would be a clear error."},
+{"id": "R09", "verdict": "REAL_MINOR", "reason": "The snapshot always ends up with mkstemp's 0600 mode after os.replace, which matters only if another user reads it."},
+{"id": "R10", "verdict": "REAL_MINOR", "reason": "A shipment with a NULL status is pushed as {\"status\": null} because line 32 has no guard; whether such shipments are pushed is not shown."},
+{"id": "R11", "verdict": "REAL_BUG", "reason": "requests.post in post_status is called without a timeout, so push_status_to_crm can block its worker for ever."},
+{"id": "R12", "verdict": "REAL_MINOR", "reason": "post_status is called with shipment.status unchecked, so an unrefreshed shipment sends a null status to the CRM."}
+]

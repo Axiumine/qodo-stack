@@ -1,0 +1,62 @@
+[
+ {
+  "id": "R01",
+  "verdict": "NOT_A_BUG",
+  "reason": "isBreaking returns true only when CONVENTIONAL matches and the bang group is captured, so 'not conventional!' returns false (asserted in the test on line 22)."
+ },
+ {
+  "id": "R02",
+  "verdict": "NOT_A_BUG",
+  "reason": "actions/labeler sync-labels only removes labels defined in labeler.yml, and type:* and breaking are not defined there, so they are not stripped."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "Line 41 puts ${{ github.event.pull_request.title }} directly inside a double-quoted JS string in the github-script source, so a title with a double quote runs attacker code in the job."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "Line 41 expands the attacker-controlled PR title into the script source before it runs, so a title that closes the string literal executes arbitrary JavaScript."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_MINOR",
+  "reason": "The branch regex on line 26 omits test, ci and perf which triage.js accepts, so those branches get a spurious, non-blocking warning."
+ },
+ {
+  "id": "R06",
+  "verdict": "NOT_A_BUG",
+  "reason": "The character class [a-z0-9._-] on line 26 does include underscore, so the remark contradicts itself and no valid name is wrongly flagged."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_BUG",
+  "reason": "The PR title is interpolated into the github-script source on line 41, so a title containing a double quote can inject statements into a job holding pull-requests: write."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_BUG",
+  "reason": "Line 41 is textual expression interpolation into a JS string, so a title with a double quote breaks out and runs code, and context.payload.pull_request.title is the safe alternative."
+ },
+ {
+  "id": "R09",
+  "verdict": "REAL_MINOR",
+  "reason": "The branch-name list on line 26 differs from the types triage.js recognises, so branches such as test/foo or ci/foo get a misleading warning."
+ },
+ {
+  "id": "R10",
+  "verdict": "REAL_BUG",
+  "reason": "The title is expanded into the script source on line 41, so a quote or backtick in the PR title ends the string literal and executes attacker-controlled JavaScript."
+ },
+ {
+  "id": "R11",
+  "verdict": "NOT_A_BUG",
+  "reason": "sync-labels only removes labels listed in labeler.yml, so the title-derived type:* and breaking labels are not stripped by the labeler step."
+ },
+ {
+  "id": "R12",
+  "verdict": "REAL_MINOR",
+  "reason": "With the edited trigger added, the title step only calls addLabels, so renaming feat: to chore: leaves both type:feat and type:chore on the PR."
+ }
+]

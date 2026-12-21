@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The workflow triggers on any v* tag and `npm publish` (line 45) uses package.json's version with no tag-vs-version check, so a forgotten bump could publish a different version than the release tag; real but only on operator error."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Same missing tag-to-package.json version check (cited lines 41-42 are the Build step, but the claim applies to the publish step at line 45); real only when the maintainer tags without bumping."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "The 'v*' filter (line 6) matches prerelease tags and line 45 runs plain `npm publish` with no --tag or prerelease flag on the release step, so prerelease tags would fail or be mishandled; a loud, low-impact failure on an uncommon case."}
+]

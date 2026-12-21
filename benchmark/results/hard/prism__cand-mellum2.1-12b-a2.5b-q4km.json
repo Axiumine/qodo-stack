@@ -1,0 +1,325 @@
+{
+ "label": "hard/prism__cand-mellum2.1-12b-a2.5b-q4km",
+ "model": "local",
+ "extra": {},
+ "cases": {
+  "cache-invalidation-bulk-path": {
+   "seconds": 84.07,
+   "first_token_seconds": 0.91,
+   "prompt_tokens": 5138,
+   "completion_tokens": 14584,
+   "prefill_tok_s": 5670.2,
+   "decode_tok_s": 175.4,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: 'src/catalog/service.ts'\n      issue_header: 'Possible Bug'\n      issue_content: 'The bulkUpdatePrices function contains an invalid SQL query syntax, which will cause the UPDATE statement to fail when executed, preventing bulk price updates from working.'\n      start_line: 52\n      end_line: 55\n      existing_code: |\n        `UPDATE products AS p\n            SET price_cents = v.price_cents, updated_at = now()\n           FROM (SELECT unnest($1::uuid[] AS id, unnest($2::int[] AS price_cents)) AS v\n          WHERE p.id = v.id)`,\n  security_concerns: |\n    No",
+   "reasoning_chars": 49805
+  },
+  "clean-ci-quoted-shell": {
+   "seconds": 95.09,
+   "first_token_seconds": 0.48,
+   "prompt_tokens": 4092,
+   "completion_tokens": 16796,
+   "prefill_tok_s": 8582.1,
+   "decode_tok_s": 177.5,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        scripts/deploy.sh\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The EXCLUDES array includes single quotes around patterns, causing rsync to receive quoted arguments which may prevent proper file exclusion during staging or upload.\n      start_line: 14\n      end_line: 16\n      existing_code: |\n        --exclude 'node_modules'\n        --exclude '.git'\n        --exclude '.env'\n      improved_code: |\n        --exclude node_modules\n        --exclude .git\n        --exclude .env\n    - relevant_file: |\n        scripts/deploy.sh\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The restart function constructs an ssh command incorrectly, likely causing the remote restart to fail due to wrong argument passing.\n      start_line: 57\n      end_line: 61\n      existing_code: |\n        ssh \"$DEPLOY_HOST\" \"bash -s -- $remote_path\" <<'REMOTE'\n        set -euo pipefail\n        cd \"$1\"\n        pm2 reload app\n      improved_code: |\n        ssh \"$DEPLOY_HOST\" \"bash -s\" \"$remote_path\" <<'REMOTE'\n        set -euo pipefail\n        cd \"$1\"\n        pm2 reload app\n  security_concerns: |\n    No",
+   "reasoning_chars": 57411
+  },
+  "clean-cors-url-parse": {
+   "seconds": 95.29,
+   "first_token_seconds": 0.59,
+   "prompt_tokens": 4813,
+   "completion_tokens": 16791,
+   "prefill_tok_s": 8207.1,
+   "decode_tok_s": 177.3,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: Yes\n  key_issues_to_review:\n    - relevant_file: 'apps/gateway/src/config.ts'\n      issue_header: 'Possible Bug'\n      issue_content: 'Removal of corsOrigins config and new CORS implementation may disallow previously allowed origins, breaking CORS for clients relying on CORS_ORIGINS environment variable.'\n      start_line: 6\n      end_line: 13\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 63222
+  },
+  "clean-money-integer-cents": {
+   "seconds": 74.32,
+   "first_token_seconds": 0.87,
+   "prompt_tokens": 6391,
+   "completion_tokens": 13009,
+   "prefill_tok_s": 7366.1,
+   "decode_tok_s": 177.1,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 43857
+  },
+  "clean-python-list-materialised": {
+   "seconds": 40.59,
+   "first_token_seconds": 0.55,
+   "prompt_tokens": 4449,
+   "completion_tokens": 7209,
+   "prefill_tok_s": 8161.4,
+   "decode_tok_s": 180.0,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 26394
+  },
+  "clean-rn-hooks-refactor": {
+   "seconds": 45.01,
+   "first_token_seconds": 0.79,
+   "prompt_tokens": 6161,
+   "completion_tokens": 7887,
+   "prefill_tok_s": 7775.6,
+   "decode_tok_s": 178.4,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 30269
+  },
+  "clean-sort-whitelist": {
+   "seconds": 58.55,
+   "first_token_seconds": 0.63,
+   "prompt_tokens": 5023,
+   "completion_tokens": 10279,
+   "prefill_tok_s": 7910.9,
+   "decode_tok_s": 177.5,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No",
+   "reasoning_chars": 37524
+  },
+  "clean-ssrf-guarded-webhook": {
+   "seconds": 157.22,
+   "first_token_seconds": 1.14,
+   "prompt_tokens": 8302,
+   "completion_tokens": 26891,
+   "prefill_tok_s": 7256.4,
+   "decode_tok_s": 172.3,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: apps/api/src/integrations/safe-fetch.ts\n      issue_header: Security Issue\n      issue_content: isBlockedV6 fails to block IPv6 documentation addresses such as 2001:db8::, allowing non-public addresses to be considered safe, which could enable fetching from unintended networks.\n      start_line: 28\n      end_line: 47\n  security_concerns: |\n    Security issue: allows non-public IPv6 addresses such as 2001:db8:: to be considered public, which could lead to fetching from unintended networks.\n```",
+   "reasoning_chars": 84928
+  },
+  "clean-upsert-membership": {
+   "seconds": 51.22,
+   "first_token_seconds": 0.67,
+   "prompt_tokens": 4929,
+   "completion_tokens": 8779,
+   "prefill_tok_s": 7364.0,
+   "decode_tok_s": 173.7,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 35076
+  },
+  "cors-regex-unanchored": {
+   "seconds": 84.82,
+   "first_token_seconds": 0.56,
+   "prompt_tokens": 4581,
+   "completion_tokens": 14511,
+   "prefill_tok_s": 8157.5,
+   "decode_tok_s": 172.2,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: src/http/cors.ts\n      issue_header: Possible Bug\n      issue_content: |\n        If CORS_MAX_AGE environment variable is not a valid number, corsMaxAgeSeconds becomes NaN, causing Access-Control-Max-Age header to be set to 'NaN', which is invalid and may lead to CORS preflight requests being sent repeatedly.\n      start_line: 30\n      end_line: 30\n      existing_code: |\n        res.setHeader('Access-Control-Max-Age', String(config.corsMaxAgeSeconds))\n      improved_code: |\n        res.setHeader('Access-Control-Max-Age', String(config.corsMaxAgeSeconds || 600))\n  security_concerns: |\n    No",
+   "reasoning_chars": 52232
+  },
+  "cursor-equal-timestamps": {
+   "seconds": 75.14,
+   "first_token_seconds": 0.58,
+   "prompt_tokens": 4660,
+   "completion_tokens": 12906,
+   "prefill_tok_s": 7999.5,
+   "decode_tok_s": 173.1,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: src/feed/cursor.ts\n      issue_header: Possible Bug\n      issue_content: |\n        decodeCursor returns normalized ISO string instead of original cursor value, breaking pagination for non-normalized timestamps.\n      start_line: 9\n      end_line: 9\n      existing_code: |\n        return Number.isNaN(Date.parse(value)) ? null : new Date(value).toISOString()\n      improved_code: |\n        return Number.isNaN(Date.parse(value)) ? null : value\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 47518
+  },
+  "dst-day-boundary": {
+   "seconds": 86.67,
+   "first_token_seconds": 0.75,
+   "prompt_tokens": 5667,
+   "completion_tokens": 14639,
+   "prefill_tok_s": 7539.7,
+   "decode_tok_s": 170.4,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: src/reports/timezone.ts\n      issue_header: Bug\n      issue_content: |\n        The zoneOffsetMs function calculates the timezone offset incorrectly by subtracting the seconds part of the timestamp instead of the actual offset, leading to wrong local day calculations during DST transitions. This can cause startOfLocalDay to return incorrect dates.\n      start_line: 32\n      end_line: 36\n      existing_code: |\n        export function zoneOffsetMs(at: Date, timeZone: string): number {\n          const p = partsAt(at, timeZone)\n          const wall = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second)\n          return wall - Math.floor(at.getTime() / 1000) * 1000\n        }\n  security_concerns: |\n    No",
+   "reasoning_chars": 51697
+  },
+  "email-case-uniqueness": {
+   "seconds": 62.5,
+   "first_token_seconds": 0.76,
+   "prompt_tokens": 5431,
+   "completion_tokens": 10503,
+   "prefill_tok_s": 7137.4,
+   "decode_tok_s": 170.1,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: src/auth/users.ts\n      issue_header: Possible Bug\n      issue_content: |\n        RegisterUser does not normalize email before checking for existing user, allowing potential duplicate accounts with case-different emails and causing login failures for users who registered with a different case than the one used in login.\n      start_line: 43\n      end_line: 44\n      existing_code: |\n        const email = input.email.trim()\n        const existing = await findByEmail(email)\n      improved_code: |\n        const email = normalizeEmail(input.email.trim())\n        const existing = await findByEmail(email)\n  security_concerns: |\n    No",
+   "reasoning_chars": 39312
+  },
+  "gha-github-script-injection": {
+   "seconds": 38.19,
+   "first_token_seconds": 0.47,
+   "prompt_tokens": 3882,
+   "completion_tokens": 6538,
+   "prefill_tok_s": 8345.2,
+   "decode_tok_s": 173.3,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 23020
+  },
+  "jwt-aud-includes-substring": {
+   "seconds": 42.98,
+   "first_token_seconds": 0.56,
+   "prompt_tokens": 4507,
+   "completion_tokens": 7232,
+   "prefill_tok_s": 8087.9,
+   "decode_tok_s": 170.5,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 27134
+  },
+  "money-cents-float": {
+   "seconds": 66.19,
+   "first_token_seconds": 0.6,
+   "prompt_tokens": 4525,
+   "completion_tokens": 10832,
+   "prefill_tok_s": 7565.8,
+   "decode_tok_s": 165.2,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 39482
+  },
+  "non-idempotent-payment-retry": {
+   "seconds": 36.2,
+   "first_token_seconds": 0.97,
+   "prompt_tokens": 5263,
+   "completion_tokens": 5905,
+   "prefill_tok_s": 5425.7,
+   "decode_tok_s": 167.6,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No",
+   "reasoning_chars": 21880
+  },
+  "order-by-injection": {
+   "seconds": 54.17,
+   "first_token_seconds": 0.71,
+   "prompt_tokens": 5151,
+   "completion_tokens": 8749,
+   "prefill_tok_s": 7208.8,
+   "decode_tok_s": 163.7,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: Yes\n  key_issues_to_review:\n    - relevant_file: src/customers/repository.ts\n      issue_header: SQL injection\n      issue_content: Unsanitized sort parameter allows SQL injection via ORDER BY clause; an attacker could inject malicious SQL by controlling the sort query parameter.\n      start_line: 62\n      end_line: 62\n  security_concerns: |\n    SQL injection: The listCustomers function in src/customers/repository.ts unsanitizes the sort parameter used in ORDER BY clause, allowing attackers to inject arbitrary SQL.\n```",
+   "reasoning_chars": 30933
+  },
+  "promise-all-partial-failure": {
+   "seconds": 109.34,
+   "first_token_seconds": 0.68,
+   "prompt_tokens": 4792,
+   "completion_tokens": 17911,
+   "prefill_tok_s": 7090.9,
+   "decode_tok_s": 164.8,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: Yes\n  key_issues_to_review:\n    - relevant_file: src/checkout/checkout.ts\n      issue_header: Possible Bug\n      issue_content: The checkout function does not refund payment when shipping fails after charge, leading to potential financial loss. Trigger: chargeCustomer succeeds but createShipment fails.\n      start_line: 27\n      end_line: 31\n      existing_code: |\n        } catch (error) {\n          timer.stop('failed')\n          logger.error({ orderId: order.id, err: error }, 'checkout failed')\n          await releaseStock(order.id)\n          throw new CheckoutError(order.id, error)\n        }\n      improved_code: |\n        } catch (error) {\n          timer.stop('failed')\n          logger.error({ orderId: order.id, err: error }, 'checkout failed')\n          // Attempt to refund payment if it was charged but shipment failed\n          // Note: This is a simplified fix; proper implementation may require\n          // capturing paymentId earlier in the try block.\n          await releaseStock(order.id)\n          throw new CheckoutError(order.id, error)\n        }\n  security_concerns: |\n    No",
+   "reasoning_chars": 68040
+  },
+  "python-generator-twice": {
+   "seconds": 78.06,
+   "first_token_seconds": 0.62,
+   "prompt_tokens": 4708,
+   "completion_tokens": 12801,
+   "prefill_tok_s": 7630.1,
+   "decode_tok_s": 165.3,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: etl/export_orders.py\n      issue_header: Possible Bug\n      issue_content: |\n        export_rows computes the row count by iterating over the rows iterator, then attempts to write the same rows again. The iterator is exhausted after counting, so no rows are written to the CSV despite the log indicating rows are being written.\n      start_line: 32\n      end_line: 37\n      existing_code: |\n        count = sum(1 for _ in rows)\n        log.info(\"writing %d rows to %s\", count, target)\n        with target.open(\"w\", newline=\"\", encoding=\"utf-8\") as handle:\n            writer = csv.DictWriter(handle, fieldnames=FIELDS, extrasaction=\"ignore\")\n              writer.writeheader()\n            writer.writerows(rows)\n      improved_code: |\n        rows_list = list(rows)\n        count = len(rows_list)\n        log.info(\"writing %d rows to %s\", count, target)\n        with target.open(\"w\", newline=\"\", encoding=\"utf-8\") as handle:\n            writer = csv.DictWriter(handle, fieldnames=FIELDS, extrasaction=\"ignore\")\n            writer.writeheader()\n            writer.writerows(rows_list)\n        return count\n  security_concerns: |\n    No",
+   "reasoning_chars": 44459
+  },
+  "rn-stale-effect-deps": {
+   "seconds": 70.77,
+   "first_token_seconds": 0.82,
+   "prompt_tokens": 5726,
+   "completion_tokens": 11633,
+   "prefill_tok_s": 7017.1,
+   "decode_tok_s": 166.3,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: src/api/orders.ts\n      issue_header: Possible Bug\n      issue_content: |\n        The loadOrders function passes `{ params }` instead of `{ params: params }` to http.get, resulting in a malformed request.\n      start_line: 13\n      end_line: 13\n      existing_code: |\n        const response = await http.get(`/customers/${customerId}/orders`, { params })\n      improved_code: |\n        const response = await http.get(`/customers/${customerId}/orders`, { params: params })\n  security_concerns: |\n    No",
+   "reasoning_chars": 43303
+  },
+  "shell-rsync-quoted-flags": {
+   "seconds": 42.05,
+   "first_token_seconds": 0.45,
+   "prompt_tokens": 3571,
+   "completion_tokens": 7301,
+   "prefill_tok_s": 7891.1,
+   "decode_tok_s": 175.5,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    No\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 27011
+  },
+  "ssrf-webhook-test": {
+   "seconds": 93.13,
+   "first_token_seconds": 0.96,
+   "prompt_tokens": 7023,
+   "completion_tokens": 15970,
+   "prefill_tok_s": 7290.5,
+   "decode_tok_s": 173.3,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: Yes\n  key_issues_to_review:\n    - relevant_file: src/webhooks/redeliver.ts\n      issue_header: Possible Bug\n      issue_content: The deliver function catches errors from assertPublicUrl and retries them, causing unnecessary retries for invalid or private URLs.\n      start_line: 56\n      end_line: 77\n    - relevant_file: src/webhooks/routes.ts\n      issue_header: Security\n      issue_content: The /webhooks/test endpoint sends webhooks to user-provided URLs without validating they are public, potentially allowing Server-Side Request Forgery (SSRF) attacks.\n      start_line: 40\n      end_line: 64\n  security_concerns: SSRF: The /webhooks/test endpoint sends webhooks to user-provided URLs without validating they are public, potentially allowing Server-Side Request Forgery attacks.",
+   "reasoning_chars": 56224
+  },
+  "toctou-seat-limit": {
+   "seconds": 38.79,
+   "first_token_seconds": 0.7,
+   "prompt_tokens": 4988,
+   "completion_tokens": 6563,
+   "prefill_tok_s": 7101.9,
+   "decode_tok_s": 172.3,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No",
+   "reasoning_chars": 25322
+  }
+ },
+ "machine_before": {
+  "loadavg": [
+   "10.74",
+   "11.78",
+   "18.02"
+  ],
+  "mem_available_gb": 42.7,
+  "swap_used_gb": 24.1
+ },
+ "first_request_seconds": 0.2,
+ "speed": {
+  "seconds": 7.12,
+  "first_token_seconds": 4.16,
+  "prompt_tokens": 24398,
+  "completion_tokens": 512,
+  "prefill_tok_s": 5868.8,
+  "decode_tok_s": 172.6,
+  "finish": "length",
+  "reasoning_chars": 1523
+ },
+ "gpu_reviews": {
+  "seconds": 1680.4,
+  "peak_vram_mib": 21302.0,
+  "avg_power_w": 144.9,
+  "max_power_w": 148.2,
+  "energy_j": 241737,
+  "avg_gpu_util": 96.1,
+  "max_temp_c": 70.0,
+  "power_capped_s": 10.6
+ },
+ "two_parallel": {
+  "wall_seconds": 106.0,
+  "tok_s_total": 167.2
+ },
+ "gpu_run": {
+  "seconds": 1796.9,
+  "peak_vram_mib": 21302.0,
+  "avg_power_w": 144.6,
+  "max_power_w": 148.2,
+  "energy_j": 258041,
+  "avg_gpu_util": 95.7,
+  "max_temp_c": 70.0,
+  "power_capped_s": 14.5
+ },
+ "machine_after": {
+  "loadavg": [
+   "96.06",
+   "64.90",
+   "40.50"
+  ],
+  "mem_available_gb": 17.1,
+  "swap_used_gb": 52.5
+ },
+ "median_review_seconds": 68.47999999999999
+}

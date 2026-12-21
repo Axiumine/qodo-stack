@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "It assumes a payment without an account or with a missing account row at refunds.ts lines 106-109, and nothing in the PR shows that the schema allows this."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The shared code `payment_not_refundable` and its 404 in STATUS_BY_CODE are a deliberate choice, and the test title names both cases together."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "`captured_cents` is read at refunds.ts line 69 but never compared with the sum of refunds, so a payment can be refunded for more than was captured, against docs/refunds.md line 11."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "When the connection is lost, the unguarded `ROLLBACK` at line 114 rejects and its error replaces the original one, which only affects the diagnosis."}
+]

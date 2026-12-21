@@ -1,0 +1,25 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        ext/jsbn2.js
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The change drops the `x = this.mod(m)` reduction and the `x.signum() == 0` check, so the algorithm now runs on the raw `this`. If `this` is zero (or a multiple of `m`, such as 0 mod an odd `m`), `ac` is false, so the early return does not fire and `v` is zero. The `while(v.isEven())` loop then right-shifts zero forever and never terminates, which hangs the caller. Negative or larger-than-`m` inputs also skip normalization, so the result is no longer guaranteed to be in the range [0, m).
+      start_line: 512
+      end_line: 513
+      existing_code: |
+        if((this.isEven() && ac) || m.signum() == 0) return BigInteger.ZERO;
+        var u = m.clone(), v = this.clone();
+      improved_code: |
+        if(m.signum() == 0) return BigInteger.ZERO;
+        var x = this.mod(m);
+        if((x.isEven() && ac) || x.signum() == 0) return BigInteger.ZERO;
+        var u = m.clone(), v = x.clone();
+  security_concerns: |
+    No
+```

@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        lib/index.js
+      issue_header: |
+        Credential Leak
+      issue_content: |
+        The redirect check was weakened from comparing `origin` (scheme + host + port) to comparing only `hostname`. Sensitive headers listed in `internals.sensitiveCrossHostHeaders` (e.g. `authorization`, `cookie`) are now kept when a redirect keeps the same hostname but changes the scheme or port. For example, a request to `https://example.com` that is redirected to `http://example.com` (a downgrade) now sends the credentials in plaintext. A redirect to `https://example.com:8443`, which can be a different service on the same host, now receives them as well. This is a regression of the earlier cross-origin protection. The original `origin` comparison should be kept, and the comment above it should be restored to match.
+      start_line: 255
+      end_line: 255
+      existing_code: |
+        if (uri.hostname !== parsedLocation.hostname) {
+      improved_code: |
+        if (uri.origin !== parsedLocation.origin) {
+  security_concerns: |
+    Sensitive information exposure: with the `hostname`-only comparison, credential headers such as `authorization` and `cookie` are no longer stripped when a redirect changes the scheme or port on the same host. A redirect from `https://host` to `http://host` sends them unencrypted. A redirect to a different port on the same host can send them to another service. An attacker who controls a `Location` response header, or who can run a service on another port of that host, could capture the credentials.
+```

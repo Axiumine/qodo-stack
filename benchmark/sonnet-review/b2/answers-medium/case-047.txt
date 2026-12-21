@@ -1,0 +1,36 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/auth/login.ts
+      issue_header: |
+        Session Fixation
+      issue_content: |
+        The login handler writes `userId` into the existing session without regenerating the session ID. If the browser already holds a valid signed `sid` from before login, that same ID becomes authenticated. An attacker who can plant or obtain a known `sid` for the victim (shared device, sibling-subdomain cookie injection, or any other code path that creates a session) gains access once the victim logs in. Regenerate the session on successful authentication.
+      start_line: 55
+      end_line: 57
+      existing_code: |
+        req.session.userId = userId
+        req.session.loginAt = Date.now()
+        return res.status(204).end()
+      improved_code: |
+        await new Promise<void>((resolve, reject) => {
+          req.session.regenerate((error) => (error ? reject(error) : resolve()))
+        })
+        req.session.userId = userId
+        req.session.loginAt = Date.now()
+        return res.status(204).end()
+    - relevant_file: |
+        src/http/session.ts
+      issue_header: |
+        Missing Absolute Timeout
+      issue_content: |
+        The old JWT expired 8 hours after login. With `rolling: true`, every request re-issues the cookie and extends the store `expire`, so a session that is used at least once every 8 hours never expires. `loginAt` is stored at login but never checked in `requireAuth`. A stolen cookie, or a forgotten logged-in browser that keeps polling, stays valid indefinitely. This weakens the previous 8-hour limit. Either drop `rolling` or reject sessions whose `loginAt` is older than the maximum age.
+      start_line: 23
+      end_line: 23
+  security_concerns: |
+    Session fixation: the session ID is not regenerated on login (see the `login.ts` issue), so a pre-login session ID stays valid after authentication. Sessions can also be extended indefinitely because `rolling` is enabled and `loginAt` is never enforced.
+```

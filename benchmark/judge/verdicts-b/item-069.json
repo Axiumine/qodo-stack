@@ -1,0 +1,17 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "state.py line 28 runs pickle.loads on the client-controlled hidden 'state' field before the isinstance check, giving unauthenticated remote code execution."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "_load_state catches only KeyError/ValueError (views.py line 19), but UnpicklingError, EOFError, AttributeError etc. from pickle.loads are not ValueError subclasses, so corrupt state gives a 500 instead of 400."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "A truncated pickle that still base64-decodes raises UnpicklingError/EOFError, which line 19 does not catch, so a 500 is returned instead of 400; low impact."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "encode_state (lines 23-24) is plain base64 of a pickle with no signature, and confirm only compares subtotal (views.py line 51), so a user can edit shipping_cost or country in the hidden field and have it reach place_order."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "decode_state unpickles the attacker-controlled state field on /shipping and /confirm, allowing arbitrary code execution before the isinstance check at line 29."},
+{"id": "R06", "verdict": "NOT_A_BUG", "reason": "When the country is missing, SelectField keeps no valid data and pre_validate rejects it as not in choices, so form.validate() fails and a None country never reaches shipping_cost; the PR only adds the ES choice."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "A valid-base64 but corrupt pickle raises UnpicklingError/EOFError that _load_state does not catch (only KeyError/ValueError), producing a 500 rather than 400."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "The state returned from the client is unsigned and trusted; shipping_cost and address can be edited, and confirm only rechecks subtotal (line 51) before place_order."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "pickle.loads on the client-controlled hidden state field (line 28) executes crafted payloads before the isinstance check at line 29, giving RCE."},
+{"id": "R10", "verdict": "NOT_A_BUG", "reason": "place_order in shop.orders is not shown, so whether it subscripts state is speculation; nothing in the diff demonstrates a TypeError."},
+{"id": "R11", "verdict": "REAL_MINOR", "reason": "ConfirmForm collects 'note' but confirm never reads form.note.data and the WizardState has no note field, so the courier note is silently dropped."},
+{"id": "R12", "verdict": "NOT_A_BUG", "reason": "InputRequired fails when raw_data is empty (raises StopValidation with an error), so an absent unchecked checkbox fails validation rather than passing silently."},
+{"id": "R13", "verdict": "REAL_BUG", "reason": "decode_state calls pickle.loads on the client-supplied state field (lines 27-28) and the isinstance check runs after the payload executes, giving RCE."},
+{"id": "R14", "verdict": "REAL_BUG", "reason": "confirm only loads state and checks the cart subtotal; the step-2 page state (shipping={} and shipping_cost 0.00 from the address step) can be posted straight to /checkout/confirm to place an order with no shipping chosen."},
+{"id": "R15", "verdict": "REAL_BUG", "reason": "confirm trusts shipping_cost and address from the client state and only rechecks subtotal (line 51), so posting the address-step state, or an edited one, places an order with free or arbitrary shipping."}
+]

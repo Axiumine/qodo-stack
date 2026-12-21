@@ -1,0 +1,9 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`isBlockedV6` does return false for '0:0:0:0:0:0:0:1', but the URL parser and the resolver deliver canonical text, so no shown path reaches the gap."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`nextBatch` (lines 21-32) only selects pending rows without claiming them, so two overlapping runs send the same webhook twice, which needs concurrent runs."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Returning at most 500 characters of the answer and the redirect target is the purpose of the test endpoint, and safeFetch limits it to public addresses."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "`isBlockedV4` (lines 30-39) has no check for 198.18.0.0/15 although the comment promises to block everything that is not public unicast, but that range is rarely in use."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "`isBlockedV6` accepts 64:ff9b::/96 and 2002::/16 addresses that embed a private IPv4 address, which can be reached only on hosts with NAT64 or 6to4 routing."},
+  {"id": "R06", "verdict": "NOT_A_BUG", "reason": "2001:db8::/32 is reserved for documentation and is not routed, so accepting it only produces a failed connection and no access to an internal network."},
+  {"id": "R07", "verdict": "REAL_MINOR", "reason": "`redeliverPending` awaits each delivery in turn (lines 91-93) with a 10 second timeout, so slow targets delay the rest of the batch."}
+]

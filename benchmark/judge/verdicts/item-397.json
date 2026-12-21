@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Express catches synchronous errors of downstream handlers in its own router layer and passes them to error middleware, so they do not propagate out of `next()` at middleware.ts line 21."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`payload.aud?.includes(...)` at verify.ts line 31 is a substring test when `aud` is a string, so a token for 'billing-api-staging' is accepted, which the former jwt.verify audience option refused."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The space-separated `scope` string is the OAuth standard format that the tests use, and nothing in the PR shows an issuer that sends arrays."}
+]

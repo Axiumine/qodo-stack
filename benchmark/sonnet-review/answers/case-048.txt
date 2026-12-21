@@ -1,0 +1,29 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/screens/OrdersScreen.tsx
+      issue_header: |
+        Filter Ignored
+      issue_content: |
+        The fetch effect reads `status` but does not list it as a dependency. If the user taps a chip while `page` is already 1 (the usual case on first load), `setPage(1)` changes nothing and the effect does not rerun. The chip shows as selected but the list keeps the old filter's orders. The added test only switches filters after paging to page 2, so it misses this.
+      start_line: 40
+      end_line: 40
+      existing_code: |
+          }, [customerId, page])
+      improved_code: |
+          }, [customerId, status, page])
+    - relevant_file: |
+        src/screens/OrdersScreen.tsx
+      issue_header: |
+        Mixed Results
+      issue_content: |
+        A failed request is not handled, and a filter change keeps the previous `orders` and `hasMore` until a new response succeeds. If the first page for a newly selected status fails (e.g. network error), the old status's orders stay under the new chip. A later end-reached event can then request page 2 of the new status and append it to them, skipping its page 1. Handle the rejection so that `page` cannot advance past a failed load, and do not keep the old filter's rows after switching.
+      start_line: 24
+      end_line: 36
+  security_concerns: |
+    No
+```

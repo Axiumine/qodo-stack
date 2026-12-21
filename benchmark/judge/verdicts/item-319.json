@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`runBatch` on line 59 starts every job at once with no limit, so a very large batch opens as many source streams and temp files at the same time; usual batch sizes are not shown."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Node's `fs.copyFileSync` creates the destination with the mode of the source file, so the `.part` file and the renamed export keep 0600."}
+]

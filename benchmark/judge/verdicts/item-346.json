@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The timeout in `uploadPhoto` aborts its own internal controller (upload.ts lines 61-67), not the caller's, so `controller.signal.aborted` is false on a timeout and the message on line 40 is reached."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`await pickPhoto()` on line 18 is outside the try block, so a picker that rejects gives an unhandled rejection and no message; the old code had the same gap."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`uploading` is set only on line 29 after the picker returns, so a quick double tap can start `choose()` twice and the first upload's result can overwrite the state of the second; the window is narrow."}
+]

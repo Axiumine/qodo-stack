@@ -1,0 +1,38 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        lib/fetch/headers.js
+      issue_header: |
+        ReDoS Regression
+      issue_content: |
+        Trimming with a trailing-anchored RegExp (`/[\r\n\t ]+$/`) brings back quadratic backtracking. The removed implementation avoided `.replace()` with such a pattern for exactly this reason. For a value like `'a' + ' '.repeat(N) + 'b'`, the engine rescans the rest of the whitespace run from every start position, so the cost grows as O(N^2). A header value with tens of thousands of spaces passed to `new Headers(...)` or `headers.append(...)` can block the event loop for seconds. Restore the linear trim.
+      start_line: 27
+      end_line: 30
+      existing_code: |
+        return potentialValue.replace(
+            /^[\r\n\t ]+|[\r\n\t ]+$/g,
+            ''
+          )
+      improved_code: |
+        let i = potentialValue.length
+          while (/[\r\n\t ]/.test(potentialValue.charAt(--i)));
+          return potentialValue.slice(0, i + 1).replace(/^[\r\n\t ]+/, '')
+    - relevant_file: |
+        lib/core/util.js
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `generateKeyValues` in the mock utilities now turns array header values into arrays of `Buffer`, but the array branch of `parseHeaders` stores that array as is, without stringifying it. A mocked multi-value header such as `set-cookie: ['a=1', 'b=2']`, read through `request` (which parses the mocked raw headers with `parseHeaders`), now returns an array of `Buffer` objects. Before this change it returned an array of strings. Convert the array elements to strings with the same encoding as the scalar branch.
+      start_line: 223
+      end_line: 223
+      existing_code: |
+        obj[key] = headers[i + 1]
+      improved_code: |
+        obj[key] = headers[i + 1].map(x => x.toString(encoding))
+  security_concerns: |
+    Denial of service (ReDoS): `headerValueNormalize` in `lib/fetch/headers.js` again trims header values with `/^[\r\n\t ]+|[\r\n\t ]+$/g`, which backtracks quadratically on values with long runs of whitespace that are not at the end of the string (for example `'a' + ' '.repeat(50000) + 'b'`). An attacker who controls a header value that the application or a proxy passes into `Headers` can stall the event loop.
+```

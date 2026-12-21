@@ -1,0 +1,10 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Line 11 renders `formatted` via v-html, and line 5 only swaps newlines for <br>, so HTML in the comment body is injected unescaped (stored XSS; the old `{{ body }}` escaped it)."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 5 builds HTML from raw props.body with only newline replacement and line 11 renders it with v-html, so an <img onerror> payload in a comment body executes in the viewer's origin."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "The PR replaced escaped `{{ body }}` interpolation with v-html over unsanitized body (lines 5, 11), so embedded HTML/JS runs; CSS white-space: pre-line is a valid fix."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "Line 11 uses v-html on props.body-derived content without any escaping or sanitization, which is an XSS hole for a comment component."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "body is parsed as markup via v-html on line 11 with only newlines replaced on line 5, so <img onerror> runs script for every viewer of the comment."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "`formatted` (line 5) injects raw props.body into HTML and line 11 renders it with v-html, so markup in a comment body executes."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "v-html on line 11 renders unsanitized body from line 5 where the old code auto-escaped; arbitrary HTML/JS in a comment executes in the viewer's browser."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "The claim is correct despite the wrong line number (141): body is rendered via v-html with only <br> substitution (lines 5, 11), so HTML in a comment executes as script."}
+]

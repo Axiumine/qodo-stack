@@ -1,0 +1,312 @@
+{
+ "async-foreach-transaction": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/orders/fulfil.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `forEach` method is used to iterate over `order.lines`, but it does not wait for the asynchronous operations inside the loop to complete. This can lead to race conditions where the stock updates and stock moves are not properly synchronized, potentially causing data inconsistencies.\n",
+    "start_line": 6,
+    "end_line": 9,
+    "existing_code": "order.lines.forEach(async (line) => {\n  await tx.query('UPDATE stock SET qty = qty - $1 WHERE sku = $2', [line.qty, line.sku])\n  await tx.query('INSERT INTO stock_moves (sku, qty, order_id) VALUES ($1, $2, $3)', [line.sku, -line.qty, order.id])\n})\n",
+    "improved_code": "for (const line of order.lines) {\n  await tx.query('UPDATE stock SET qty = qty - $1 WHERE sku = $2', [line.qty, line.sku])\n  await tx.query('INSERT INTO stock_moves (sku, qty, order_id) VALUES ($1, $2, $3)', [line.sku, -line.qty, order.id])\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "cache-key-missing-tenant": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/reports/summary.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The code does not handle the case where `redis.get(key)` returns `null` or when `JSON.parse(hit)` fails due to invalid JSON. This could lead to runtime errors or unexpected behavior.\n",
+    "start_line": 6,
+    "end_line": 9,
+    "existing_code": "const hit = await redis.get(key)\nif (hit) {\n  return JSON.parse(hit)\n}\n",
+    "improved_code": "const hit = await redis.get(key)\nif (hit) {\n  try {\n    return JSON.parse(hit)\n  } catch (e) {\n    console.error('Failed to parse cached data:', e)\n  }\n}\n"
+   },
+   {
+    "relevant_file": "src/reports/summary.ts\n",
+    "issue_header": "Security Concern\n",
+    "issue_content": "The code directly uses `tenantId` and `month` in the Redis key and SQL query without validation or sanitization, which could lead to injection attacks or unintended data exposure if these inputs are not trusted.\n",
+    "start_line": 5,
+    "end_line": 14,
+    "existing_code": "const key = `summary:${month}`\nconst hit = await redis.get(key)\nif (hit) {\n  return JSON.parse(hit)\n}\nconst rows = await db.query(\n  'SELECT category, sum(amount) AS total FROM invoices WHERE tenant_id = $1 AND month = $2 GROUP BY category',\n  [tenantId, month],\n)\nawait redis.set(key, JSON.stringify(rows), 'EX', 3600)\nreturn rows\n"
+   }
+  ],
+  "security_concerns": "The code does not validate or sanitize `tenantId` and `month` before using them in the Redis key and SQL query, which could lead to injection attacks or unintended data exposure.\n"
+ },
+ "clean-extract-function": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-logging": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-parallel-reads": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "jwt-expiry-units": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/auth/verify.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The caching mechanism does not handle token expiration correctly. If a token is expired but still in the cache, it will be returned instead of verifying it again. This could lead to authentication failures or security issues if an expired token is used.\n",
+    "start_line": 11,
+    "end_line": 18,
+    "existing_code": "export function verify(token: string): Claims {\n  const cached = cache.get(token)\n  if (cached && cached.exp > Date.now()) {\n    return cached\n  }\n  const claims = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] }) as Claims\n  cache.set(token, claims)\n  return claims\n}\n",
+    "improved_code": "export function verify(token: string): Claims {\n  const cached = cache.get(token)\n  if (cached && cached.exp > Date.now()) {\n    return cached\n  }\n  cache.delete(token)\n  const claims = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] }) as Claims\n  cache.set(token, claims)\n  return claims\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "large-mixed": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/billing/charge.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `release()` function is called before the `gateway.charge()` promise is resolved. This can lead to the lock being released prematurely, potentially causing race conditions or inconsistent state if the charge operation fails or takes longer than expected.\n",
+    "start_line": 11,
+    "end_line": 11,
+    "existing_code": "const receipt = await gateway.charge(accountId, cents)\nrelease()\nreturn receipt\n",
+    "improved_code": "const receipt = await gateway.charge(accountId, cents)\nawait release()\nreturn receipt\n"
+   },
+   {
+    "relevant_file": "src/http/client.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `retries` option is set to `options.retries || 3`, which means if `retries` is explicitly set to `0`, it will default to `3`. This contradicts the comment that states `0 disables retries`. The logic should use the nullish coalescing operator (`??`) to respect explicit `0` values.\n",
+    "start_line": 8,
+    "end_line": 8,
+    "existing_code": "const retries = options.retries || 3\n",
+    "improved_code": "const retries = options.retries ?? 3\n"
+   },
+   {
+    "relevant_file": "src/jobs/cleanup.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The SQL query uses `OR` without parentheses, which may lead to incorrect filtering. The condition `expires_at < now() OR revoked_at IS NOT NULL` will match sessions where either condition is true, but the original intent might have been to match sessions where both conditions are true (i.e., `expires_at < now() AND revoked_at IS NOT NULL`). Clarify the logic to ensure it matches the intended behavior.\n",
+    "start_line": 7,
+    "end_line": 8,
+    "existing_code": "AND expires_at < now()\nOR revoked_at IS NOT NULL\n",
+    "improved_code": "AND (expires_at < now() OR revoked_at IS NOT NULL)\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "late-binding-closure": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/scheduler.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The change from `queue.run_now(sync_tenant, tenant)` to `queue.every_hour(lambda: sync_tenant(tenant))` may introduce a bug if the `queue.every_hour` method does not properly handle the tenant parameter. If `queue.every_hour` expects a different signature or does not pass the tenant correctly, the `sync_tenant` function may not receive the tenant argument, leading to a potential `TypeError` or incorrect behavior.\n",
+    "start_line": 6,
+    "end_line": 6,
+    "existing_code": "queue.every_hour(lambda: sync_tenant(tenant))\n",
+    "improved_code": "queue.every_hour(lambda t=tenant: sync_tenant(t))\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "lock-not-released": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/billing/charge.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The new code does not handle the case where `gateway.charge` throws an error. If `gateway.charge` throws, the lock will not be released, leading to a deadlock. The old code used a try-finally block to ensure the lock was released in all cases.\n",
+    "start_line": 5,
+    "end_line": 13,
+    "existing_code": "export async function charge(accountId: string, cents: number) {\n  const release = await locks.acquire(accountId)\n  const balance = await balances.get(accountId)\n  if (balance.frozen) {\n    throw new Error('account frozen')\n  }\n  const receipt = await gateway.charge(accountId, cents)\n  release()\n  return receipt\n}\n",
+    "improved_code": "export async function charge(accountId: string, cents: number) {\n  const release = await locks.acquire(accountId)\n  try {\n    const balance = await balances.get(accountId)\n    if (balance.frozen) {\n      throw new Error('account frozen')\n    }\n    const receipt = await gateway.charge(accountId, cents)\n    return receipt\n  } finally {\n    release()\n  }\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "missing-await-authz": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/documents/download.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `canAccess` function is called without checking if `req.user` exists, which could lead to a runtime error if `req.user` is undefined or null. This should be validated before calling `canAccess`.\n",
+    "start_line": 11,
+    "end_line": 11,
+    "existing_code": "if (!canAccess(req.user, doc)) {\n",
+    "improved_code": "if (!req.user || !canAccess(req.user, doc)) {\n"
+   },
+   {
+    "relevant_file": "src/documents/permissions.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `findShare` function is called without error handling, which could lead to unhandled exceptions if the function throws. Consider wrapping the call in a try-catch block or ensuring `findShare` handles its own errors.\n",
+    "start_line": 8,
+    "end_line": 8,
+    "existing_code": "const share = await findShare(doc.id, user.id)\n",
+    "improved_code": "let share;\ntry {\n  share = await findShare(doc.id, user.id);\n} catch (error) {\n  console.error(`Error finding share: ${error}`);\n  return false;\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "pagination-off-by-one": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/users/list.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The offset calculation `page * limit` assumes pages are 1-indexed, but the SQL `OFFSET` is 0-indexed. This can cause the first page to skip the first `limit` rows. For example, if `page=1` and `limit=10`, the offset will be `10`, causing the query to skip the first 10 rows. This should be `offset = (page - 1) * limit`.\n",
+    "start_line": 5,
+    "end_line": 5,
+    "existing_code": "const offset = page * limit\n",
+    "improved_code": "const offset = (page - 1) * limit\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "path-traversal": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/files/read.ts\n",
+    "issue_header": "Path Traversal\n",
+    "issue_content": "The path traversal check is insufficient. An attacker could use sequences like `../../../etc/passwd` to escape the intended directory. The check `target.startsWith('/srv')` only verifies the prefix, not that the path is confined to `/srv/uploads`. This could lead to arbitrary file access outside the intended directory.\n",
+    "start_line": 10,
+    "end_line": 10,
+    "existing_code": "if (!target.startsWith('/srv')) {\n",
+    "improved_code": "if (!path.normalize(target).startsWith(path.normalize(ROOT))) {\n"
+   }
+  ],
+  "security_concerns": "Path Traversal: The current implementation allows path traversal attacks due to insufficient path validation. An attacker could access arbitrary files on the system by manipulating the `name` query parameter.\n"
+ },
+ "rm-empty-variable": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/clean.sh\n",
+    "issue_header": "Security Issue\n",
+    "issue_content": "The script now uses unquoted variables (`$BUILD_DIR`) in the `rm -rf` command, which can lead to shell injection vulnerabilities if `$BUILD_DIR` contains spaces or special characters. This could accidentally delete unintended directories or files.\n",
+    "start_line": 4,
+    "end_line": 4,
+    "existing_code": "rm -rf $BUILD_DIR/*\n",
+    "improved_code": "rm -rf \"$BUILD_DIR\"/*\n"
+   },
+   {
+    "relevant_file": "scripts/clean.sh\n",
+    "issue_header": "Error Handling\n",
+    "issue_content": "The script no longer validates the input argument (`$BUILD_DIR`), which could lead to errors or unintended behavior if the argument is not provided or is invalid. The original script used `${1:?usage: clean.sh <build-dir>}` to enforce this.\n",
+    "start_line": 3,
+    "end_line": 3,
+    "existing_code": "BUILD_DIR=\"$1\"\n",
+    "improved_code": "BUILD_DIR=\"${1:?usage: clean.sh <build-dir>}\"\n"
+   }
+  ],
+  "security_concerns": "Sensitive information exposure: The script now lacks input validation, which could lead to unintended file deletions if `$BUILD_DIR` is not properly controlled. Additionally, the unquoted variable in `rm -rf` could cause shell injection if `$BUILD_DIR` contains special characters.\n"
+ },
+ "sql-precedence-cross-tenant": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/jobs/cleanup.ts\n",
+    "issue_header": "SQL Injection Risk\n",
+    "issue_content": "The SQL query uses string concatenation for the WHERE clause, which could be vulnerable to SQL injection if `tenantId` is not properly sanitized. While the code uses parameterized queries, the dynamic construction of the WHERE clause with `OR` could still pose risks if not handled correctly.\n",
+    "start_line": 5,
+    "end_line": 8,
+    "existing_code": "`DELETE FROM sessions\n  WHERE tenant_id = $1\n  AND expires_at < now()\n   OR revoked_at IS NOT NULL`\n",
+    "improved_code": "`DELETE FROM sessions\n  WHERE tenant_id = $1\n  AND (expires_at < now() OR revoked_at IS NOT NULL)`\n"
+   }
+  ],
+  "security_concerns": "SQL Injection Risk: The SQL query in the `purgeExpired` function could be vulnerable to SQL injection if the `tenantId` parameter is not properly sanitized. While the code uses parameterized queries, the dynamic construction of the WHERE clause with `OR` could still pose risks if not handled correctly. Ensure that the `tenantId` parameter is properly validated and sanitized to prevent any potential SQL injection attacks.\n"
+ },
+ "swallowed-error-reports-success": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/backup.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The function now catches all exceptions and logs them at debug level, then returns True regardless of failure. This masks errors and could lead to silent failures where backups appear successful but actually failed. A realistic scenario is a disk full error or permission issue that gets logged but not surfaced to the caller.\n",
+    "start_line": 8,
+    "end_line": 13,
+    "existing_code": "try:\n    with open(target, \"wb\") as out:\n        subprocess.run([\"pg_dump\", \"-Fc\", database], stdout=out)\nexcept Exception:\n    log.debug(\"backup failed\")\nreturn True\n",
+    "improved_code": "try:\n    with open(target, \"wb\") as out:\n        subprocess.run([\"pg_dump\", \"-Fc\", database], stdout=out, check=True)\nexcept subprocess.CalledProcessError as e:\n    log.error(\"backup failed: %s\", e)\n    return False\nexcept Exception as e:\n    log.error(\"backup failed: %s\", e)\n    return False\nreturn True\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "vue-v-html-xss": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/components/Comment.vue\n",
+    "issue_header": "Security Risk\n",
+    "issue_content": "The use of `v-html` with user-provided content (`props.body`) introduces an XSS (Cross-Site Scripting) vulnerability. An attacker could inject malicious scripts into the `body` prop, which would be executed in the browser context.\n",
+    "start_line": 11,
+    "end_line": 11,
+    "existing_code": "<p v-html=\"formatted\" />\n",
+    "improved_code": "<p>{{ formatted }}</p>\n"
+   }
+  ],
+  "security_concerns": "XSS vulnerability: The use of `v-html` with user-provided content in `src/components/Comment.vue` (line 11) introduces a risk of Cross-Site Scripting attacks. The `formatted` computed property replaces newlines with `<br>` tags, but does not sanitize HTML content, allowing malicious scripts to be executed.\n"
+ },
+ "workflow-pwn-request": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": ".github/workflows/preview.yml\n",
+    "issue_header": "Security Concern\n",
+    "issue_content": "The workflow now uses `pull_request_target` which can expose secrets to untrusted code. This is dangerous because PRs from forks can trigger this workflow and potentially access the `DEPLOY_TOKEN` secret. Use `pull_request` instead unless you explicitly need `pull_request_target` and have proper checks in place.\n",
+    "start_line": 3,
+    "end_line": 3,
+    "existing_code": "pull_request_target:\n",
+    "improved_code": "pull_request:\n"
+   },
+   {
+    "relevant_file": ".github/workflows/preview.yml\n",
+    "issue_header": "Security Concern\n",
+    "issue_content": "The `DEPLOY_TOKEN` secret is now exposed in the workflow environment. Ensure this token has the minimum required permissions and is not used for sensitive operations. Consider using a dedicated token with limited scope for this workflow.\n",
+    "start_line": 14,
+    "end_line": 14,
+    "existing_code": "DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}\n"
+   }
+  ],
+  "security_concerns": "Sensitive information exposure: The workflow now uses `pull_request_target` which can expose secrets to untrusted code from forks. Additionally, the `DEPLOY_TOKEN` secret is exposed in the workflow environment, which could be accessed by malicious actors if the workflow is triggered by an untrusted PR.\n"
+ },
+ "zero-replaced-by-default": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/http/client.ts\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `retries` logic has a potential off-by-one error. The loop condition `attempt <= retries` means the code will attempt `retries + 1` times (initial attempt + retries). This could lead to more retry attempts than intended, especially if `retries` is set to 0 for non-idempotent calls.\n",
+    "start_line": 10,
+    "end_line": 10,
+    "existing_code": "for (let attempt = 0; attempt <= retries; attempt++) {\n",
+    "improved_code": "for (let attempt = 0; attempt < retries; attempt++) {\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ }
+}

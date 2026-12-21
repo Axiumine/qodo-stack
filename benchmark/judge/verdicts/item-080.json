@@ -1,0 +1,1 @@
+[{"id": "R01", "verdict": "NOT_A_BUG", "reason": "Parallelising the three independent fetches with Promise.all (lines 4-8) is the evident purpose of the PR; the claimed harm (side effects, caller depending on which error is thrown) is speculative, since the calls are read-style fetches and nothing in the diff shows a failing case."}]

@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The `verify` job (lines 22-30) does not check that the tagged commit is on main although docs/releasing.md requires it, but pushing tags needs write access and the npm-publish environment has its own protection rules."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "If the visibility check at line 61 runs out of its five retries after a successful publish, a re-run fails at `npm publish` and the GitHub release job stays blocked, which needs an unusually slow registry."},
+  {"id": "R03", "verdict": "STYLE", "reason": "It asks to run an existing test script in CI and names no defect in check-tag-version.sh."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "The name `acme-widgets` at line 61 equals the name in package.json line 2, so the step is correct and the failure needs a hypothetical rename."}
+]

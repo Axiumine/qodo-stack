@@ -1,0 +1,23 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        modcp.php
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        The `(int)` casts on `$forum_id`, `$topic_id` and `$post_id` were removed, so they now hold raw `$_REQUEST` strings or arrays. A logged-in user can send a value such as `1 OR 1=1` or `t[]=1`. Wherever these IDs are concatenated into SQL or output, this allows injection; array input can also cause conversion warnings or type errors. `??` only handles a missing value and does no sanitizing.
+      start_line: 76
+      end_line: 78
+      existing_code: |
+        $forum_id = $_REQUEST[POST_FORUM_URL] ?? 0;
+        $topic_id = $_REQUEST[POST_TOPIC_URL] ?? 0;
+        $post_id = $_REQUEST[POST_POST_URL] ?? 0;
+      improved_code: |
+        $forum_id = (int)($_REQUEST[POST_FORUM_URL] ?? 0);
+        $topic_id = (int)($_REQUEST[POST_TOPIC_URL] ?? 0);
+        $post_id = (int)($_REQUEST[POST_POST_URL] ?? 0);
+  security_concerns: |
+    SQL injection: in `modcp.php`, `$forum_id`, `$topic_id` and `$post_id` are no longer cast to integers and carry user-controlled request data. The queries that use them are not shown in this diff, but any that interpolate these values without further escaping are injectable, for example via a topic ID of `0 UNION SELECT ...`. The same values could also enable XSS if echoed into HTML or links without escaping. Restore the integer casts.

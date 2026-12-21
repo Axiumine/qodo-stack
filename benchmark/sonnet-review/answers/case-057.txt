@@ -1,0 +1,29 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        backend/Services/Storage/Filesystem.php
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        Removing `escapeDots` also removes the only visible handling of backslash traversal. The remaining check in `applyPathPrefix` only matches `..` next to `$this->separator`, so input such as `..\other_user` passes through. If the storage adapter treats `\` as a directory separator (as Flysystem's path normalization does), a user can leave their path prefix and access other users' files within the storage root.
+      start_line: 238
+      end_line: 243
+      existing_code: |
+        if ($path == '..'
+            || strpos($path, '..'.$this->separator) !== false
+            || strpos($path, $this->separator.'..') !== false
+        ) {
+            $path = $this->separator;
+        }
+      improved_code: |
+        $normalized = str_replace('\\', $this->separator, $path);
+        if (in_array('..', explode($this->separator, $normalized), true)) {
+            $path = $this->separator;
+        }
+  security_concerns: |
+    Path traversal: removing `escapeDots` from `joinPaths` means sequences like `..\` or `\..` are no longer stripped, and the check in `applyPathPrefix` does not detect them when the separator is `/`. Where the underlying adapter converts backslashes to slashes, input such as `..\other_user\file` could reach files outside the user's home directory.
+```

@@ -1,0 +1,46 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/catalog/service.ts
+      issue_header: |
+        Stale Cache
+      issue_content: |
+        `bulkUpdatePrices` writes new prices to the database but never invalidates the cached products. Any product already cached keeps being served by `getProduct` with its old price until the TTL (one hour) expires. Call the new `invalidateMany` after the update, and add it to the import from `./cache`.
+      start_line: 57
+      end_line: 58
+      existing_code: |2
+          )
+          log.info({ requested: changes.length, updated: rowCount }, 'bulk price update applied')
+      improved_code: |2
+          )
+          await invalidateMany(ids)
+          log.info({ requested: changes.length, updated: rowCount }, 'bulk price update applied')
+    - relevant_file: |
+        src/catalog/pricing.ts
+      issue_header: |
+        Duplicate IDs
+      issue_content: |
+        The `UUID` regex accepts either case, but the `Map` compares ids case-sensitively. The same product sent once in lowercase and once in uppercase yields two entries that Postgres treats as one `uuid`, so `UPDATE ... FROM` applies an unpredictable one of the two prices instead of the last. An uppercase id would also produce a cache key that differs from the lowercase one during invalidation. Normalize the id before storing it.
+      start_line: 26
+      end_line: 26
+      existing_code: |2
+            byId.set(id, priceCents)
+      improved_code: |2
+            byId.set(id.toLowerCase(), priceCents)
+    - relevant_file: |
+        src/catalog/pricing.ts
+      issue_header: |
+        Integer Overflow
+      issue_content: |
+        There is no upper bound on `priceCents`. A value above 2147483647 passes validation but fails the `$2::int[]` cast in `bulkUpdatePrices`, so the whole batch fails with a database error that the route does not map to a 400.
+      start_line: 23
+      end_line: 23
+      existing_code: |2
+            if (!Number.isInteger(priceCents) || priceCents < 0) {
+      improved_code: |2
+            if (!Number.isInteger(priceCents) || priceCents < 0 || priceCents > 2_147_483_647) {
+  security_concerns: |
+    No

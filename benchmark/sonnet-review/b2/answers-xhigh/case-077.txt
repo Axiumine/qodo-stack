@@ -1,0 +1,41 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        app/imports/csv_contacts.py
+      issue_header: |
+        Lenient CSV Parsing
+      issue_content: |
+        `csv.DictReader` is created in the default non-strict mode, so broken quoting never raises `csv.Error`, even though `CsvFormatError` and the `except csv.Error` handlers are meant to reject it. An unclosed quote in a small file (for example `a@example.com,"Ann` followed by more rows) makes the reader swallow the following lines into one field up to the next quote or EOF. After the whitespace collapse in `name`, a short remainder still fits in the 200 character limit, so the following contacts are silently merged into one contact's name and the import reports success with no error. `strict=True` makes these cases raise `csv.Error`, which is already mapped to a 400.
+      start_line: 44
+      end_line: 44
+      existing_code: |
+        reader = csv.DictReader(lines)
+      improved_code: |
+        reader = csv.DictReader(lines, strict=True)
+    - relevant_file: |
+        app/imports/csv_contacts.py
+      issue_header: |
+        Wrong Line Numbers
+      issue_content: |
+        `DictReader.line_num` is stale in two cases. It is not updated for blank lines that `DictReader` skips internally, and it is not updated when `next()` raises `csv.Error`. Example: a valid row on line 2, a blank line 3, an invalid e-mail on line 4 is reported as `line 3: invalid e-mail address`. The same stale value feeds the `already appears on line N` message. The `CsvFormatError` raised for a `csv.Error` reports the previous record's line instead of the failing one. The 422 response tells users to fix the file by these numbers, so they point at the wrong row for files with blank lines. Use the underlying reader's counter, `reader.reader.line_num`, here and in the `CsvFormatError` message at the end of `parse_contacts`.
+      start_line: 61
+      end_line: 61
+      existing_code: |
+        line = reader.line_num
+      improved_code: |
+        line = reader.reader.line_num
+    - relevant_file: |
+        app/contacts/routes.py
+      issue_header: |
+        Size Limit Applied Too Late
+      issue_content: |
+        The 5 MB cap is checked only inside the handler. FastAPI/Starlette has already parsed the whole multipart body and written the file to its own spooled temp file before the handler runs, so a much larger upload is fully received and stored on disk before the 413 is returned. The documented "at most 5 MB" is therefore not enforced where the resources are consumed, unless a proxy in front of the app caps the request body. The handler then makes a second full copy of the upload into `tempfile.TemporaryFile()`. Enforce the limit before the body is read (proxy `client_max_body_size` or a `Content-Length` check in middleware), and read `file.file` directly instead of re-spooling it.
+      start_line: 41
+      end_line: 43
+  security_concerns: |
+    No
+```

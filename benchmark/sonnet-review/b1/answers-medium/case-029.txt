@@ -1,0 +1,45 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/astro/src/core/render-context.ts
+      issue_header: |
+        Behavior Regression
+      issue_content: |
+        The `url` field no longer gets its pathname decoded. It is now `new URL(request.url)`, so `url.pathname` stays percent-encoded. `this.pathname` and `params` are still built from the decoded pathname. For a request such as `/caf%C3%A9` or `/a%20b`, `Astro.url.pathname` and `context.url.pathname` now differ from `Astro.originPathname` and `params`, and from what middleware and pages saw before. Code that matches `url.pathname` against decoded routes or paths, such as auth or redirect middleware, may behave differently. The same decode removal appears at the rewrite sites.
+      start_line: 64
+      end_line: 64
+      existing_code: |
+        		protected url = new URL(request.url),
+      improved_code: |
+        		protected url = RenderContext.#createNormalizedUrl(request.url),
+    - relevant_file: |
+        packages/astro/src/core/render-context.ts
+      issue_header: |
+        Inconsistent URL State
+      issue_content: |
+        After a rewrite, `this.url` is rebuilt from the raw `request.url`, while `this.pathname` is set from the decoded rewrite pathname. The two now disagree on encoding, so `Astro.url` and `Astro.originPathname` diverge for rewrites to paths with encoded characters. This is the same decode removal as in the constructor, applied at the rewrite and `#executeRewrite` sites.
+      start_line: 220
+      end_line: 220
+    - relevant_file: |
+        packages/astro/src/vite-plugin-astro-server/request.ts
+      issue_header: |
+        Behavior Regression
+      issue_content: |
+        The dev server used to prepend `config.base` to the decoded pathname (`removeTrailingForwardSlash(config.base) + decodeURI(url.pathname)`). It now prepends it to the raw `url.pathname`. The URL passed to SSR therefore keeps percent-encoding in dev, while `pathname` on the lines above is still decoded. The `trailingSlash` handling that follows now works on the encoded form. Dev and prod may differ for non-ASCII or encoded paths, and anything that compared the URL to decoded values now behaves differently.
+      start_line: 44
+      end_line: 44
+    - relevant_file: |
+        packages/astro/src/env/vite-plugin-env.ts
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `process.env` is now populated in `buildStart` instead of lazily in `load`. `envLoader.get()` runs unconditionally at build start, even when no `astro:env` virtual module is imported. It also copies every loaded variable, including unrelated ones, into `process.env` earlier than before. Values that other plugins or user config read or set during build start can be overwritten. If `envLoader.get()` throws, the build now fails at start even for projects that do not use `astro:env`.
+      start_line: 36
+      end_line: 51
+  security_concerns: |
+    No
+```

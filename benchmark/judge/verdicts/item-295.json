@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`createInvite` calls `requireAdmin` first (service.ts line 37), which finds no membership for an unknown organisation and throws a 403, so the INSERT with the foreign key is never reached."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`createInvite` stores `expires_at` in milliseconds, but line 68 computes `now` in seconds, so `now > expires_at` is never true and invitations never expire."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "Line 69 compares seconds with the millisecond value written on line 35, which makes the 410 branch unreachable and keeps every unused token valid."}
+]

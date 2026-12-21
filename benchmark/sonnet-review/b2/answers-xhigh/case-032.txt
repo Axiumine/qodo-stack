@@ -1,0 +1,38 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/components/TaskColumn.vue
+      issue_header: |
+        Lost Reactivity
+      issue_content: |
+        `const { status, query } = props` copies the prop values once at setup, so `query` is a plain string that never changes. The `visible` computed therefore keeps filtering with the initial empty query. Typing in the "Filter tasks" input in `TaskBoard.vue` has no effect on any column, so the new filter feature does not work. Read `props.query` inside the computed instead. `status` is fixed per column (the column is keyed by it), so the snapshot is fine for that one.
+      start_line: 16
+      end_line: 18
+      existing_code: |
+        const { status, query } = props
+
+        const visible = computed(() => props.tasks.filter((task) => task.status === status && matchesQuery(task, query)))
+      improved_code: |
+        const { status } = props
+
+        const visible = computed(() => props.tasks.filter((task) => task.status === status && matchesQuery(task, props.query)))
+    - relevant_file: |
+        src/stores/tasks.ts
+      issue_header: |
+        Stale Server Data
+      issue_content: |
+        After a successful move, the `api.put<Task>` response is discarded and the task keeps the locally copied fields (only `status` is changed). The previous `setStatus` called `this.load()` after the PUT to pick up server state. If the backend recalculates `position` (or other fields) when the status changes, the moved card stays in the wrong place and may share a `position` with another card in the target column until the next full load. Apply the returned task (or reload) once the request succeeds.
+      start_line: 44
+      end_line: 44
+      existing_code: |
+        await api.put<Task>(`/tasks/${id}/status`, { status })
+      improved_code: |
+        const updated = await api.put<Task>(`/tasks/${id}/status`, { status })
+        replaceTask(this.tasks, updated)
+  security_concerns: |
+    No
+```

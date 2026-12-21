@@ -1,0 +1,14 @@
+== jwt-expiry-units
+EXTRA [src/auth/verify.ts
+] Unbounded Cache Growth
+: The `Map` cache has no size limit, TTL-based eviction, or cleanup mechanism. In a long-running service handling many distinct tokens, the map will grow indefinitely, leading to unbounded memory consumption. Consider adding a max-size cap or periodic pruning of expired entries.
+
+== rm-empty-variable
+EXTRA [scripts/clean.sh
+] Removed safety flags
+: `set -euo pipefail` was removed. Without `-e`, the script continues after a failed command (e.g., a permission error on `rm`), and without `-u`, unset variables silently expand to empty strings. This removes the last line of defense against the empty-variable scenario above.
+
+== swallowed-error-reports-success
+EXTRA [app/backup.py
+] Log severity too low
+: A failed backup is logged at `debug` level. In production environments debug logging is typically disabled, so a failed backup would be completely invisible in logs. This should be at least `warning` (or `error`) so operators can detect backup failures.

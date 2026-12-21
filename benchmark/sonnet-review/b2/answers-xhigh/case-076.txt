@@ -1,0 +1,22 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/invoices/params.ts
+      issue_header: |
+        Wrong Parameter Name
+      issue_content: |
+        Minor: the legacy `limit` alias is validated under the field name `pageSize`. A client that sends `?limit=500` or `?limit=0` now gets a 400 saying "pageSize must be an integer between 1 and 100". The old route said "limit must be ...", and the docs say the 400 "names the parameter". The caller never sent `pageSize`, so the message is confusing. Pass the name of the parameter that was actually used.
+      start_line: 52
+      end_line: 52
+      existing_code: |
+            pageSize: intParam(raw.pageSize ?? raw.limit, 'pageSize', { min: 1, max: MAX_PAGE_SIZE }) || DEFAULT_PAGE_SIZE,
+      improved_code: |
+            pageSize:
+              intParam(raw.pageSize ?? raw.limit, raw.pageSize === undefined && raw.limit !== undefined ? 'limit' : 'pageSize', { min: 1, max: MAX_PAGE_SIZE }) || DEFAULT_PAGE_SIZE,
+  security_concerns: |
+    No
+```

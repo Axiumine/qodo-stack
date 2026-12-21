@@ -1,0 +1,167 @@
+{
+ "cache-invalidation-bulk-path": null,
+ "clean-ci-quoted-shell": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-cors-url-parse": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-money-integer-cents": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/billing/invoice.ts\n",
+    "issue_header": "Unvalidated line netCents\n",
+    "issue_content": "`unitCents * line.qty` on line 25 is stored directly in the invoice line without any validation. The codebase invariant states \"Money is a whole number of cents everywhere,\" yet if `line.qty` is ever a non-integer (e.g. a DB data-integrity issue) or large enough to make the product exceed `MAX_CENTS`, the individual line `netCents` will be invalid. `sumCents` validates the *total*, but two non-integer line values that happen to sum to an integer would slip through, leaving the invoice with fractional `netCents` on its lines. Adding an `assertCents` (or at least a `Number.isSafeInteger` check) on the per-line result would close this gap.\n",
+    "start_line": 25,
+    "end_line": 25,
+    "existing_code": "return { sku: line.sku, qty: line.qty, unitCents, netCents: unitCents * line.qty }\n",
+    "improved_code": "const netCents = unitCents * line.qty\nassertCents(netCents)\nreturn { sku: line.sku, qty: line.qty, unitCents, netCents }\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "clean-python-list-materialised": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes",
+  "key_issues_to_review": [],
+  "security_concerns": "No"
+ },
+ "clean-rn-hooks-refactor": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-sort-whitelist": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-ssrf-guarded-webhook": null,
+ "clean-upsert-membership": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "cors-regex-unanchored": null,
+ "cursor-equal-timestamps": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "dst-day-boundary": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/reports/usage.ts\n",
+    "issue_header": "DST bucket drift\n",
+    "issue_content": "`dayBuckets` advances the cursor by a fixed 24 hours each iteration. Across a DST transition the local day is 23 or 25 hours, so bucket boundaries will no longer align with true local midnights. This creates a 1-hour gap (spring-forward) or overlap (fall-back) between consecutive buckets. In `dailyUsage`, rows falling in that gap are silently dropped by the `find` predicate (`row.occurred_at >= b.start && row.occurred_at < b.end`), leading to under-reported usage on DST-transition days. The fix is to compute the next bucket start via `startOfLocalDay` on a date one calendar day later, rather than adding 86 400 000 ms.\n",
+    "start_line": 37,
+    "end_line": 40,
+    "existing_code": "while (cursor < to) {\n  const start = cursor\n  cursor = new Date(cursor.getTime() + 24 * 60 * 60 * 1000)\n  buckets.push({ day: localDateKey(start, timeZone), start, end: cursor, units: 0 })\n}\n",
+    "improved_code": "while (cursor < to) {\n  const start = cursor\n  const nextDay = new Date(start.getTime() + 24 * 60 * 60 * 1000)\n  cursor = startOfLocalDay(nextDay, timeZone)\n  buckets.push({ day: localDateKey(start, timeZone), start, end: cursor, units: 0 })\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "email-case-uniqueness": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/auth/users.ts\n",
+    "issue_header": "Missing email normalization\n",
+    "issue_content": "In `registerUser`, the email is only trimmed (`input.email.trim()`) but not lowercased. The old code used `input.email.trim().toLowerCase()`, and the new `normalizeEmail` helper does both. Without lowercasing, a user registering with \"Ann@Example.com\" stores that exact casing, so a subsequent login with \"ann@example.com\" (which is normalized to lowercase before the DB lookup) will not find the user in a case-sensitive database. The app-level uniqueness check also misses case-variant duplicates, relying solely on the DB unique index (whose behavior depends on collation). Use `normalizeEmail(input.email)` instead of `input.email.trim()`.\n",
+    "start_line": 43,
+    "end_line": 43,
+    "existing_code": "const email = input.email.trim()\n",
+    "improved_code": "const email = normalizeEmail(input.email)\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "gha-github-script-injection": null,
+ "jwt-aud-includes-substring": null,
+ "money-cents-float": null,
+ "non-idempotent-payment-retry": null,
+ "order-by-injection": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/customers/repository.ts\n",
+    "issue_header": "SQL Injection\n",
+    "issue_content": "In `listCustomers`, the `sort` parameter is interpolated directly into the SQL query (`ORDER BY ${sort} ${dir}`) without any whitelist validation. The route handler passes the raw `req.query.sort` string through, so an attacker can supply a malicious value like `?sort=1; DROP TABLE customers--` to inject arbitrary SQL. The existing `listContacts` function correctly guards against this with the `CONTACT_SORT_COLUMNS` whitelist, but no equivalent protection was added for the new `listCustomers` path.\n",
+    "start_line": 62,
+    "end_line": 62,
+    "existing_code": "  ORDER BY ${sort} ${dir}\n",
+    "improved_code": "  ORDER BY ${CUSTOMER_SORT_COLUMNS[sort] ?? CUSTOMER_SORT_COLUMNS.created} ${dir}\n"
+   },
+   {
+    "relevant_file": "src/customers/routes.ts\n",
+    "issue_header": "Missing sort whitelist\n",
+    "issue_content": "The `/customers` route passes `req.query.sort` directly to `listCustomers` without validating it against a set of allowed column names. A whitelist map (analogous to `CONTACT_SORT_COLUMNS` used by the contacts endpoint) should be defined and applied here so that only known column identifiers reach the query builder.\n",
+    "start_line": 25,
+    "end_line": 25,
+    "existing_code": "  const sort = typeof req.query.sort === 'string' ? req.query.sort : 'c.created_at'\n",
+    "improved_code": "  const sort = typeof req.query.sort === 'string' ? req.query.sort : 'created'\n"
+   }
+  ],
+  "security_concerns": "SQL injection: The `sort` query parameter in the new `GET /customers` endpoint is interpolated directly into a SQL `ORDER BY` clause without whitelist validation. An unauthenticated attacker (or any authenticated user) can send a crafted `sort` value (e.g. `?sort=(SELECT pg_sleep(10))`) to execute arbitrary SQL, potentially reading or destroying data. The contacts endpoint already mitigates this with `CONTACT_SORT_COLUMNS`, but the customers endpoint lacks the same guard.\n"
+ },
+ "promise-all-partial-failure": null,
+ "python-generator-twice": null,
+ "rn-stale-effect-deps": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/screens/OrdersScreen.tsx\n",
+    "issue_header": "Missing dependency\n",
+    "issue_content": "The `useEffect` dependency array is `[customerId, page]` but omits `status`. When the user is already on page 1 and taps a status chip, `onSelectStatus` calls `setStatus(next)` and `setPage(1)`. Since `page` is already 1, React bails out on the identical state value, so no re-render is triggered by `setPage`. Because `status` is not in the dependency array, the effect never re-runs and the list is not refetched with the new filter. This is the most common user flow: open the screen (page 1), then tap a filter chip. The existing test only covers the case where page > 1 when the status changes, so it passes despite the bug.\n",
+    "start_line": 40,
+    "end_line": 40,
+    "existing_code": "}, [customerId, page])\n",
+    "improved_code": "}, [customerId, status, page])\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "shell-rsync-quoted-flags": null,
+ "ssrf-webhook-test": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/webhooks/routes.ts\n",
+    "issue_header": "SSRF Vulnerability\n",
+    "issue_content": "The `/webhooks/test` endpoint fetches a user-supplied `url` directly (line 51) without calling `assertPublicUrl`. An authenticated user can probe internal network addresses (e.g. `http://169.254.169.254/latest/meta-data/` for cloud credentials, or internal service endpoints). The `createWebhook` path validates the URL, but this test endpoint bypasses that check entirely. Additionally, `redirect: 'follow'` (line 53) means even a validated initial URL could be redirected to an internal target. The test at line 72 (`http://127.0.0.1:1/unreachable`) confirms no validation is performed.\n",
+    "start_line": 51,
+    "end_line": 57,
+    "existing_code": "  const response = await fetch(url, {\n    method: 'POST',\n    redirect: 'follow',\n    headers: { 'Content-Type': 'application/json', 'User-Agent': 'Acme-Webhooks/1.0' },\n    body: payload,\n    signal: AbortSignal.timeout(5000),\n  })\n",
+    "improved_code": "  const target = await assertPublicUrl(url)\n  const response = await fetch(target.toString(), {\n    method: 'POST',\n    redirect: 'manual',\n    headers: { 'Content-Type': 'application/json', 'User-Agent': 'Acme-Webhooks/1.0' },\n    body: payload,\n    signal: AbortSignal.timeout(5000),\n  })\n"
+   },
+   {
+    "relevant_file": "src/webhooks/redeliver.ts\n",
+    "issue_header": "Redirects Never Followed\n",
+    "issue_content": "The redeliver fetch uses `redirect: 'manual'` (line 61). Any webhook endpoint that responds with a 3xx redirect will have `response.ok === false`, causing the delivery to be retried and eventually marked as `failed` after 5 attempts. If the intent is to prevent SSRF via redirects, this is fine, but it means legitimate webhook consumers that use redirects (e.g. load balancers, CDN rewrites) will silently fail. Consider documenting this behavior or following redirects to a validated target.\n",
+    "start_line": 59,
+    "end_line": 68
+   }
+  ],
+  "security_concerns": "SSRF via /webhooks/test: The test endpoint accepts a user-supplied URL and issues an HTTP request to it without any SSRF protection (no `assertPublicUrl` call, no IP allowlist/denylist). An authenticated tenant can use this to scan internal network hosts, read cloud instance metadata (e.g. `http://169.254.169.254/latest/meta-data/iam/security-credentials/`), or interact with internal services. The `redirect: 'follow'` option further widens the attack surface by allowing a public URL to redirect to an internal one.\n"
+ },
+ "toctou-seat-limit": null
+}

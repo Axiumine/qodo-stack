@@ -1,0 +1,62 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_MINOR",
+  "reason": "datetime.fromisoformat rejects a trailing 'Z' before Python 3.11, so a Z-suffixed dump on older Python raises; it depends on the unspecified runtime and dump format."
+ },
+ {
+  "id": "R02",
+  "verdict": "NOT_A_BUG",
+  "reason": "sum(1 for _ in rows) does not store rows, so it adds no memory use; the real defect is exhausting the iterator."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_MINOR",
+  "reason": "fromisoformat on 'Z' timestamps fails on Python <3.11, a conditional robustness gap in new parsing code."
+ },
+ {
+  "id": "R04",
+  "verdict": "NOT_A_BUG",
+  "reason": "Raising on a malformed timestamp is the intended fail-loud behavior of this ETL; no concrete failing input is shown."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_MINOR",
+  "reason": "Same Z-suffix limitation of fromisoformat on Python <3.11; the remark itself says it only bites on older Pythons with Z in the dump."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_BUG",
+  "reason": "sum(1 for _ in rows) (line 32) exhausts a generator, so writer.writerows(rows) writes nothing and main's output has only a header."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_BUG",
+  "reason": "export_rows consumes rows twice; main passes a generator, so the CSV contains only the header."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_BUG",
+  "reason": "The counting pass exhausts main's generator expression, so writerows gets nothing and the CSV is header only while success is logged."
+ },
+ {
+  "id": "R09",
+  "verdict": "REAL_BUG",
+  "reason": "First iteration for the count exhausts the generator, so writerows on line 37 receives an empty iterable."
+ },
+ {
+  "id": "R10",
+  "verdict": "REAL_BUG",
+  "reason": "The count pass consumes the one-shot generator from main, leaving a header-only CSV."
+ },
+ {
+  "id": "R11",
+  "verdict": "REAL_BUG",
+  "reason": "writerows on the same exhausted one-shot iterator yields nothing, so the CLI writes only the header."
+ },
+ {
+  "id": "R12",
+  "verdict": "REAL_BUG",
+  "reason": "sum() exhausts the generator passed by main(), so only the header row is written."
+ }
+]

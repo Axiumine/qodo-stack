@@ -1,0 +1,52 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_MINOR",
+  "reason": "buildInvoice multiplies by line.qty (line 25) with no qty validation, so a fractional or negative qty from bad data yields invalid line amounts; hardening gap needing bad data."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_MINOR",
+  "reason": "sumCents asserts only the accumulated total (line 31), so sumCents([0.5,0.5]) returns 1 and sumCents([-100,200]) returns 100; real gap, reachable in buildInvoice only via bad qty."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_MINOR",
+  "reason": "sumCents asserts only the total, so sumCents([-500,600]) passes as 100; real validation gap, reachable only with invalid element values."
+ },
+ {
+  "id": "R04",
+  "verdict": "NOT_A_BUG",
+  "reason": "Strict toCents is the PR's stated design (doc comment: anything else throws); negative or higher-scale unit_price is a hypothetical schema assumption not shown in the diff."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_MINOR",
+  "reason": "Line 25 computes netCents = unitCents * qty without checking qty, so negative or fractional qty puts invalid line amounts in the output even though sumCents/vatCents assert only totals."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_MINOR",
+  "reason": "totalCents = net + vat can exceed MAX_CENTS (1e12) when net is above about 8.2e11 cents, so formatCents/assertCents throws in describeInvoice; real but only for amounts over 8 billion."
+ },
+ {
+  "id": "R07",
+  "verdict": "NOT_A_BUG",
+  "reason": "Rejecting more than two decimals is intentional (documented in toCents); the scale or nullability of unit_price is speculation not supported by the diff, which casts unit_price::text."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_MINOR",
+  "reason": "No qty validation in buildInvoice (lines 23-26), so invalid qty from bad data gives wrong amounts; the same hardening gap as R01, only with invalid input data."
+ },
+ {
+  "id": "R09",
+  "verdict": "NOT_A_BUG",
+  "reason": "The regex ^(\\d{1,9})... does not match '' or whitespace, so toCents throws RangeError, and the tests at line 17 assert exactly that."
+ },
+ {
+  "id": "R10",
+  "verdict": "REAL_MINOR",
+  "reason": "sumCents asserts only the final total, so sumCents([0.5,0.5]) returns 1 and sumCents([1e16,-1e16]) returns 0; real validation gap but inputs in buildInvoice are normally valid."
+ }
+]

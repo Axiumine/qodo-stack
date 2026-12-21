@@ -1,0 +1,49 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Illuminate/Validation/ValidationData.php
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        The wildcard pattern changes from `[^\.]*` to `[^\.]+`. Wildcards no longer match empty-string keys. Input like `['' => ...]` or a key such as `foo.` then fails to expand for rules like `foo.*.bar`, so those items skip validation. This change has nothing to do with the exists/unique refactor and nothing in the PR mentions it.
+      start_line: 58
+      end_line: 58
+      existing_code: |
+        $pattern = str_replace('\*', '[^\.]+', preg_quote($attribute, '/'));
+      improved_code: |
+        $pattern = str_replace('\*', '[^\.]*', preg_quote($attribute, '/'));
+    - relevant_file: |
+        src/Illuminate/Validation/Validator.php
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        `getExplicitKeys` now uses `([^\.]+)` instead of `([^\.]*)`. Attributes whose wildcard segment is an empty key no longer match, so the explicit keys come back empty. Placeholder replacement and `getPrimaryAttribute` lookups then misbehave for those attributes. The change is unrelated to the PR's stated purpose. It is also inconsistent if only one of the two wildcard regexes in the validation code is changed.
+      start_line: 752
+      end_line: 752
+      existing_code: |
+        $pattern = str_replace('\*', '([^\.]+)', preg_quote($this->getPrimaryAttribute($attribute), '/'));
+      improved_code: |
+        $pattern = str_replace('\*', '([^\.]*)', preg_quote($this->getPrimaryAttribute($attribute), '/'));
+    - relevant_file: |
+        src/Illuminate/Validation/Rules/DatabaseRule.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `queryConditions()` writes each where into `$conditions[$column]`, so a later where on the same column overwrites an earlier one. For example, `->where('type', 'a')->whereNot('type', 'b')` keeps only the last condition when the rule is passed as an object. The previous string-based path had the same keyed behavior. But `ValidationRuleParser` now keeps the rule as an object, and the string round trip is skipped whenever `queryConditions()` is non-empty. Conditions that used to be preserved can therefore be lost.
+      start_line: 246
+      end_line: 246
+    - relevant_file: |
+        src/Illuminate/Validation/ValidationRuleParser.php
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        The early return now depends on `queryConditions()`, which is non-empty for plain `where`/`whereNot`/`whereNull` rules. Previously only rules with callbacks (`using`) were returned as objects, and plain rules were compiled to strings. `Exists`/`Unique` rules with simple wheres now take the object path. This changes how they are parsed and cached, for example when they are used with `sometimes` or wildcard rule expansion. Nothing in the diff covers this.
+      start_line: 137
+      end_line: 138
+  security_concerns: |
+    No
+```

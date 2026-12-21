@@ -1,0 +1,72 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_BUG",
+  "reason": "created_at < $2 (line 25) excludes rows equal to the boundary timestamp while ordering has an id tiebreaker, so tied rows are skipped on the next page."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_BUG",
+  "reason": "The keyset predicate compares only created_at though the order is created_at DESC, id DESC, so rows tied with the last row of a page are dropped."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "Filtering with only created_at < $2 against a (created_at, id) ordering skips rows with the same timestamp across pages."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_MINOR",
+  "reason": "decodeCursor re-serializes through toISOString (ms precision) while Postgres stores microseconds, so rows within the truncated sub-millisecond window can be skipped, a narrow case."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_BUG",
+  "reason": "importedAt (line 9) gives every imported row one created_at, and created_at < cursor pagination then skips the rest of that block after the first page."
+ },
+ {
+  "id": "R06",
+  "verdict": "NOT_A_BUG",
+  "reason": "Cursors are produced by encodeCursor from createdAt; Date.parse accepts many formats and no non-ISO input path is shown, so the claim is speculation."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_MINOR",
+  "reason": "Chunk inserts (11-25) are not in a transaction so a failure leaves a partial import, but the old per-row loop was equally non-atomic."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_BUG",
+  "reason": "created_at < $2 drops rows tied at the cursor, and importActivities stamps a whole chunk with one importedAt, so imported activities past the first page are skipped."
+ },
+ {
+  "id": "R09",
+  "verdict": "REAL_BUG",
+  "reason": "A single importedAt for all rows guarantees timestamp ties that the created_at-only cursor skips, so imported data is lost across pages."
+ },
+ {
+  "id": "R10",
+  "verdict": "REAL_BUG",
+  "reason": "The created_at-only predicate skips every row sharing the boundary timestamp, which importActivities makes the normal case."
+ },
+ {
+  "id": "R11",
+  "verdict": "REAL_BUG",
+  "reason": "The cursor encodes only createdAt and the query uses created_at < $2, so tied rows are skipped, which the single importedAt makes likely."
+ },
+ {
+  "id": "R12",
+  "verdict": "NOT_A_BUG",
+  "reason": "With empty items the for loop (line 11) does not run, so no query or logging happens and 0 is returned."
+ },
+ {
+  "id": "R13",
+  "verdict": "NOT_A_BUG",
+  "reason": "If Date.parse is not NaN the Date is valid so toISOString does not throw, and line 9 is inside the try block anyway."
+ },
+ {
+  "id": "R14",
+  "verdict": "REAL_BUG",
+  "reason": "The cursor carries only createdAt while the query uses created_at < $2, so rows tied with the boundary are never returned, especially imported rows."
+ }
+]

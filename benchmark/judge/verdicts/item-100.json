@@ -1,0 +1,37 @@
+[
+ {
+  "id": "R01",
+  "verdict": "NOT_A_BUG",
+  "reason": "findShare errors propagate normally and the remark gives no concrete failure, so this is speculation."
+ },
+ {
+  "id": "R02",
+  "verdict": "NOT_A_BUG",
+  "reason": "It depends on findShare's return contract, which the diff does not show, so a missing share resolving to undefined is speculation."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "canAccess is async and line 11 does not await it, so !Promise is always false, the 403 never fires, and any user can download any document."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "Line 11 tests an un-awaited Promise, which is always truthy, so the 403 branch is dead and the ownership check from the old code is lost."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_BUG",
+  "reason": "canAccess returns a Promise that is not awaited on line 11, so the permission check never denies and any user can download any document."
+ },
+ {
+  "id": "R06",
+  "verdict": "NOT_A_BUG",
+  "reason": "The old code also dereferenced req.user.id on this route, and nothing in the diff shows req.user can be missing."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_BUG",
+  "reason": "The async canAccess result is used without await, so the condition never fires and a user without access can download the document."
+ }
+]

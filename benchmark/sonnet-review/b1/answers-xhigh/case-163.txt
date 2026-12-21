@@ -1,0 +1,46 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/jsx/base.ts
+      issue_header: |
+        Shared Memo Cache
+      issue_content: |
+        `computed` and `prevProps` live in the `memo()` closure, which is normally created once at module scope. That makes them a single cache slot shared by every instance of the component and by every concurrent server request. When two renders receive shallow-equal props, the second one gets the first one's output without calling `component` again. This is wrong whenever the output depends on anything other than props, for example `useContext`/`useRequestContext()` or request-scoped data. A memoized `<Header />` with no props that renders the current user would show the first request's user to later requests. The cache also keeps the last request's props and rendered node alive, and a cached rejected promise from an async component keeps being returned until the props change.
+      start_line: 387
+      end_line: 395
+      existing_code: |
+        let computed: ReturnType<FC<T>> = null
+        let prevProps: T | undefined = undefined
+        const wrapper: MemorableFC<T> = ((props: T) => {
+          if (prevProps && !propsAreEqual(prevProps, props)) {
+            computed = null
+          }
+          prevProps = props
+          return (computed ||= component(props))
+        }) as MemorableFC<T>
+      improved_code: |
+        const wrapper: MemorableFC<T> = ((props: T) => component(props)) as MemorableFC<T>
+    - relevant_file: |
+        src/jsx/hooks/index.ts
+      issue_header: |
+        Redundant Re-renders
+      issue_content: |
+        The store callback `update` always bumps the version counter without checking whether the snapshot changed. The old code called `setState(getSnapshot())`, which skips the re-render when the value is unchanged. Now any store that notifies without changing its snapshot, such as a store that emits on every write or a selector over a larger store, re-renders every subscribed component on each notification. Compare the latest rendered snapshot with `getSnapshot()` before calling `setVersion`.
+      start_line: 421
+      end_line: 421
+      existing_code: |
+        const update = () => setVersion((version) => version + 1)
+      improved_code: |
+        const update = () => {
+          const [snapshot, getSnapshot] = latestSnapshot.current!
+          if (!Object.is(snapshot, getSnapshot())) {
+            setVersion((version) => version + 1)
+          }
+        }
+  security_concerns: |
+    Cross-request data exposure: the new `memo` cache is stored in module-level closure state and is shared by all requests handled by the process. If a memoized component's output depends on request-scoped data that is not part of its props (for example the user from `useRequestContext()` or a context provider), the HTML rendered for one user can be returned to a later request with shallow-equal props. This only happens for memoized components that read such non-prop data.
+```

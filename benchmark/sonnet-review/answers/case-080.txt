@@ -1,0 +1,65 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/_bentoml_impl/server/app.py
+      issue_header: |
+        Unsafe Deserialization
+      issue_content: |
+        The check that rejected `application/vnd.bentoml+pickle` on the main server has been removed. The serde is chosen from the client's `Content-Type` header, so any client that can reach the main server can select the pickle serde and send a crafted payload. Unpickling it can execute arbitrary code.
+      start_line: 648
+      end_line: 650
+      existing_code: |
+        media_type = media_type.split(";")[0].strip()
+
+        method = self.service.apis[name]
+      improved_code: |
+        media_type = media_type.split(";")[0].strip()
+
+        if self.is_main and media_type == "application/vnd.bentoml+pickle":
+            from http import HTTPStatus
+
+            raise BentoMLException(
+                "application/vnd.bentoml+pickle is not allowed in main server",
+                error_code=HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+            )
+
+        method = self.service.apis[name]
+    - relevant_file: |
+        src/_bentoml_impl/server/app.py
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        The local self-proxy no longer passes `media_type="application/json"`, while the `BENTOCLOUD_DEPLOYMENT_URL` branch still does. Local `to_async`/`to_sync` and self-proxy calls now use `RemoteProxy`'s default serialization. If that default is pickle, these calls behave differently from deployed ones and depend on the server accepting pickle payloads.
+      start_line: 299
+      end_line: 299
+      existing_code: |
+        proxy = RemoteProxy("http://localhost:3000", service=self.service, app=app)
+      improved_code: |
+        proxy = RemoteProxy(
+            "http://localhost:3000", service=self.service, app=app, media_type="application/json"
+        )
+    - relevant_file: |
+        src/_bentoml_impl/serde.py
+      issue_header: |
+        Unhandled Exception
+      issue_content: |
+        An uploaded part for a non-file field is now read as `bytes` and passed to `json.loads`. If the content is not decodable text (for example, a binary file sent to such a field), `json.loads` raises `UnicodeDecodeError`, which `except json.JSONDecodeError` does not catch. The request then fails during parsing instead of passing the raw value on to validation.
+      start_line: 223
+      end_line: 226
+      existing_code: |
+        try:
+            data[k] = json.loads(v)
+        except json.JSONDecodeError:
+            data[k] = v
+      improved_code: |
+        try:
+            data[k] = json.loads(v)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            data[k] = v
+  security_concerns: |
+    Insecure deserialization (remote code execution): removing the main-server rejection of `application/vnd.bentoml+pickle` lets an external client choose pickle deserialization just by setting the `Content-Type` header. A malicious pickle body can then run arbitrary code on the server.
+```

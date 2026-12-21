@@ -1,0 +1,72 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/history-scan.sh
+      issue_header: |
+        Missed Findings
+      issue_content: |
+        Commit and tag objects are listed by `git rev-list --objects` with no path, so `paths` comes out empty for them. The script treats an empty `paths` as "dangling", prints a note and does not fail. A secret in the message of a commit reachable from a branch or tag is therefore reported as informational only, and the scan exits 0. This contradicts the header, which says commit messages are scanned and that reachable matches block. Reachability should be decided by presence in the `rev-list` output, not by a non-empty path.
+      start_line: 146
+      end_line: 152
+      existing_code: |
+        paths="$(printf '%s\n' "$NAMES" | awk -v s="$sha" '$1 == s { $1 = ""; sub(/^ /, ""); print }')"
+
+        if [ -z "$paths" ]; then
+      improved_code: |
+        if ! printf '%s\n' "$NAMES" | awk -v s="$sha" '$1 == s { found = 1 } END { exit !found }'; then
+          paths=''
+        else
+          paths="$(printf '%s\n' "$NAMES" | awk -v s="$sha" '$1 == s { $1 = ""; sub(/^ /, ""); print }')"
+          [ -n "$paths" ] || paths='(commit or tag object)'
+        fi
+
+        if [ -z "$paths" ]; then
+    - relevant_file: |
+        scripts/history-scan.sh
+      issue_header: |
+        Pattern Mismatch
+      issue_content: |
+        `SECRET_VALUE` is a pattern written for the pre-commit hook, where it is most likely used with `grep -E`. It is passed through `awk -v`, which interprets backslash escapes: `\.` becomes `.` (with a warning), `\b` becomes a backspace, and so on. awk ERE also lacks some constructs that grep accepts, such as `\s` and `\b`. The rules scanned here can therefore differ from the hook's, giving false positives or silently missed secrets. The `2> /dev/null` on awk hides the warnings. Pass the patterns through `ENVIRON`, which is not escape-processed, or pre-filter the stream with `grep -E`.
+      start_line: 129
+      end_line: 132
+      existing_code: |
+        | LC_ALL=C awk -v sv="$SECRET_VALUE" -v ph="$PLACEHOLDER" '
+        	/^[0-9a-f]{40} (blob|commit|tag|tree) [0-9]+$/ { cur = $1; next }
+        	tolower($0) ~ ph { next }
+        	$0 ~ sv { print cur "\t" substr($0, 1, 120) }
+      improved_code: |
+        | LC_ALL=C SV="$SECRET_VALUE" PH="$PLACEHOLDER" awk '
+        	/^[0-9a-f]{40} (blob|commit|tag|tree) [0-9]+$/ { cur = $1; next }
+        	tolower($0) ~ ENVIRON["PH"] { next }
+        	$0 ~ ENVIRON["SV"] { print cur "\t" substr($0, 1, 120) }
+    - relevant_file: |
+        scripts/history-scan.sh
+      issue_header: |
+        Fails Open
+      issue_content: |
+        The scan depends on the awk header regex `{40}` matching, since `cur` is only set there. Some awk implementations, such as older mawk builds, do not support interval expressions and treat `{40}` literally. In that case `cur` stays empty for every hit, and `[ -n "$sha" ] || continue` drops all of them. The script then prints "clean" with exit 0. The `2> /dev/null` on awk also hides any awk error. A scan whose purpose is to block must not report success when attribution fails. Fail loudly when a hit has no `cur`, or use `[0-9a-f]+` for the header match.
+      start_line: 129
+      end_line: 133
+    - relevant_file: |
+        scripts/history-scan.sh
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The hook lines are evaluated as `eval "$(grep '^SECRET_VALUE' "$HOOK")"`, while audit check 8 rewrites `SECRET_VALUE='` into `SECRET_VALUE+='|` before comparing. That suggests the hook has several plain `SECRET_VALUE='...'` assignments. If so, each `eval` overwrites the previous one, and only the last rule is scanned. `RULE_COUNT` counts lines, not rules in the variable, so the "at least 8" floor still passes. Apply the same `+=`/`|` rewrite before the eval, or confirm the hook already uses `+=`.
+      start_line: 61
+      end_line: 66
+    - relevant_file: |
+        scripts/history-scan.sh
+      issue_header: |
+        Stale Allowlist
+      issue_content: |
+        `ALLOW_USED` is only set when a reachable, non-exempt blob is allowlisted. An allowlisted sha that matched but was classified as dangling, or that is stored only under `SKIP_PATH`, never gets marked as used. The allowlist check then fails it with "matches no object in any of the sixteen", although it does match an object. Intermittent failures like this make the stale-entry check misleading.
+      start_line: 171
+      end_line: 174
+  security_concerns: |
+    No
+```

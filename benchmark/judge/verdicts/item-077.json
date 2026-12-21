@@ -1,0 +1,10 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "The filter `created_at < $2` (line 25) with ORDER BY created_at DESC, id DESC drops the remaining rows that share the boundary timestamp, and the cursor carries no id."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Timestamp-only `created_at < $2` skips tied rows at a page boundary, and import.ts line 9 gives every imported row the same timestamp, so the tie case is routine."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "The single `importedAt` (line 9) replaces the per-statement now() and makes all imported rows tie, which the strict created_at cursor then skips; the PR introduces this side effect."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "The filter `created_at < $2` ignores the id tiebreaker, and one shared importedAt across the whole import means rows past the first page of that block are skipped."},
+  {"id": "R05", "verdict": "REAL_BUG", "reason": "Line 20 builds nextCursor from only the last item's createdAt, which with the strict `<` filter skips same-timestamp rows on the next page; this is the cursor-producing half of the same defect."},
+  {"id": "R06", "verdict": "REAL_BUG", "reason": "One importedAt for the whole import (line 9) with the `created_at < cursor` paging means an import larger than a page is only reachable for its first page, as the next cursor jumps past the tied rest."},
+  {"id": "R07", "verdict": "REAL_BUG", "reason": "importedAt is computed once and written to every row (lines 9, 16), guaranteeing ties that the timestamp-only cursor skips; the composite-keyset fix it names is correct."},
+  {"id": "R08", "verdict": "REAL_BUG", "reason": "The `created_at < $2` filter omits the `id DESC` tiebreaker and importActivities stamps all rows identically so rows are dropped; the 'or duplicated' aside is wrong since the strict `<` cannot duplicate, but the main claim holds."}
+]

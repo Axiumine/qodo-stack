@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "The inner SELECT at lines 18-22 does not filter on `email_normalized IS NULL`, so every batch updates the same first rows and the loop never ends on a table with at least one full batch."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Whether `customers.email` can be NULL is not shown, and the NOT NULL step belongs to a later release that is not part of this PR."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Migration 0058 in the same PR adds the column in the expand step of the runbook, and nothing shows that code is deployed before migrations."}
+]

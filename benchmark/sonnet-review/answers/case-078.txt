@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/invoicing/totals.ts
+      issue_header: |
+        Lost Cents
+      issue_content: |
+        `toCents` applies `Math.floor` directly to a binary floating-point product, so exact cent amounts can lose a whole cent. For example, `19.99 * 100` is `1998.9999999999998`, so `toCents("19.99")` returns 1998, and `"0.29"` gives 28. This affects line totals, `netCents`, `grossCents` and therefore the amount actually charged by `chargeInvoice`. The tests mostly use whole or half amounts and do not catch it. Removing the representation error before flooring keeps the intended truncation of real sub-cent fractions.
+      start_line: 10
+      end_line: 10
+      existing_code: |
+        return Math.floor(parseFloat(String(amount)) * 100)
+      improved_code: |
+        return Math.floor(Number((parseFloat(String(amount)) * 100).toFixed(6)))
+  security_concerns: |
+    No

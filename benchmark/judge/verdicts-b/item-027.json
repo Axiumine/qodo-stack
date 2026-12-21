@@ -1,0 +1,11 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Lines 6-9 use forEach with an async callback, so the transaction callback does not await the per-line queries and can finish (commit) before they complete."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "The stock_moves INSERT at line 8 runs regardless of how many rows the UPDATE matched, which is true, but the original code also never checked row counts, so this is hardening for bad data only."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "forEach(async ...) at line 6 does not await the callbacks, so the status UPDATE on line 10 is issued without waiting for the stock updates and inserts, which the old for...of loop guaranteed."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "The un-awaited async callback lets the transaction body move on to the status update and commit, and query rejections become unhandled rejections rather than rolling back the transaction."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "The main claim is correct: forEach does not await the async queries at lines 6-9, so they may not finish before the transaction ends; 'never inserted' is overstated but the defect is real."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "forEach does not await the callbacks, and each INSERT is only issued after its UPDATE resolves, so it can run after the status update and the commit, with failures left unhandled."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "The transaction callback does not wait for the per-line work started at line 6, so the status update and commit can precede the stock UPDATE and stock_moves INSERT, and failures escape the transaction."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "forEach(async) at line 6 is not awaited, so line 10 marks the order fulfilled immediately and callback errors become unhandled rejections instead of aborting the transaction."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "forEach returns immediately without awaiting its async callbacks, so the status UPDATE on line 10 runs before the stock decrements and stock_moves inserts complete, unlike the original for...of loop."}
+]

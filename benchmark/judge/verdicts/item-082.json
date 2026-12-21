@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "With set -e (line 6) a failing git fetch (21) or checkout -b (24) exits before 'git remote remove fork' (27), leaving the temporary remote; true, but a rerun's set-url (18) tolerates it, so impact is small."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Line 18 falls back to set-url on an existing 'fork' remote and line 27 removes it, so a user's pre-existing remote is overwritten and deleted; real but recoverable configuration loss."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Line 290 strips only \\0 although the comment on 289 promises other control characters; newlines/escapes pass through to the returned filename, a real but low-impact gap."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "Same gap as R03: only \\0 is removed (line 290) while the comment claims control characters, so newlines and escape sequences remain in the filename; real but low impact."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "Both parts hold: line 18 set-url overwrites an existing 'fork' remote and line 27 deletes it, and set -e exits before cleanup on fetch/checkout failure; consequences are limited and recoverable."}
+]

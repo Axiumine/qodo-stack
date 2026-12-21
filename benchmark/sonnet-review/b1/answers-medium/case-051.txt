@@ -1,0 +1,42 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/fs/loader.ts
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        The containment check is now skipped when the lookup type is `LookupType.Root`. Previously every candidate path had to lie inside one of the configured directories. Now a `Root` lookup accepts any candidate that exists on the filesystem. A template that includes or renders a path such as `../../etc/passwd`, or an absolute path, can read files outside the configured `root` directories. This is realistic whenever template names come from untrusted input.
+      start_line: 46
+      end_line: 54
+      existing_code: |
+        const enforceRoot = type !== LookupType.Root
+        for (const filepath of this.candidates(file, dirs, currentFile)) {
+          if (enforceRoot) {
+            let allowed = false
+            for (const dir of dirs) {
+              if (yield this.contains(!!sync, dir, filepath)) { allowed = true; break }
+            }
+            if (!allowed) continue
+          }
+      improved_code: |
+        for (const filepath of this.candidates(file, dirs, currentFile)) {
+          let allowed = false
+          for (const dir of dirs) {
+            if (yield this.contains(!!sync, dir, filepath)) { allowed = true; break }
+          }
+          if (!allowed) continue
+    - relevant_file: |
+        src/filters/array.ts
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        `sort` now uses `orderedCompare`, which puts nil values last. The old comparator used plain `<` and `>`, so a nil value compared as unordered and stayed in place. Existing templates that sort arrays with missing properties will now get a different order. This is a visible change that nothing in the PR description mentions.
+      start_line: 36
+      end_line: 38
+  security_concerns: |
+    Path traversal: in `Loader.lookup`, the directory containment check is now skipped for `LookupType.Root`. A template path such as `../secret` or an absolute path that resolves outside the configured root directories can be loaded if the file exists. That allows reading arbitrary files.
+```

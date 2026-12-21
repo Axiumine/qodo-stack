@@ -1,0 +1,40 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/db/migrations/0021_memberships_unique.ts
+      issue_header: |
+        Migration Failure
+      issue_content: |
+        The unique index is created without first removing duplicate `(org_id, user_id)` rows. The replaced `acceptInvite` inserted without checking for an existing membership, so unless something else prevented it, an existing member accepting another invitation got a second row. On such a database the migration fails, and the `ON CONFLICT (org_id, user_id)` insert has no index to rely on. Deduplicate first, deliberately choosing which row (and role) survives; the suggested change keeps an arbitrary one per pair.
+      start_line: 4
+      end_line: 4
+      existing_code: |2
+          await db.query('CREATE UNIQUE INDEX IF NOT EXISTS memberships_org_user_key ON memberships (org_id, user_id)')
+      improved_code: |2
+          await db.query(
+            'DELETE FROM memberships a USING memberships b WHERE a.org_id = b.org_id AND a.user_id = b.user_id AND a.ctid > b.ctid',
+          )
+          await db.query('CREATE UNIQUE INDEX IF NOT EXISTS memberships_org_user_key ON memberships (org_id, user_id)')
+    - relevant_file: |
+        src/teams/accept-invite.ts
+      issue_header: |
+        Wrong Role
+      issue_content: |
+        For an existing member, `reserveSeat` leaves the membership unchanged, but the outcome still returns `invite.role`. For example, a `viewer` accepting an `admin` invitation is reported as `admin` while remaining `viewer`, and the invitation is consumed. Return the role actually stored in `memberships`; if such an invitation is meant to change the role, that update is missing.
+      start_line: 29
+      end_line: 29
+      existing_code: |2
+            return { orgId: invite.orgId, role: invite.role, alreadyMember: !seat.inserted }
+      improved_code: |2
+            const { rows: members } = await tx.query('SELECT role FROM memberships WHERE org_id = $1 AND user_id = $2', [
+              invite.orgId,
+              userId,
+            ])
+            return { orgId: invite.orgId, role: members[0].role, alreadyMember: !seat.inserted }
+  security_concerns: |
+    No
+```

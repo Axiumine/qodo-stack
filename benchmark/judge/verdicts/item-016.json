@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The removed escapeDots (old lines 197-198) stripped backslash '..' forms that applyPathPrefix (lines 238-241) never checks, so '..\\x' now passes; this is a real loss of defense in depth, but exploitation depends on an adapter treating '\\' as a separator, which the diff does not show."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Same regression: backslash traversal like '..\\other_user' is no longer filtered after escapeDots was deleted and applyPathPrefix only matches '..' next to the separator, but the escape needs adapter normalization that is not in the diff."}
+]

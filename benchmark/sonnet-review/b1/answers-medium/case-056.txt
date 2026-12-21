@@ -1,0 +1,65 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/modules/acroform.js
+      issue_header: |
+        Name Injection
+      issue_content: |
+        The `AS` setter no longer calls `pdfEscapeName`, and it no longer normalizes the leading "/". The raw value is stored and later written into the PDF stream as a name object. A value containing delimiter characters such as spaces, `/`, `>`, `#` or `)` can break out of the name token and inject arbitrary PDF dictionary entries. This happens when the value comes from user-controlled input, for example a form-field state. It is also a functional regression. Setting `AS = "Off"` now stores a string with no leading "/", which produces invalid PDF syntax. `appearanceState` then returns `_AS.substr(1, ...)`, which drops the first real character.
+      start_line: 2146
+      end_line: 2146
+      existing_code: |
+        _AS = value;
+      improved_code: |
+        var name = value === undefined || value === null ? "" : value.toString();
+        if (name.substr(0, 1) === "/") {
+          name = name.substr(1);
+        }
+        _AS = "/" + pdfEscapeName(name);
+    - relevant_file: |
+        src/modules/acroform.js
+      issue_header: |
+        Name Injection
+      issue_content: |
+        The same escaping and "/"-normalization removal was applied to the `AS` setter in `AcroFormChildClass`. A raw, unescaped value is stored and emitted into the PDF. This allows PDF name injection and produces malformed output when the value has no leading "/".
+      start_line: 2299
+      end_line: 2299
+      existing_code: |
+        _AS = value;
+      improved_code: |
+        var name = value === undefined || value === null ? "" : value.toString();
+        if (name.substr(0, 1) === "/") {
+          name = name.substr(1);
+        }
+        _AS = "/" + pdfEscapeName(name);
+    - relevant_file: |
+        src/modules/acroform.js
+      issue_header: |
+        Name Injection
+      issue_content: |
+        The `appearanceState` setter now builds `_AS` as `"/" + value` without `pdfEscapeName` and without the null/undefined and leading-"/" handling. `appearanceState = undefined` yields "/undefined". A value that already starts with "/" yields "//x". A value with special characters is written into the PDF unescaped, which allows name injection and corrupt output.
+      start_line: 2316
+      end_line: 2316
+      existing_code: |
+        _AS = "/" + value;
+      improved_code: |
+        var name = value === undefined || value === null ? "" : value.toString();
+        if (name.substr(0, 1) === "/") {
+          name = name.substr(1);
+        }
+        _AS = "/" + pdfEscapeName(name);
+    - relevant_file: |
+        src/modules/fileloading.js
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        When `allowFsRead` is not set and `process.permission` is absent, the new check throws synchronously. The same is true of the "Permission denied" throws. This also happens in the async path (`sync === false`), where callers expect the failure to be reported through `callback`. An async caller that does not wrap the call in try/catch gets an uncaught exception. Other failures in this function, such as a missing file, use `callback(undefined)`. The check also relies on `this` being the jsPDF instance. A detached call such as `const f = doc.loadFile; f(...)` makes `this.allowFsRead` raise a TypeError instead of the intended error.
+      start_line: 133
+      end_line: 137
+  security_concerns: |
+    Name injection / unescaped output: The removal of `pdfEscapeName` from the `AS` and `appearanceState` setters in `src/modules/acroform.js` lets unescaped, caller-controlled strings be written directly into the PDF as name objects. A value such as `"Off /A (x) /B"` can inject extra dictionary keys or break the PDF structure. The escaping should be restored.
+```

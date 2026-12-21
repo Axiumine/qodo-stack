@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "The old normpath/startswith guard that raised 'Invalid session id in cookie' is deleted and line 263 joins storage_path with SESSION_PREFIX + self.id unchecked, so a cookie id containing separators and '..' (collapsed lexically on Windows, or via existing dirs on POSIX) escapes the session directory, and the remark correctly states these conditions."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Same defect: the containment check was removed from _get_file_path and line 263 returns the joined path directly, so an id with '../' segments taken from the cookie can point outside storage_path."}
+]

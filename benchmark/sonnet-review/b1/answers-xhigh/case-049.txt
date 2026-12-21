@@ -1,0 +1,46 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        pyasn1/type/univ.py
+      issue_header: |
+        DoS Regression
+      issue_content: |
+        The rewritten `Real.__float__` drops three safeguards that were there before: the zero-mantissa shortcut, the `math.ldexp` path for base 2, and the `max_10_exp` check before `pow()`. It now always evaluates `pow(base, exponent)` on arbitrary integers. The BER decoder can produce a base-2 `Real` with an arbitrarily large exponent. A crafted REAL with a huge exponent, even with a zero mantissa, then makes any later `float()`, `int()`, `abs()` or comparison on it allocate a gigantic integer and hang or exhaust memory. The removed code explicitly guarded against this ("refuse to materialize astronomically large integers via pow()").
+
+        Correctness also regresses for base 2 with a large negative exponent. `pow(2, -1100)` underflows to `0.0`, so `Real((1 << 100, 2, -1100))` now returns `0.0` instead of about 9.3e-302. `ldexp` handled this correctly.
+      start_line: 1493
+      end_line: 1496
+      existing_code: |
+        else:
+            return float(
+                self._value[0] * pow(self._value[1], self._value[2])
+            )
+      improved_code: |
+        mantissa, base, exponent = self._value
+        if not mantissa:
+            return 0.0
+        if base == 2:
+            return math.ldexp(float(mantissa), exponent)
+        # base is 10 (prettyIn() rejects everything else)
+        if exponent > sys.float_info.max_10_exp:
+            raise OverflowError('Real value too large to convert to float')
+        return float(mantissa * pow(base, exponent))
+    - relevant_file: |
+        pyasn1/type/univ.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `m /= 10` in `__normalizeBase10` is true division. On Python 3 it turns the integer mantissa into a float. A base-10 `Real` such as `(10**400, 10, 0)` raises `OverflowError`, because the quotient is too large for a float. Mantissas above 2**53 silently lose precision when divided. The normalized tuple also now carries a float mantissa instead of an int, which later encoding or comparison code does not expect. The original `//=` is the correct integer division here.
+      start_line: 1365
+      end_line: 1365
+      existing_code: |
+        m /= 10
+      improved_code: |
+        m //= 10
+  security_concerns: |
+    Denial of service: the new `Real.__float__` removes the exponent guard and the `ldexp` path, and always computes `pow(base, exponent)`. A BER-encoded REAL with a very large binary exponent (for example 2**30 or more, or a long multi-byte exponent field) sent by an untrusted peer makes the next `float()`, `int()` or `abs()` call on the decoded value consume huge CPU and memory.
+```

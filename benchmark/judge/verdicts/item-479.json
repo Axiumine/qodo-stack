@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`countMembers` at accept.ts line 30 and the INSERT at line 36 run without a transaction or lock, so two invitations accepted at the same moment can exceed the seat limit by one."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "What `addMember` did beyond the insert is not shown, so the lost duplicate check and side effects are guesses."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Nothing shows that an organization can be deleted while its invitations remain, so the missing row at accept.ts line 29 is speculation."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "`SEAT_LIMITS` is typed as a Record over every Plan, so a new plan must be added there to compile, and no stored legacy plan value is shown."}
+]

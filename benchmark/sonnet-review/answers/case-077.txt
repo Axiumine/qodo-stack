@@ -1,0 +1,48 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/catalog/service.ts
+      issue_header: |
+        Stale Cache
+      issue_content: |
+        `bulkUpdatePrices` updates prices in the database but never invalidates the cached products. Any product already cached by `getProduct` keeps returning its old price until the one-hour TTL expires. Call the new `invalidateMany(ids)` after the query, and add it to the import from `./cache`.
+      start_line: 57
+      end_line: 58
+      existing_code: |
+          )
+          log.info({ requested: changes.length, updated: rowCount }, 'bulk price update applied')
+      improved_code: |
+          )
+          await invalidateMany(ids)
+          log.info({ requested: changes.length, updated: rowCount }, 'bulk price update applied')
+    - relevant_file: |
+        src/catalog/pricing.ts
+      issue_header: |
+        Input Validation
+      issue_content: |
+        `priceCents` has no upper bound, but the bulk query casts it to `int[]`. A value above 2147483647, such as 3000000000, passes validation, then makes PostgreSQL reject the whole statement. The client gets a server error instead of a 400 `BulkPriceError`.
+      start_line: 23
+      end_line: 23
+      existing_code: |
+            if (!Number.isInteger(priceCents) || priceCents < 0) {
+      improved_code: |
+            if (!Number.isInteger(priceCents) || priceCents < 0 || priceCents > 2147483647) {
+    - relevant_file: |
+        src/catalog/pricing.ts
+      issue_header: |
+        Duplicate IDs
+      issue_content: |
+        The UUID check is case-insensitive, but deduplication compares the raw strings. The same product sent once in uppercase and once in lowercase yields two entries, which become the same `uuid` in the `UPDATE ... FROM`. PostgreSQL then applies an arbitrary one of the two prices, breaking the "last price wins" rule. An uppercase id would also not match a lowercase cache key on invalidation. Lowercase the id before storing it.
+      start_line: 26
+      end_line: 26
+      existing_code: |
+            byId.set(id, priceCents)
+      improved_code: |
+            byId.set(id.toLowerCase(), priceCents)
+  security_concerns: |
+    No
+```

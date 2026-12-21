@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/http/cors.ts
+      issue_header: |
+        Origin Bypass
+      issue_content: |
+        `ORIGIN_PATTERN` is anchored only at the start, so foreign origins such as `https://example.com.evil.io` or `https://example.community` pass `isAllowedOrigin`. They are then reflected in `Access-Control-Allow-Origin` with `Access-Control-Allow-Credentials: true`, which lets an attacker's site make credentialed requests and read the responses. The current rejection tests do not cover this suffix case.
+      start_line: 5
+      end_line: 5
+      existing_code: |
+        const ORIGIN_PATTERN = /^https:\/\/([a-z0-9-]+\.)?example\.com/
+      improved_code: |
+        const ORIGIN_PATTERN = /^https:\/\/([a-z0-9-]+\.)?example\.com$/
+  security_concerns: |
+    CORS misconfiguration: the origin regex in `src/http/cors.ts` has no end anchor, so attacker-registrable origins such as `https://example.com.attacker.net` or `https://example.comevil.com` are treated as trusted. Because credentials are allowed for matched origins, a page on such a domain can call the API with the victim's cookies (where cookie settings permit) and read the responses. Preflight requests from these origins are also approved.

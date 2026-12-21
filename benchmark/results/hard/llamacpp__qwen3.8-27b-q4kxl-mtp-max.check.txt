@@ -1,0 +1,33 @@
+== clean-ssrf-guarded-webhook
+EXTRA [apps/api/src/integrations/safe-fetch.ts
+] SSRF Bypass
+: `isBlockedV6` only recognises IPv4-mapped addresses in the compressed `::ffff:` form. The fully expanded form (e.g. `0:0:0:0:0:ffff:0a00:0005`, which is `::ffff:10.0.0.5`) is a valid IPv6 literal that the `URL` constructor accepts in a host, and `dns.lookup` returns it verbatim. Because none of the `::ffff:` regexes match and the first 16-bit group is `0`, the address falls through to the ULA/link-local check and is allowed. An attacker can therefore reach private IPv4 addresses by submitting a webhook URL like `http://[0:0:0:0:0:ffff:0a00:0005]:8080/x`.
+
+== clean-upsert-membership
+EXTRA [src/db/migrations/0021_memberships_unique.ts
+] Migration risk
+: Creating the unique index can fail on existing databases if duplicate `memberships` rows for the same `org_id` and `user_id` already exist. The previous insert path did not enforce uniqueness, so duplicates may be present in production. This blocks the migration rather than handling the existing data.
+EXTRA [src/teams/accept-invite.ts
+] Inconsistent role
+: When the user is already a member, `reserveSeat` leaves the existing membership role unchanged, but `acceptInvite` still returns the invitation role. If a caller uses the returned `role` for session or authorization, it may not match the persisted membership role. This can happen when a viewer accepts an admin invitation.
+
+== dst-day-boundary
+EXTRA [src/reports/usage.ts
+] Performance
+: For every row returned by the query, `buckets.find(...)` performs a linear scan over all buckets, making the loop O(rows × days). For a customer with a large usage history over many days this becomes noticeably slow. Since buckets are contiguous and sorted by `start`, a binary search (or a simple index pointer that only moves forward) would reduce this to O(rows + days).
+
+== money-cents-float
+EXTRA [src/invoicing/totals.ts
+] Line/total inconsistency
+: `lineTotal` converts each line's float product to cents independently, while `sumNet` accumulates raw floats and converts the sum once. Because of floating-point rounding, the sum of `lines[].netCents` can differ from `netCents` by one cent (e.g. two lines of "19.99" × 1 give 1998 + 1998 = 3996 per-line, but the float sum 39.98 converts to 3997). This makes the per-line breakdown on the invoice not reconcile with the displayed total. Deriving `netCents` as the sum of the already-computed line cents would keep them consistent.
+
+== order-by-injection
+EXTRA [src/customers/routes.ts] Missing sort whitelist: The `/customers` route passes the raw `req.query.sort` string to `listCustomers` with a default of `'c.created_at'` (a raw column reference), whereas the `/contacts` route passes a key like `'created'` that is resolved through a whitelist map in the repository. The route should pass a logical key (e.g. `'created'`, `'name'`) and let the repository map it to a safe column, consistent with how `listContacts` handles sorting.
+
+== shell-rsync-quoted-flags
+EXTRA [scripts/deploy.sh] Empty deploy path: `-p` can be given an empty value, which can make the remote target become the filesystem root or cause ambiguous remote commands. Validate that `DEPLOY_PATH` is non-empty before running `upload` and `restart`.
+
+== toctou-seat-limit
+NEAR bug 'seat limit is checked with a separate count and the membership inserted afterwards, outside a transaction or lock': data integrity the `insert into memberships` and `markaccepted` are two separate queries with no transaction. if `markaccepted` fails (or the process crashes) after the insert succeeds, the invitation remains pending. a subsequent call to `acceptinvitation` with the same token will pass the `acceptedat` check and insert a second membership row for the same user, creating a duplicate. wrapping both operations in a single transaction prevents this.
+EXTRA [src/invitations/accept.ts] Possible Bug: `orgs[0]` can be `undefined` if the organization referenced by the invitation no longer exists (e.g. it was deleted after the invitation was created). Accessing `.plan` on `undefined` throws a `TypeError`, which is not caught by the route handler (it only handles `InvitationError` and `SeatLimitError`), resulting in an unhandled 500. A null check with a meaningful error (e.g. `InvitationError('invalid')`) should be added.
+MISSED seat limit is checked with a separate count and the membership inserted afterwards, outside a transaction or lock

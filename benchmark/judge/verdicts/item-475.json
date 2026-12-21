@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "An age of 0 is a meaningful explicit argument, and the newest `keep` images, at least one, and all images in use still stay because of line 62."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "docs/docker-hosts.md says that refusals go to standard output, are discarded by cron and are tried again the next night, so this is the chosen behaviour."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The Docker CLI replaces a literal `\\t` in a --format string by a tab before it parses the template, so line 43 produces tab-separated fields."}
+]

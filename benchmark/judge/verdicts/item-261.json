@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Migration 0104 builds the unique index on the existing `orders` table without CONCURRENTLY, so writes to orders are blocked during the build."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "service.ts lines 99-111 read `qty` without a lock and write back an absolute `available - line.qty`, so two concurrent checkouts of one SKU lose a decrement and oversell."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "The stock SELECT on line 99 has no FOR UPDATE and the UPDATE on line 107 has no guard on qty, so under READ COMMITTED one decrement is overwritten."}
+]

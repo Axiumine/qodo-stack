@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`get_permissions` at permissions.py line 30 is cached by `lru_cache` without expiry, and neither `grant_role` nor `revoke_role` clears it, so revoked roles keep working until the process restarts."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "A 404 'role not granted' at admin_users.py line 82 is a correct answer for a role the user does not hold, including an unknown one."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "After the IntegrityError at lines 64-65 the code still logs 'role granted' at line 66 and returns 201, so a duplicate grant is recorded wrongly although the user does hold the role."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "admin_users.py lines 62-67 swallow every IntegrityError and report success, which misreports duplicate grants and the rare foreign key failure when the user was just deleted."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "The API validates roles in `checked_role` (line 39) against the same list as the migration's CHECK, so the missing ORM constraint lets no bad value through in the shown code."}
+]

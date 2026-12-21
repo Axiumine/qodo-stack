@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Before, file configs were pushed into mdcConfigs ahead of any listener; now they are appended by a listener registered at lines 136-140, so listeners from earlier-registered modules run first and the order depends on module order (a real side effect, but of limited impact)."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Line 50 matches only 'xlinkhref', so a lowercased 'xlink:href' attribute skips isAnchorLinkAllowed; the gap is real but also existed before the PR and whether such a name can reach validateProp is not shown."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Lines 70-72 drop the memoized configs promise, so each getConfigs() call re-invokes getMdcConfigs; this is true, but the cost depends on getMdcConfigs, which is not shown."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "Same as R02: line 50 does not match the literal 'xlink:href', so a javascript: value under that name would skip validation, but the gap predates the PR and its reachability is not shown."}
+]

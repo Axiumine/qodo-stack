@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Line 222 reads the upload as bytes and json.loads on undecodable bytes raises UnicodeDecodeError, which `except json.JSONDecodeError` (line 225) does not catch, so a malformed upload gives a server error, but only for unusual binary input to a non-file field."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The diff removes the guard that rejected application/vnd.bentoml+pickle on the main server while the serde is still chosen from the client Content-Type (line 653), so any client can trigger pickle deserialization and run arbitrary code."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "The removed check was the only barrier to the client-selected pickle serde on the main server; with it gone, unpickling attacker-supplied payloads is reachable from the Content-Type header."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "The claim depends on RemoteProxy's default media type, which the diff does not show, and the 'if that default is pickle' premise is speculation with no failing case derivable from the shown code."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "The dropped media_type at line 299 is visible, but the claimed different behaviour hinges on an unseen RemoteProxy default ('if that default is pickle'), so no concrete defect is shown."},
+  {"id": "R06", "verdict": "REAL_MINOR", "reason": "Same mechanism as R01: bytes from `await v.read()` passed to json.loads (line 224) raise an uncaught UnicodeDecodeError for non-text content, a real but low-impact robustness gap for unlikely input."}
+]

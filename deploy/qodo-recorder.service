@@ -1,0 +1,52 @@
+# The marks between @ signs are filled in by deploy/install-exporter.sh from rollout/site.env.
+[Unit]
+Description=Qodo recorder, model host: model load events in PostgreSQL (the reviews are recorded on the monitoring host)
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=root
+UMask=0077
+LoadCredential=router.key:/etc/qodo-dispatcher/up-llm.key
+LoadCredential=pg.pass:/etc/qodo-metrics/pg-recorder.pass
+@PG_CA_CREDENTIAL@
+# Only the model events: they need the router, which listens on this host's loopback. The row per PR-Agent run is built by the recorder on the
+# monitoring host (monitoring/systemd/qodo-review-recorder.service) from what the webhook receiver wrote: no GitHub call, no token here.
+ExecStart=/usr/bin/python3 -I /usr/local/lib/qodo-metrics/qodo_recorder.py \
+  --jobs events \
+  --router-url http://127.0.0.1:@ROUTER_PORT@ \
+  --router-key-file ${CREDENTIALS_DIRECTORY}/router.key \
+  --pg-host @QODO_PG_ADDR@ \
+  --pg-port @PG_PORT@ \
+  --pg-db @PG_DB@ \
+  --pg-sslmode @PG_SSLMODE@ \
+  --pg-password-file ${CREDENTIALS_DIRECTORY}/pg.pass@PG_CA_ARG@
+Restart=always
+RestartSec=10
+
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+# The router on this host and the database; nothing else (it needs neither the Internet nor a name server).
+IPAddressDeny=any
+IPAddressAllow=127.0.0.0/8 ::1/128 @QODO_PG_ADDR@
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

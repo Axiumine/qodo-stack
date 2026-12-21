@@ -1,0 +1,46 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/PIL/MspImagePlugin.py
+      issue_header: |
+        Unbounded Row Expansion
+      issue_content: |
+        The per-row buffer and the clamp of `runcount` to the remaining `xsize` were removed, so run data is now appended straight to `data`. A crafted MSP file with run-length packets that expand past `xsize` (for example repeated `0, 255, b"x"` packets) now produces rows longer than the image width. That makes the decoded buffer much larger than the image needs (memory amplification, roughly 85x per row) and misaligns every later row, so the image is corrupted or the decoder fails later. Rows should be limited to `xsize` bytes again.
+      start_line: 145
+      end_line: 152
+      existing_code: |
+                    if runtype == 0:
+                        runcount, runval = struct.unpack_from("Bc", row, idx)
+                        data += runval * runcount
+                        idx += 2
+                    else:
+                        runcount = runtype
+                        data += row[idx : idx + runcount]
+                        idx += runcount
+      improved_code: |
+                    if runtype == 0:
+                        runcount, runval = struct.unpack_from("Bc", row, idx)
+                        runcount = min(runcount, self.state.xsize - row_len)
+                        data += runval * runcount
+                        row_len += runcount
+                        idx += 2
+                    else:
+                        runcount = min(runtype, self.state.xsize - row_len)
+                        data += row[idx : idx + runcount]
+                        row_len += runcount
+                        idx += runtype
+    - relevant_file: |
+        .github/workflows/wheels-dependencies.sh
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The second FreeType build only adds `-DFT_CONFIG_OPTION_USE_HARFBUZZ` to `CFLAGS`. It does not pass `--with-harfbuzz` to configure or add HarfBuzz to the link flags. FreeType's own configure and pkg-config logic will not link against HarfBuzz, so the rebuilt library can have unresolved `hb_*` symbols when it is linked or loaded. Alternatively, HarfBuzz support may simply not be enabled. The `rm -rf` and rebuild also make every wheel build slower. The macOS-specific `--with-harfbuzz=no` build was removed as well, so macOS now uses the generic `build_freetype` and the macOS wheel's FreeType/HarfBuzz linkage changes without any visible check.
+      start_line: 333
+      end_line: 335
+  security_concerns: |
+    Resource exhaustion: removing the `xsize` clamp in the MSP decoder lets a crafted MSP file with oversized run-length packets make the decoder allocate far more memory than the image dimensions imply (up to about 255 bytes of output per input byte). This is a decompression-bomb style denial of service.
+```

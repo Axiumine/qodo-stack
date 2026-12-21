@@ -1,0 +1,37 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 4
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        ghost/core/core/server/lib/request-external.js
+      issue_header: |
+        SSRF Regression
+      issue_content: |
+        The post-normalization re-check for IPv4-mapped IPv6 addresses was removed. Expanded forms such as `0:0:0:0:0:ffff:127.0.0.1` or `0:0:0:0:0:ffff:7f00:1` normalize to `::ffff:...`. They now fall through to `return false`, so they are treated as public addresses. An attacker who controls a URL can then reach loopback, private or metadata addresses. This reopens the SSRF protection the removed block provided. Restore the check, or confirm that an earlier branch already handles every normalized form. The change is unrelated to the discount work in this PR.
+      start_line: 142
+      end_line: 142
+    - relevant_file: |
+        ghost/core/core/server/services/members/members-api/utils/get-discount-window.js
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `current_period_end` is read without a guard. If it is missing, `new Date(undefined)` is an Invalid Date. In the Stripe path the `discountEnd <= currentPeriodEnd` check is then false. `getLastDiscountedPayment` then computes from `NaN` and returns an Invalid Date `end`. In the legacy path the `end < currentPeriodEnd` check is also false, so the window is returned. Callers can get an invalid or wrong end date for subscriptions without a period end. Return the previous behaviour (`end` as is) when `current_period_end` is not a valid date.
+      start_line: 60
+      end_line: 69
+    - relevant_file: |
+        ghost/core/core/server/services/members/members-api/utils/get-discount-window.js
+      issue_header: |
+        Inconsistent Boundary
+      issue_content: |
+        The Stripe path returns `null` when `discountEnd <= currentPeriodEnd`, but the legacy path only returns `null` when `end < currentPeriodEnd`. A discount ending exactly at the period end is treated differently in the two paths. The legacy path also changes meaning: `end` was the discount expiry (start plus N months) and is now the last discounted billing date (start plus N-1 months). Consumers that compare `end` against other dates will see a different value.
+      start_line: 106
+      end_line: 106
+      existing_code: |
+        if (end < currentPeriodEnd) {
+      improved_code: |
+        if (end <= currentPeriodEnd) {
+  security_concerns: |
+    SSRF protection weakened: the removed IPv4-mapped IPv6 re-check in `isPrivateIp` lets expanded forms like `0:0:0:0:0:ffff:127.0.0.1` be classified as public. This can allow server-side requests to loopback or internal addresses through user-supplied URLs.
+```

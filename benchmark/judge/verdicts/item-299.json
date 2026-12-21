@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The effect in `usePushRegistration` runs once per `userId` and only warns on failure (lines 84-86), so a transient `registerDevice` error leaves the device unregistered until the next app start or sign-in."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "When `userId` becomes null the effect returns at line 73 without any unregister call, so the client leaves the token bound to the signed-out account; what the backend does on sign-out is not shown."}
+]

@@ -1,0 +1,6 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "plan.slice(0, 60000) at terraform.yml line 94 cuts a large plan without a marker under the title 'Full plan', although the summary still shows the correct counts."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "terraform plan at line 134 validates the configuration itself before the apply, and fmt is only about layout."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "docs/infra-ci.md describes exactly this order: approval first, then a new plan against the current state, which is then applied."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "Posting the full plan is the documented purpose, Terraform masks sensitive values, and no unmarked secret is shown in the infra code."}
+]

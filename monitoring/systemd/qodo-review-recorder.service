@@ -1,0 +1,53 @@
+# The recorder of the reviews as a systemd service, for hosts without containers. It reads qodo.github_runs (written by the receiver) and the
+# requests of the dispatcher from the database and writes qodo.reviews: no GitHub call, no token, only the database. Install steps:
+# docs/monitoring-host.md, "Without containers". The recorder of the model events stays on the model host (deploy/qodo-recorder.service).
+# Runs as its own system user qodo-recorder, which can read /etc/qodo-monitoring/recorder (root:qodo-recorder, 0750) and nothing of the receiver's.
+[Unit]
+Description=Qodo recorder of the reviews: one row per PR-Agent run in qodo.reviews, from the webhook receiver's rows
+Documentation=https://github.com/Axiumine/qodo-stack/blob/main/docs/monitoring-host.md
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=qodo-recorder
+Group=qodo-recorder
+UMask=0077
+EnvironmentFile=/etc/qodo-monitoring/qodo.env
+ExecStart=/opt/qodo-monitoring/venv/bin/python -I /opt/qodo-monitoring/qodo_recorder.py \
+  --jobs reviews \
+  --pg-password-file /etc/qodo-monitoring/recorder/pg.pass \
+  --pg-sslrootcert /etc/qodo-monitoring/recorder/pg-nodes.crt
+Restart=always
+RestartSec=10
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+RemoveIPC=yes
+MemoryMax=256M
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target

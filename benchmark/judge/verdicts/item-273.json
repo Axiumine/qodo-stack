@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "PricingView.vue is a view of a client-side vue-router app, and nothing in the PR shows server rendering, so `navigator.language` on line 7 is always available."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "A prop named `initialCycle` conventionally only seeds local state, the user owns the toggle afterwards, and the only caller passes the literal 'monthly'."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The literal on pricing.test.ts line 10 already holds the non-breaking space that Intl emits for de-DE, so the assertion matches, and a future ICU change is speculation."}
+]

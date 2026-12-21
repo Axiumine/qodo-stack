@@ -1,0 +1,9 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "safeReturnTo at routes.ts line 20 accepts //evil.com, and res.redirect at line 101 then sends the user to that host after login."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "A protocol-relative returnTo starts with / and has no backslash, so it passes line 20 and becomes an open redirect in the callback."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "returnTo=//evil.example on /auth/sso/start is kept in the cookie and used as the redirect target after a successful login."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "The callback matches accounts only by verified e-mail at line 93 and ignores the stable sub, so a reassigned address signs in to the old account, which depends on the identity provider."},
+{"id": "R05", "verdict": "NOT_A_BUG", "reason": "The code can be exchanged only with the server-side client secret at oidc.ts line 38, and state and nonce bind the login, so a leaked code cannot be redeemed by anyone as claimed."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "The check at line 20 does not refuse a leading //, which browsers resolve to another origin when pending.returnTo is used."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "//evil.example/phish passes safeReturnTo and decodePending, and the 303 redirect leads to the attacker's site."}
+]

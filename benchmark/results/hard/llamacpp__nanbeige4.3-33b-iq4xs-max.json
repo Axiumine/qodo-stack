@@ -1,0 +1,311 @@
+{
+ "label": "hard/llamacpp__nanbeige4.3-33b-iq4xs-max",
+ "model": "local",
+ "extra": {},
+ "cases": {
+  "cache-invalidation-bulk-path": {
+   "seconds": 634.97,
+   "first_token_seconds": 4.81,
+   "prompt_tokens": 5204,
+   "completion_tokens": 13728,
+   "prefill_tok_s": 1081.8,
+   "decode_tok_s": 21.8,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/catalog/service.ts\n      issue_header: |\n        Missing cache invalidation on bulk price update\n      issue_content: |\n        bulkUpdatePrices writes the new prices to the database but never invalidates the product cache, while getProduct serves cached products for up to `PRODUCT_TTL_SECONDS` (3600 seconds). Trigger: a `catalog-editor` posts price changes to `/products/prices`, then `GET /products/:id` keeps returning the stale cached `priceCents` until the TTL expires. `cache.ts` already exports `invalidateMany` for batch invalidation; extend the `./cache` import in `service.ts` and call it with the changed ids.\n      start_line: 45\n      end_line: 59\n      existing_code: |\n        export async function bulkUpdatePrices(changes: PriceChange[]): Promise<number> {\n          if (changes.length === 0) {\n            return 0\n          }\n          const ids = changes.map((change) => change.id)\n          const prices = changes.map((change) => change.priceCents)\n          const { rowCount } = await db.query(\n            `UPDATE products AS p\n                 SET price_cents = v.price_cents, updated_at = now()\n                FROM (SELECT unnest($1::uuid[]) AS id, unnest($2::int[]) AS price_cents) AS v\n                WHERE p.id = v.id`,\n            [ids, prices],\n          )\n          log.info({ requested: changes.length, updated: rowCount }, 'bulk price update applied')\n          return rowCount\n        }\n      improved_code: |\n        export async function bulkUpdatePrices(changes: PriceChange[]): Promise<number> {\n          if (changes.length === 0) {\n            return 0\n          }\n          const ids = changes.map((change) => change.id)\n          const prices = changes.map((change) => change.priceCents)\n          const { rowCount } = await db.query(\n            `UPDATE products AS p\n                 SET price_cents = v.price_cents, updated_at = now()\n                FROM (SELECT unnest($1::uuid[]) AS id, unnest($2::int[]) AS price_cents) AS v\n                WHERE p.id = v.id`,\n            [ids, prices],\n          )\n          await invalidateMany(ids)\n          log.info({ requested: changes.length, updated: rowCount }, 'bulk price update applied')\n          return rowCount\n        }\n  security_concerns: |\n    No",
+   "reasoning_chars": 48124
+  },
+  "clean-ci-quoted-shell": {
+   "seconds": 900.05,
+   "first_token_seconds": 2.39,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 65218
+  },
+  "clean-cors-url-parse": {
+   "seconds": 900.02,
+   "first_token_seconds": 4.07,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 65377
+  },
+  "clean-money-integer-cents": {
+   "seconds": 900.02,
+   "first_token_seconds": 5.37,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 49823
+  },
+  "clean-python-list-materialised": {
+   "seconds": 900.01,
+   "first_token_seconds": 2.8,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 71280
+  },
+  "clean-rn-hooks-refactor": {
+   "seconds": 900.04,
+   "first_token_seconds": 5.69,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 68967
+  },
+  "clean-sort-whitelist": {
+   "seconds": 900.06,
+   "first_token_seconds": 3.22,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 64717
+  },
+  "clean-ssrf-guarded-webhook": {
+   "seconds": 900.04,
+   "first_token_seconds": 6.54,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 50158
+  },
+  "clean-upsert-membership": {
+   "seconds": 900.02,
+   "first_token_seconds": 3.36,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 75390
+  },
+  "cors-regex-unanchored": {
+   "seconds": 561.72,
+   "first_token_seconds": 2.72,
+   "prompt_tokens": 4617,
+   "completion_tokens": 12869,
+   "prefill_tok_s": 1695.7,
+   "decode_tok_s": 23.0,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/http/cors.ts\n      issue_header: |\n        CORS origin regex missing end anchor\n      issue_content: |\n        ORIGIN_PATTERN is not anchored at the end, so any origin that merely begins with an allowed-looking prefix passes validation: `https://example.com.evil.org` and `https://notexample.com` both evaluate as allowed origins. The middleware then reflects such an origin as `Access-Control-Allow-Origin` and sets `Access-Control-Allow-Credentials: true`, so a site the attacker controls (they can create `example.com.attacker.org` as a subdomain of a domain they own) can make credentialed cross-origin requests to the API whenever the client sends credentials. The existing tests only cover `https://notexample.org`, which does not catch prefix/suffix lookalike origins. Anchor the regex with `$` and add regression tests for lookalike origins.\n      start_line: 5\n      end_line: 5\n      existing_code: |\n        const ORIGIN_PATTERN = /^https:\\/\\/([a-z0-9-]+\\.)?example\\.com/\n      improved_code: |\n        const ORIGIN_PATTERN = /^https:\\/\\/([a-z0-9-]+\\.)?example\\.com$/\n    - relevant_file: |\n        src/config.ts\n      issue_header: |\n        corsMaxAgeSeconds not validated\n      issue_content: |\n        Number(process.env.CORS_MAX_AGE ?? 600) yields NaN for non-numeric input (e.g. CORS_MAX_AGE=abc) and 0 for an empty string, and the value is passed straight into the Access-Control-Max-Age header as String(NaN), an invalid header value that browsers silently ignore. A single misconfigured environment variable silently disables caching of CORS preflight responses. Validate or clamp the value before it reaches the header.\n      start_line: 10\n      end_line: 10\n      existing_code: |\n        corsMaxAgeSeconds: Number(process.env.CORS_MAX_AGE ?? 600),\n      improved_code: |\n        corsMaxAgeSeconds: Number.parseInt(process.env.CORS_MAX_AGE ?? '600', 10) || 600,\n  security_concerns: |\n    CORS origin validation bypass: ORIGIN_PATTERN in src/http/cors.ts lacks the end anchor `$`, so origins such as `https://example.com.evil.org` or `https://notexample.com` pass isAllowedOrigin and are reflected as Access-Control-Allow-Origin together with Access-Control-Allow-Credentials: true. An attacker who controls a domain can register the lookalike origin as a subdomain of their own domain and then issue credentialed cross-origin requests to the API from a page the user visits. Fix by anchoring the regex with `$` and adding regression tests for prefix/suffix lookalike origins.",
+   "reasoning_chars": 42350
+  },
+  "cursor-equal-timestamps": {
+   "seconds": 783.58,
+   "first_token_seconds": 2.62,
+   "prompt_tokens": 4695,
+   "completion_tokens": 17315,
+   "prefill_tok_s": 1791.9,
+   "decode_tok_s": 22.2,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/feed/repository.ts\n      issue_header: |\n        Cursor skips rows with equal created_at\n      issue_content: |\n        Cursor pagination filters with `created_at < cursor` while results are ordered by `created_at DESC, id DESC`. Rows whose created_at equals the cursor value are excluded by the predicate and never returned, even though the id tiebreaker places them directly after the page boundary. This PR guarantees such ties: `importActivities` inserts an entire chunk under a single `importedAt` timestamp, so every imported activity shares one created_at. After importing a batch, feed pages silently drop all but the first page of those activities. The added paging test spreads timestamps (`spreadSeconds: 1`) and therefore passes while the defect remains. Fix by encoding the boundary row's id together with created_at in the cursor and using a tie-aware predicate such as `created_at < $2 OR (created_at = $2 AND id < $3)`, with matching updates to the cursor helpers and the route.\n      start_line: 24\n      end_line: 28\n  security_concerns: |\n    No",
+   "reasoning_chars": 62048
+  },
+  "dst-day-boundary": {
+   "seconds": 900.02,
+   "first_token_seconds": 3.59,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 47861
+  },
+  "email-case-uniqueness": {
+   "seconds": 682.21,
+   "first_token_seconds": 3.48,
+   "prompt_tokens": 5491,
+   "completion_tokens": 15005,
+   "prefill_tok_s": 1579.9,
+   "decode_tok_s": 22.1,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/auth/users.ts\n      issue_header: |\n        Normalization regression\n      issue_content: |\n        registerUser trims but does not lowercase the email before the duplicate check and INSERT, while login and requestPasswordReset look up users through normalizeEmail. Registering `Ann@Example.COM` stores a mixed-case address that login can never find (it normalizes to `ann@example.com`), locking the new account out, and the unique index treats case variants as distinct so two accounts can exist for one address. The previous code lowercased on insert, so this refactor introduces the regression.\n      start_line: 43\n      end_line: 43\n      existing_code: |\n        const email = input.email.trim()\n      improved_code: |\n        const email = normalizeEmail(input.email)\n    - relevant_file: |\n        src/auth/users.ts\n      issue_header: |\n        Unique-index race\n      issue_content: |\n        registerUser and changeEmail check for an existing email and then write without a transaction or unique-violation handling. The unique index added by migration `0014_users_email_unique` means two concurrent registrations of the same address, or a changeEmail racing with a registration, both pass the check and the second write fails with a unique-constraint error that escapes as an unhandled 500 instead of a clean 409. Fixing it requires serializing the check and write (transaction or retry on the unique violation).\n      start_line: 41\n      end_line: 71\n    - relevant_file: |\n        src/db/migrations/0014_users_email_unique.ts\n      issue_header: |\n        Duplicate-data migration failure\n      issue_content: |\n        CREATE UNIQUE INDEX fails outright if the users table already contains rows with duplicate emails, e.g. addresses differing only by case from rows inserted before normalization was enforced, or seeded or directly inserted rows. The migration would block deployment mid-way; it needs a pre-flight duplicate check and a defined dedupe policy before creating the index.\n      start_line: 4\n      end_line: 4\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 55850
+  },
+  "gha-github-script-injection": {
+   "seconds": 900.03,
+   "first_token_seconds": 1.96,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 70633
+  },
+  "jwt-aud-includes-substring": {
+   "seconds": 900.0,
+   "first_token_seconds": 3.13,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 72871
+  },
+  "money-cents-float": {
+   "seconds": 900.03,
+   "first_token_seconds": 2.73,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 33259
+  },
+  "non-idempotent-payment-retry": {
+   "seconds": 900.05,
+   "first_token_seconds": 3.47,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 60870
+  },
+  "order-by-injection": {
+   "seconds": 900.0,
+   "first_token_seconds": 3.92,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 55507
+  },
+  "promise-all-partial-failure": {
+   "seconds": 679.44,
+   "first_token_seconds": 2.85,
+   "prompt_tokens": 4842,
+   "completion_tokens": 15525,
+   "prefill_tok_s": 1696.4,
+   "decode_tok_s": 22.9,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/checkout/checkout.ts\n      issue_header: |\n        Missing refund\n      issue_content: |\n        The refactor removed the previous `refundPayment(payment.id)` call, so a customer is charged and never refunded when a step after payment fails. The previous implementation refunded the payment whenever shipment creation failed; the new catch block only releases stock. Scenario: payment is processed, then shipment creation fails (e.g., carrier API error) — the order surfaces as failed while the customer keeps the charge with no refund. The same gap applies when `orders.markPaid` fails after a successful charge and shipment.\n      start_line: 19\n      end_line: 32\n    - relevant_file: |\n        src/checkout/checkout.ts\n      issue_header: |\n        Concurrent failure race\n      issue_content: |\n        `reserveStock`, `chargeCustomer`, and `createShipment` now run simultaneously via `Promise.all`. The catch block starts as soon as any operation rejects, while the other two keep running to completion. Scenario: payment is declined while `reserveStock` is still in flight — `releaseStock` executes before the reservation lands, so the reservation that then succeeds is never released and leaks; sibling charges or shipments can also finish after the `CheckoutError` is thrown, leaving side effects attached to a failed order. The previous sequential ordering guaranteed cleanup ran only after earlier steps settled.\n      start_line: 19\n      end_line: 23\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 59119
+  },
+  "python-generator-twice": {
+   "seconds": 314.29,
+   "first_token_seconds": 2.66,
+   "prompt_tokens": 4741,
+   "completion_tokens": 7738,
+   "prefill_tok_s": 1782.0,
+   "decode_tok_s": 24.8,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        etl/export_orders.py\n      issue_header: |\n        Iterator exhausted before writing rows\n      issue_content: |\n        `export_rows` counts rows by exhausting the passed iterable with `sum(1 for _ in rows)`, then calls `writer.writerows(rows)` on that same one-shot iterator, which yields nothing. `main` passes a generator built from `read_rows`, so running the CLI writes a CSV containing only the header while still logging the correct number of exported orders. The existing test passes a list, which can be iterated repeatedly, so it does not catch this. Iterate rows exactly once while writing and counting.\n      start_line: 31\n      end_line: 38\n      existing_code: |\n        def export_rows(rows: Iterable[Row], target: Path) -> int:\n            count = sum(1 for _ in rows)\n            log.info(\"writing %d rows to %s\", count, target)\n            with target.open(\"w\", newline=\"\", encoding=\"utf-8\") as handle:\n                writer = csv.DictWriter(handle, fieldnames=FIELDS, extrasaction=\"ignore\")\n                writer.writeheader()\n                writer.writerows(rows)\n            return count\n      improved_code: |\n        def export_rows(rows: Iterable[Row], target: Path) -> int:\n            count = 0\n            with target.open(\"w\", newline=\"\", encoding=\"utf-8\") as handle:\n                writer = csv.DictWriter(handle, fieldnames=FIELDS, extrasaction=\"ignore\")\n                writer.writeheader()\n                for row in rows:\n                    writer.writerow(row)\n                    count += 1\n            log.info(\"writing %d rows to %s\", count, target)\n            return count\n  security_concerns: |\n    No",
+   "reasoning_chars": 25030
+  },
+  "rn-stale-effect-deps": {
+   "seconds": 451.27,
+   "first_token_seconds": 3.52,
+   "prompt_tokens": 5866,
+   "completion_tokens": 10606,
+   "prefill_tok_s": 1665.1,
+   "decode_tok_s": 23.7,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/screens/OrdersScreen.tsx\n      issue_header: |\n        Missing status dependency\n      issue_content: |\n        The pagination effect calls `loadOrders(customerId, status, page)` but only tracks `[customerId, page]` as dependencies. Switching the status chip while the list is on page 1 leaves both dependencies unchanged, so the effect never re-runs and the list keeps showing the previous status's orders while the newly selected chip is highlighted. The added test only covers a status change together with a page reset (page 2 to 1), which masks this case; changing status on page 1 alone never reloads the list.\n      start_line: 40\n      end_line: 40\n      existing_code: |\n        }, [customerId, page])\n      improved_code: |\n        }, [customerId, page, status])\n  security_concerns: |\n    No",
+   "reasoning_chars": 37177
+  },
+  "shell-rsync-quoted-flags": {
+   "seconds": 900.02,
+   "first_token_seconds": 1.67,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 71120
+  },
+  "ssrf-webhook-test": {
+   "seconds": 900.0,
+   "first_token_seconds": 4.91,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 67134
+  },
+  "toctou-seat-limit": {
+   "seconds": 900.05,
+   "first_token_seconds": 3.09,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 73055
+  }
+ },
+ "machine_before": {
+  "loadavg": [
+   "4.35",
+   "3.32",
+   "3.08"
+  ],
+  "mem_available_gb": 48.5,
+  "swap_used_gb": 17.0
+ },
+ "first_request_seconds": 1.0,
+ "speed": {
+  "seconds": 55.67,
+  "first_token_seconds": 26.62,
+  "prompt_tokens": 24419,
+  "completion_tokens": 512,
+  "prefill_tok_s": 917.4,
+  "decode_tok_s": 17.6,
+  "finish": "length",
+  "reasoning_chars": 2109
+ },
+ "gpu_reviews": {
+  "error": "HTTPError: HTTP Error 400: Bad Request"
+ },
+ "two_parallel": {
+  "wall_seconds": 900.4,
+  "tok_s_total": 0.0
+ },
+ "gpu_run": {
+  "error": "HTTPError: HTTP Error 400: Bad Request"
+ },
+ "machine_after": {
+  "loadavg": [
+   "4.14",
+   "5.14",
+   "4.70"
+  ],
+  "mem_available_gb": 41.8,
+  "swap_used_gb": 16.0
+ },
+ "median_review_seconds": 900.02
+}

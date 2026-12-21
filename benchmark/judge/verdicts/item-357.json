@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`secure: true` on session.ts line 26 is a deliberate setting that goes with `trust proxy` for HTTPS behind a proxy, and no plain-HTTP deployment is shown."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "`toHaveBeenCalledOnce()` is a real Vitest matcher, so the assertion on line 52 of the test works."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The setting `trust proxy` = 1 is right for one proxy in front of the app, and the direct access or the second proxy in the remark depends on a topology that is not shown."}
+]

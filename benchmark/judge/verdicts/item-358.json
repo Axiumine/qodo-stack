@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "usage.ts line 58 runs `buckets.find` for every row, and the range from the query has no upper limit, so a long range with many rows does rows times days comparisons."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "Line 39 moves the cursor by a fixed 24 hours, so after a clock change in Europe/Rome all following buckets start one hour off local midnight and usage is counted on the wrong day."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "For `from` equal to `to` at 10:00Z the cursor starts at local midnight, which is before `to`, so `dayBuckets` returns one bucket and the new test that expects `[]` fails; the route itself refuses such a range."}
+]

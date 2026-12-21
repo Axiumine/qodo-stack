@@ -1,0 +1,32 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/fs/loader.ts
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        The root-containment check is now skipped when `type` is `LookupType.Root`. Before this change every lookup had to resolve inside one of the configured directories. Now `renderFile`/`parseFile` (and the sync variants) resolve a name such as `../../outside/file` or an absolute path to any existing file outside `root`. This matters when an application passes user-influenced template names to those APIs: a request that was rejected before can now read an arbitrary file. The PR gives no rationale for dropping the check, so keep it for all lookup types unless the removal is deliberate and documented.
+      start_line: 46
+      end_line: 54
+      existing_code: |
+            const enforceRoot = type !== LookupType.Root
+            for (const filepath of this.candidates(file, dirs, currentFile)) {
+              if (enforceRoot) {
+                let allowed = false
+                for (const dir of dirs) {
+                  if (yield this.contains(!!sync, dir, filepath)) { allowed = true; break }
+                }
+                if (!allowed) continue
+              }
+      improved_code: |
+            for (const filepath of this.candidates(file, dirs, currentFile)) {
+              let allowed = false
+              for (const dir of dirs) {
+                if (yield this.contains(!!sync, dir, filepath)) { allowed = true; break }
+              }
+              if (!allowed) continue
+  security_concerns: |
+    Path traversal: the directory-containment check in `Loader.lookup` is no longer applied for `LookupType.Root`. If an application passes user-controlled file names to `renderFile`, `renderFileSync` or `parseFile`, input like `../../etc/secret.liquid` or an absolute path can now escape the configured `root` directories and be read and rendered. Partials and layouts remain protected.

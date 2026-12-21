@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Line 181 uses re.match with a trailing `$`, which does match before a final newline, so \"abc123\\n\" passes and is stored; real but only for unusual input with limited consequence."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The shown logging config loading (configuration.py) overlays environment variables, and nothing in the diff shows setup_logging reading the SettingsContext, so the claimed ordering problem is unsupported."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Same as R01: re.match with `$` at line 181 accepts a trailing newline, which is then kept in self._commit_sha; real but low impact."}
+]

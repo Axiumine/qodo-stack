@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "_key() does len(key) with no type check (line 22), so a None key gives TypeError and a str key fails inside hmac.new with TypeError, not the intended RuntimeError; it still fails loudly, so only the message is misleading."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Line 36 rejects only extra fields, so JSON without shop_id or created_at reaches data[\"shop_id\"] at line 43 and raises KeyError, not the ValueError used for other malformed backups."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "load_retention (lines 27-31) never checks that safe_load returned a mapping: a scalar YAML such as 5 makes set(data) raise TypeError, and a list makes {**DEFAULTS, **data} raise TypeError, instead of the intended ValueError; unlikely config input and still fails loudly."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "pickle.loads at line 53 runs only after unseal() verifies the HMAC, so exploitation needs the sealing key; the claim is a real defense-in-depth gap (a restricted Unpickler or data-only format would remove it) but not an exploitable bug in the shown code."}
+]

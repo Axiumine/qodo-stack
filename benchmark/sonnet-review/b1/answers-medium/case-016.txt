@@ -1,0 +1,45 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/convict/src/main.js
+      issue_header: |
+        Prototype Pollution
+      issue_content: |
+        The new guard only rejects a `parentKey` that is exactly `__proto__`, `constructor` or `prototype`. The old code blocked any key that started with `__proto__.` or `this.constructor.prototype.`. Nested paths now get through, for example `set('a.__proto__.polluted', 'x')` (parentKey `a.__proto__`) or `set('constructor.prototype.polluted', 'x')` (parentKey `constructor.prototype`). `walk(..., true)` resolves these segment by segment, so `parent[childKey] = v` can write to `Object.prototype`. This reintroduces the prototype pollution that the removed `FORBIDDEN_KEY_PATHS` check prevented, for any caller that passes untrusted keys to `set`.
+      start_line: 568
+      end_line: 571
+      existing_code: |
+        if (!(parentKey == '__proto__' || parentKey == 'constructor' || parentKey == 'prototype')) {
+          const parent = walk(this._instance, parentKey, true)
+          parent[childKey] = v
+        }
+      improved_code: |
+        const segments = path.concat(childKey)
+        const forbidden = ['__proto__', 'constructor', 'prototype']
+        if (!segments.some((s) => forbidden.includes(s))) {
+          const parent = walk(this._instance, parentKey, true)
+          parent[childKey] = v
+        }
+    - relevant_file: |
+        packages/convict/src/main.js
+      issue_header: |
+        Silent Skip
+      issue_content: |
+        A schema key whose top-level name is `constructor` or `prototype` (for example `prototype.x`) is now silently dropped by `set`. The check is on the whole parent key, so these legitimate names are rejected without any error. The old code only blocked the specific prefixes.
+      start_line: 568
+      end_line: 568
+    - relevant_file: |
+        .travis.yml
+      issue_header: |
+        CI Install Removed
+      issue_content: |
+        The `npm run setup` install step is removed, and the comment assumes Travis's default `npm ci` is enough. That default only installs root dependencies. If `setup` bootstrapped the workspace packages (the monorepo layout under `packages/` suggests this), then `npm run test:ci` will run without the packages' dependencies and CI may fail or test against a missing install.
+      start_line: 11
+      end_line: 13
+  security_concerns: |
+    Prototype pollution: the replacement guard in `set` in `packages/convict/src/main.js` checks only the whole parent key against `__proto__`, `constructor` and `prototype`. Paths such as `a.__proto__.x` or `constructor.prototype.x` are not blocked, so untrusted keys passed to `set` can modify `Object.prototype`. The previous prefix-based check blocked these paths.
+```

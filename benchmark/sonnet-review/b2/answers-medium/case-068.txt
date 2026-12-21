@@ -1,0 +1,26 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/auth/sso/routes.ts
+      issue_header: |
+        Open Redirect
+      issue_content: |
+        `safeReturnTo` accepts any value that starts with `/` and has no backslash, so a protocol-relative URL such as `//evil.example/phish` passes. The value comes from the `returnTo` query parameter on `/auth/sso/start`. After a successful login, `res.redirect(303, pending.returnTo)` sends the user to the attacker's site, and browsers treat `//host` as an absolute URL. An attacker can send a victim a legitimate login link with `returnTo=//evil.example` and use the trusted login flow for phishing. The new tests check `/\\evil.example` but not `//evil.example`.
+      start_line: 20
+      end_line: 20
+      existing_code: |
+        if (typeof raw !== 'string' || !raw.startsWith('/') || raw.includes('\\')) {
+      improved_code: |
+        if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) {
+    - relevant_file: |
+        src/auth/sso/routes.ts
+      issue_header: |
+        Account Linking
+      issue_content: |
+        The IdP identity is mapped to a local account only by e-mail address. The stable `sub` claim is logged but never stored or checked. If the IdP lets a user change their e-mail, or reassigns an address to a different person, that person is signed in as the existing local user whose e-mail matches. Link accounts by `(issuer, sub)` and use e-mail only for the first-time link.
+      start_line: 93
+      end_line: 100

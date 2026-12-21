@@ -1,0 +1,10 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The old tick also skipped search:last-tick when currentVersion threw, so the key keeps marking a successful tick, and no monitor that reads it otherwise is shown."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "await releaseLock in the finally at schedule.ts line 37 can reject and replace the 'queued' result or the original error, only when Redis fails on that call."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "A Redis error in releaseLock after queue.add succeeded makes the index count as failed and tick throw, a rare condition."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "REFRESH_CLAIM_MS is a fixed 5000 ms, so a load that takes longer lets another caller start a second refresh, with duplicate work as the only effect."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "JSON.stringify drops an undefined value, so parseEntry's 'value' in entry check fails and such results are never cached; it needs a loader that resolves undefined."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "The claim set at swr.ts line 53 is neither extended nor released, so loads over 5 s are duplicated and small TTLs refresh at most every 5 s."},
+{"id": "R07", "verdict": "NOT_A_BUG", "reason": "Scheduling indexes in parallel is the purpose of the change, and one light currentVersion call per index for a few dozen indexes is not a shown load problem."},
+{"id": "R08", "verdict": "NOT_A_BUG", "reason": "removeOnFail: true is needed because the fixed jobId would otherwise make BullMQ ignore the re-queued rebuild while a failed job is kept."}
+]

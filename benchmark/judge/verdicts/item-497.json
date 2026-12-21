@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "worker.py lines 20 and 24 keep and log the raw url although `validate_url` refuses it for its credentials, so a token typed into a target ends up in the log and the report."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`clone` measures the size at safegit.py lines 97-99 only after git has finished, so the 200 MB limit does not stop a larger download."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`scan_repo_url` catches only GitError at worker.py line 23, so an OSError from `export_files`, for example for a file name that is too long, stops the scan of all remaining targets."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "`read_blob` starts one `git cat-file` process per file at safegit.py line 131, up to 5000 for one repository, which costs noticeable time."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "`run` was changed on purpose to take strings so that it can accept URLs, and no caller that still passes Path objects is shown."}
+]

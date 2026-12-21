@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The dev origins are empty unless someone sets CORS_DEV_ORIGINS, so the exposure needs both a wrong NODE_ENV and that variable set in production."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Replacing the CORS_ORIGINS list with the domain rules in origins.ts is the purpose of the PR, and no origin is shown that loses access."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`Number(process.env.CORS_MAX_AGE ?? 600)` at config.ts line 14 turns a value like '5m' into NaN, which is sent as an invalid max-age header and only disables preflight caching."}
+]

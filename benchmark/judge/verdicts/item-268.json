@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`load_snapshot` calls `pickle.loads` on a blob that a tenant admin uploads through the presigned URL, so POST /restore runs attacker-chosen code on the server."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`BackupTooLarge` is a RuntimeError raised in `_read` (storage.py line 56), and the restore route catches only ValueError, so an oversized upload gives a 500 instead of a client error."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The docstring of `restore_from_upload` says the backup comes from another instance, so a different `workspace_id` in the snapshot is the expected case and the target id is used for the inserts."}
+]

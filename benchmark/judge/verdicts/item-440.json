@@ -1,0 +1,9 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The restore route catches only ValueError at backups.py line 44, so BackupTooLarge and the RuntimeError of `fetch_backup` reach the admin as a plain 500."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "`json.loads` accepts bytes, so restore.py line 16 works, and the test test_legacy_json_still_loads covers it."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "restore.py line 15 runs `pickle.loads` on a file that a tenant admin uploaded, and the MAGIC prefix proves nothing, so a crafted backup executes code on the server."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "`fetch_backup` sleeps after every failure including the last and also retries a missing key (storage.py lines 40-46), so such a request waits 14 seconds before it fails."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "`json.loads` accepts the bytes returned by `snapshot_to_json`, so the JSON export at backups.py line 29 works as before."},
+  {"id": "R06", "verdict": "NOT_A_BUG", "reason": "Restoring a backup from another instance, where the workspace id differs, is the stated purpose of `restore_from_upload`, and the admin supplies the file."},
+  {"id": "R07", "verdict": "REAL_MINOR", "reason": "`apply_snapshot` inserts comments with their original ids (lines 42-46) but deletes only documents first, so restoring over existing comments conflicts unless the schema cascades."}
+]

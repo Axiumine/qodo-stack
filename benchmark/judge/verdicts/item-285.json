@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Since PostgreSQL 12, `SET NOT NULL` skips the table scan when a validated CHECK (col IS NOT NULL) exists, which is exactly what the steps on lines 27-29 set up."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The runbook is accurate: the validated check constraint proves there are no NULLs, so `SET NOT NULL` takes only a short lock without a full scan."}
+]

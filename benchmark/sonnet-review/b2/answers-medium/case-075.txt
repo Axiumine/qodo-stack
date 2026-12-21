@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/views/CheckoutView.vue
+      issue_header: |
+        Floating-point amount
+      issue_content: |
+        `cart.total * 100` is sent as `amount_cents` without rounding. Prices are fractional euros, so the product is often not an integer. For example, 8.5*2 + 39.9 = 56.9, and 56.9*100 evaluates to 5690.000000000001. A payments API that expects integer minor units may reject the request or charge the wrong amount. The new guard in `createPaymentIntent` only checks `<= 0` and does not catch this. Round to an integer before sending.
+      start_line: 19
+      end_line: 19
+      existing_code: |
+        const intent = await createPaymentIntent(cart.total * 100, 'EUR')
+      improved_code: |
+        const intent = await createPaymentIntent(Math.round(cart.total * 100), 'EUR')
+  security_concerns: |
+    No
+```

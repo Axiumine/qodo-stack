@@ -1,0 +1,9 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "`read -r name` with a single variable takes the whole trimmed line, so 'A B' fails the regex at line 42 and the script dies."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "The scripts target Linux deploy hosts with GNU tools, and nothing in the PR shows the test being run on macOS or BSD."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "render-env.sh line 50 creates $target.new under the default umask and chmod 600 comes only at line 52, so decrypted secrets are readable by other local users during the fetch loop."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "The EXIT trap at line 25 removes only $work, so a failed fetch leaves $target.new with decrypted secrets, not yet chmod 600, in the shared folder."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "When fetch fails after the first value, the script exits before chmod and the trap does not remove $target.new, leaving a world-readable file of secrets."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "A mid-loop failure leaves the partial $target.new with secrets on disk because the trap cleans only $work."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Secrets are appended to $target.new with umask 022 permissions and are restricted only at line 52 after all SSM calls."}
+]

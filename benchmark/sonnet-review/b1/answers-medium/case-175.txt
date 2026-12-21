@@ -1,0 +1,25 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Core/XssSanitiser.php
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The raw attribute value is now matched against the dangerous-scheme regex, and the removed `normaliseAttributeContent()` step is gone. That step stripped control characters that browsers ignore in URLs and replaced invalid UTF-8. Without it, `src`, `href`, `data` and `lowsrc` values such as `ja\x01vascript:alert(1)` or `\x01javascript:...` no longer match the regex. The attribute is then kept and a browser strips the control character and runs the script, so this is an XSS bypass. A value with invalid UTF-8 also makes `preg_match` with the `u` modifier return false, which skips detection entirely. Restore the normalisation, or add an equivalent step, before running the regex.
+      start_line: 188
+      end_line: 189
+      existing_code: |
+        $attrContent = $element->getAttribute($dangerAttribute);
+        if (preg_match($regex, $attrContent)) {
+      improved_code: |
+        $attrContent = $element->getAttribute($dangerAttribute);
+        $attrContent = mb_convert_encoding($attrContent, 'UTF-8', 'UTF-8');
+        $attrContent = preg_replace('#[\x00-\x08\x0E-\x1F\x7F]#u', '', $attrContent) ?? $attrContent;
+        if (preg_match($regex, $attrContent)) {
+  security_concerns: |
+    Cross-site scripting (XSS) sanitiser bypass: `stripAttributeContents()` no longer normalises attribute values before scheme detection. A payload such as `<a href="ja&#x01;vascript:alert(1)">` or an `href` with a leading control character, or one containing invalid UTF-8, avoids the `javascript:` check and is left in the output. Browsers ignore those control characters when parsing the URL and then execute the script.
+```

@@ -1,0 +1,37 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        opentelemetry-api/src/opentelemetry/trace/propagation/tracecontext.py
+      issue_header: |
+        Removed Size Guard
+      issue_content: |
+        The maximum-length check on the combined `tracestate` header (and the `_TRACECONTEXT_MAXIMUM_TRACESTATE_LENGTH` constant) was removed. `extract` now passes headers of any size from incoming requests straight into `TraceState.from_header`, which splits and regex-matches the whole value. Previously an oversized `tracestate` was dropped with a warning before any parsing. Impact is bounded by the server's header-size limit, but removing this cap also makes the whitespace-splitting regex added in `span.py` easier to abuse. The PR description does not explain dropping this protection.
+      start_line: 60
+      end_line: 61
+    - relevant_file: |
+        opentelemetry-api/src/opentelemetry/trace/span.py
+      issue_header: |
+        Quadratic Regex
+      issue_content: |
+        `_delimiter_pattern` (`[ \t]*,[ \t]*`) used with `re.split` has quadratic worst-case cost. For a long run of spaces or tabs that is not followed by a comma, the engine retries from every position in the run and rescans to the end each time. A `tracestate` value such as `a=1` followed by tens of thousands of spaces costs O(n^2), where the previous `split(",")` plus `strip(" \t")` was linear. Practical impact depends on the server's header-size limit (milliseconds at about 8 KB, seconds at tens of KB), and the removed length cap makes it worse. Splitting on a plain `,` and stripping each member keeps the same semantics in linear time.
+      start_line: 46
+      end_line: 46
+    - relevant_file: |
+        opentelemetry-api/src/opentelemetry/trace/span.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The per-member `strip(" \t")` was removed, but the new split only consumes whitespace around commas, and `_member_pattern` only allows trailing whitespace. Leading optional whitespace on the first member is no longer handled: a header like ` a=1` or `  a=1,b=2` does not match, logs a warning and returns an empty `TraceState`, whereas before it parsed correctly. A whitespace-only header also now triggers the "doesn't match" warning instead of being skipped. This only affects carriers that deliver the raw value with surrounding whitespace, since most HTTP servers strip it already.
+      start_line: 400
+      end_line: 400
+      existing_code: |
+        members: list[str] = re.split(_delimiter_pattern, header)
+      improved_code: |
+        members: list[str] = re.split(_delimiter_pattern, header.strip(" \t"))
+  security_concerns: |
+    Denial of service: the PR removes the 8192-character limit on the incoming `tracestate` header, so attacker-controlled header values of any size are now parsed. The new `[ \t]*,[ \t]*` split regex is quadratic on long runs of spaces or tabs, so a crafted `tracestate` header can burn disproportionate CPU per request (limited only by the server's header-size limit).
+```

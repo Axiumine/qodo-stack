@@ -1,0 +1,37 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        lib/keygrip.js
+      issue_header: |
+        Partial Record Overwrite
+      issue_content: |
+        `hasRecord` is true only when both `wrapped` and `version` are non-empty. If the hash is half-written or damaged (for example `version` is present but `wrapped` is missing), the script treats it as "no record". It then overwrites the hash without `--force` and resets the version to 1. A lower version than the fleet last saw can leave the fleet's version poll unable to detect the change. The "never overwrite without `--force`" guarantee does not hold for this case. Treat any existing field as a record, and take the next version from `Number(existing.version) || 0`.
+      start_line: 146
+      end_line: 146
+      existing_code: |
+        const hasRecord = Boolean(existing && (existing.wrapped && existing.version));
+      improved_code: |
+        const hasRecord = Boolean(existing && (existing.wrapped || existing.version));
+    - relevant_file: |
+        lib/keygrip.js
+      issue_header: |
+        Forced Reseed Stale Keys
+      issue_content: |
+        With `--force` on a machine that has since rotated keys, the new key array is rebuilt from `KEYGRIP_KEY_1`/`KEYGRIP_KEY_2` if they are still in the environment. This replaces the current rotated keys with the old pre-ADR-034 pair. Cookies signed with the rotated keys then stop verifying, and the retired keys sign again. The forced path should not adopt from the environment automatically. It could require explicit opt-in, or at least report `adopted: true` prominently when a record is being replaced.
+      start_line: 157
+      end_line: 158
+    - relevant_file: |
+        lib/keygrip.js
+      issue_header: |
+        Non-atomic Seed
+      issue_content: |
+        The record is read with `hGetAll` and then written with `hSet` as two separate steps. If two operators, or two machines sharing one Redis, run the seed at the same time, both see "no record" and both write. Each mints different random key material under version 1, and the last write wins. Services that already read the first record then hold keys that no longer match Redis. Use an atomic guard such as a `WATCH`/`MULTI` transaction, or a Lua script that checks for the record before writing.
+      start_line: 145
+      end_line: 165
+  security_concerns: |
+    No
+```

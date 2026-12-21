@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        app/scheduler.py
+      issue_header: |
+        Late Binding
+      issue_content: |
+        The lambda looks up `tenant` when the job runs, not when it is registered. Since the hourly jobs run after the loop in `register` has finished, every job syncs the last tenant in `tenants`, and the other tenants are never synced. This happens whenever more than one tenant is registered. Bind the current value as a default argument.
+      start_line: 6
+      end_line: 6
+      existing_code: |2
+                queue.every_hour(lambda: sync_tenant(tenant))
+      improved_code: |2
+                queue.every_hour(lambda tenant=tenant: sync_tenant(tenant))
+  security_concerns: |
+    No

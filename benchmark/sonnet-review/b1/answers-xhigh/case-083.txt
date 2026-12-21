@@ -1,0 +1,44 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        application/models/SurveysGroupsettings.php
+      issue_header: |
+        Possible Regression
+      issue_content: |
+        The `default` rule that set `othersettings` to `'{}'` for new `SurveysGroupsettings` records was removed in the same hunk that adds the validator, and nothing in the PR explains why. Unless the DB column has its own default, newly created group settings are now saved with NULL (or fail on a NOT NULL column). Code that reads the value with `json_decode($this->othersettings, true)` then gets null instead of an empty array. The new validator also now runs against that null value.
+      start_line: 106
+      end_line: 106
+      existing_code: |
+        array('othersettings', 'LSYii_OtherSettingsValidator'),
+      improved_code: |
+        array('othersettings', 'default', 'value' => '{}'),
+        array('othersettings', 'LSYii_OtherSettingsValidator'),
+    - relevant_file: |
+        application/controllers/admin/Statistics.php
+      issue_header: |
+        Incomplete Validation
+      issue_content: |
+        The whitelist check uses the truthiness of `$sortmethod`, so the string `"0"` is falsy and skips validation. It is passed on unchanged to `_listcolumn`. A lone digit cannot inject SQL, so this is low severity. The request will still hit the query with an invalid sort direction and return a 500 instead of the intended 400. Compare against the empty string instead.
+      start_line: 521
+      end_line: 521
+      existing_code: |
+        if ($sortmethod && !in_array($sortmethod, ['ASC', 'DESC'])) {
+      improved_code: |
+        if ($sortmethod !== '' && !in_array($sortmethod, ['ASC', 'DESC'], true)) {
+    - relevant_file: |
+        application/core/LSYii_OtherSettingsValidator.php
+      issue_header: |
+        Null Handling
+      issue_content: |
+        `json_decode($object->$attribute, true)` receives null whenever `othersettings` is unset. `CValidator` does not skip empty values, so the validator runs on every `validate()` and `save()`. With the `'{}'` default removed from `SurveysGroupsettings`, null is now a likely input there. On PHP 8.1+ this raises a "passing null to parameter" deprecation, which can surface as an error depending on the error handler config. `Survey::setOtherSetting` already guards the same value with `?? ''`.
+      start_line: 27
+      end_line: 27
+      existing_code: |
+        $otherSettings = json_decode($object->$attribute, true) ?: [];
+      improved_code: |
+        $otherSettings = json_decode($object->$attribute ?? '', true) ?: [];
+  security_concerns: |
+    No

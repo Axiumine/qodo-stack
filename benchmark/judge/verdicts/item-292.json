@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The smoke-test build writes the cache with `cache-to: type=gha,mode=max` in the same job just before the push build reads it, so an eviction after 7 days does not matter and the layers are reused."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The Actions cache is only written by the workflow, which builds from a clean checkout, so local untracked key files never get there, and the final image copies only package.json, node_modules and dist."}
+]

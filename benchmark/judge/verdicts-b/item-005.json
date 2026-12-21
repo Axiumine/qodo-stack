@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "config.ts removes corsOrigins/CORS_ORIGINS and the replacement CORS_DEV_ORIGINS is ignored in production (lines 6-8), so any production origins configured via the old variable silently stop being reflected, though the replacement with a fixed allowlist is clearly intentional."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Number('1h') is NaN and line 24 of cors/index.ts stringifies it to 'NaN' in Access-Control-Max-Age with no validation, which browsers ignore (and negatives disable caching), but it requires a misconfigured env var and the effect is only extra preflights."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Allowing every subdomain of example.com and the pr-N preview pattern is the documented, tested design (origins.ts lines 3-7, strict hostname/origin round-trip checks), and the takeover/XSS scenario is speculation about infrastructure not shown rather than a defect in this code."}
+]

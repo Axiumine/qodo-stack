@@ -1,0 +1,311 @@
+{
+ "label": "hard/llamacpp__inkling-2-mini-q4kxl-r099-max",
+ "model": "local",
+ "extra": {},
+ "cases": {
+  "cache-invalidation-bulk-path": {
+   "seconds": 521.73,
+   "first_token_seconds": 2.58,
+   "prompt_tokens": 5335,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2069.1,
+   "decode_tok_s": 63.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 102034
+  },
+  "clean-ci-quoted-shell": {
+   "seconds": 518.86,
+   "first_token_seconds": 1.43,
+   "prompt_tokens": 4239,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2968.0,
+   "decode_tok_s": 63.3,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 102550
+  },
+  "clean-cors-url-parse": {
+   "seconds": 521.51,
+   "first_token_seconds": 1.87,
+   "prompt_tokens": 5146,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2751.2,
+   "decode_tok_s": 63.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 108108
+  },
+  "clean-money-integer-cents": {
+   "seconds": 524.34,
+   "first_token_seconds": 2.5,
+   "prompt_tokens": 6489,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2597.7,
+   "decode_tok_s": 62.8,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 87849
+  },
+  "clean-python-list-materialised": {
+   "seconds": 520.02,
+   "first_token_seconds": 1.68,
+   "prompt_tokens": 4615,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2742.6,
+   "decode_tok_s": 63.2,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 103282
+  },
+  "clean-rn-hooks-refactor": {
+   "seconds": 524.91,
+   "first_token_seconds": 2.62,
+   "prompt_tokens": 6703,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2559.7,
+   "decode_tok_s": 62.7,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 108493
+  },
+  "clean-sort-whitelist": {
+   "seconds": 521.55,
+   "first_token_seconds": 1.95,
+   "prompt_tokens": 5304,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2721.6,
+   "decode_tok_s": 63.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 73425
+  },
+  "clean-ssrf-guarded-webhook": {
+   "seconds": 529.1,
+   "first_token_seconds": 3.53,
+   "prompt_tokens": 8496,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2409.1,
+   "decode_tok_s": 62.3,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 49103
+  },
+  "clean-upsert-membership": {
+   "seconds": 521.68,
+   "first_token_seconds": 1.91,
+   "prompt_tokens": 5218,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2725.6,
+   "decode_tok_s": 63.0,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 135358
+  },
+  "cors-regex-unanchored": {
+   "seconds": 520.78,
+   "first_token_seconds": 1.78,
+   "prompt_tokens": 4925,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2772.2,
+   "decode_tok_s": 63.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 108059
+  },
+  "cursor-equal-timestamps": {
+   "seconds": 520.74,
+   "first_token_seconds": 1.73,
+   "prompt_tokens": 4874,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2819.9,
+   "decode_tok_s": 63.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 101328
+  },
+  "dst-day-boundary": {
+   "seconds": 522.66,
+   "first_token_seconds": 2.15,
+   "prompt_tokens": 5791,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2690.4,
+   "decode_tok_s": 63.0,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 91726
+  },
+  "email-case-uniqueness": {
+   "seconds": 522.49,
+   "first_token_seconds": 2.12,
+   "prompt_tokens": 5646,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2658.5,
+   "decode_tok_s": 63.0,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 102242
+  },
+  "gha-github-script-injection": {
+   "seconds": 518.7,
+   "first_token_seconds": 1.42,
+   "prompt_tokens": 4076,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2876.0,
+   "decode_tok_s": 63.3,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 122078
+  },
+  "jwt-aud-includes-substring": {
+   "seconds": 520.43,
+   "first_token_seconds": 1.67,
+   "prompt_tokens": 4771,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2856.0,
+   "decode_tok_s": 63.2,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 105626
+  },
+  "money-cents-float": {
+   "seconds": 521.38,
+   "first_token_seconds": 1.72,
+   "prompt_tokens": 4824,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2802.5,
+   "decode_tok_s": 63.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 97003
+  },
+  "non-idempotent-payment-retry": {
+   "seconds": 522.43,
+   "first_token_seconds": 2.1,
+   "prompt_tokens": 5639,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2691.4,
+   "decode_tok_s": 63.0,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 119816
+  },
+  "order-by-injection": {
+   "seconds": 521.69,
+   "first_token_seconds": 1.94,
+   "prompt_tokens": 5338,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2746.1,
+   "decode_tok_s": 63.0,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 97839
+  },
+  "promise-all-partial-failure": {
+   "seconds": 521.23,
+   "first_token_seconds": 1.86,
+   "prompt_tokens": 5113,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2744.3,
+   "decode_tok_s": 63.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 105094
+  },
+  "python-generator-twice": {
+   "seconds": 170.65,
+   "first_token_seconds": 1.78,
+   "prompt_tokens": 4891,
+   "completion_tokens": 11117,
+   "prefill_tok_s": 2753.9,
+   "decode_tok_s": 65.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        etl/export_orders.py\n      issue_header: |\n        Generator Consumed\n      issue_content: |\n        export_rows iterates the rows iterator once in sum(1 for _ in rows) to count it, then passes the same iterator to writer.writerows. In main, rows is a generator expression (normalise(row) for row in read_rows(...)), so it is exhausted by the count and the CSV is written with only the header while the function still reports the full row count and main logs success. The tests pass lists, which can be iterated twice, so they do not catch this. Materialize the rows once (or count while writing) and consider a test that passes a generator.\n      start_line: 31\n      end_line: 38\n      existing_code: |\n        def export_rows(rows: Iterable[Row], target: Path) -> int:\n            count = sum(1 for _ in rows)\n            log.info(\"writing %d rows to %s\", count, target)\n            with target.open(\"w\", newline=\"\", encoding=\"utf-8\") as handle:\n                writer = csv.DictWriter(handle, fieldnames=FIELDS, extrasaction=\"ignore\")\n                writer.writeheader()\n                writer.writerows(rows)\n            return count\n      improved_code: |\n        def export_rows(rows: Iterable[Row], target: Path) -> int:\n            rows = list(rows)\n            count = len(rows)\n            log.info(\"writing %d rows to %s\", count, target)\n            with target.open(\"w\", newline=\"\", encoding=\"utf-8\") as handle:\n                writer = csv.DictWriter(handle, fieldnames=FIELDS, extrasaction=\"ignore\")\n                writer.writeheader()\n                writer.writerows(rows)\n            return count\n    - relevant_file: |\n        etl/normalise.py\n      issue_header: |\n        Z-Suffix Rejected\n      issue_content: |\n        datetime.fromisoformat does not accept the \"Z\" suffix on Python < 3.11, so a dump timestamp like \"2026-03-01T10:00:00Z\" raises ValueError and aborts the export. Normalize the suffix to \"+00:00\" before parsing. This only bites on older Pythons and only if the dump uses \"Z\", but it is a common ISO 8601 form.\n      start_line: 16\n      end_line: 20\n      existing_code: |\n        def parse_timestamp(raw: str) -> str:\n            stamp = datetime.fromisoformat(raw.strip())\n            if stamp.tzinfo is None:\n                stamp = stamp.replace(tzinfo=timezone.utc)\n            return stamp.astimezone(timezone.utc).isoformat()\n      improved_code: |\n        def parse_timestamp(raw: str) -> str:\n            text = raw.strip()\n            if text.endswith(\"Z\"):\n                text = text[:-1] + \"+00:00\"\n            stamp = datetime.fromisoformat(text)\n            if stamp.tzinfo is None:\n                stamp = stamp.replace(tzinfo=timezone.utc)\n            return stamp.astimezone(timezone.utc).isoformat()\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 31927
+  },
+  "rn-stale-effect-deps": {
+   "seconds": 523.82,
+   "first_token_seconds": 2.31,
+   "prompt_tokens": 6297,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2727.2,
+   "decode_tok_s": 62.8,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 89364
+  },
+  "shell-rsync-quoted-flags": {
+   "seconds": 518.03,
+   "first_token_seconds": 1.24,
+   "prompt_tokens": 3722,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 3011.1,
+   "decode_tok_s": 63.4,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 106020
+  },
+  "ssrf-webhook-test": {
+   "seconds": 526.41,
+   "first_token_seconds": 2.9,
+   "prompt_tokens": 7370,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2545.7,
+   "decode_tok_s": 62.6,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 95646
+  },
+  "toctou-seat-limit": {
+   "seconds": 521.63,
+   "first_token_seconds": 1.91,
+   "prompt_tokens": 5198,
+   "completion_tokens": 32768,
+   "prefill_tok_s": 2720.0,
+   "decode_tok_s": 63.0,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 98223
+  }
+ },
+ "machine_before": {
+  "loadavg": [
+   "3.72",
+   "4.50",
+   "4.51"
+  ],
+  "mem_available_gb": 44.9,
+  "swap_used_gb": 19.8
+ },
+ "first_request_seconds": 0.91,
+ "speed": {
+  "seconds": 18.27,
+  "first_token_seconds": 11.27,
+  "prompt_tokens": 21472,
+  "completion_tokens": 512,
+  "prefill_tok_s": 1904.8,
+  "decode_tok_s": 73.2,
+  "finish": "length",
+  "reasoning_chars": 1472
+ },
+ "gpu_reviews": {
+  "error": "HTTPError: HTTP Error 400: Bad Request"
+ },
+ "two_parallel": {
+  "wall_seconds": 1040.4,
+  "tok_s_total": 63.0
+ },
+ "gpu_run": {
+  "error": "HTTPError: HTTP Error 400: Bad Request"
+ },
+ "machine_after": {
+  "loadavg": [
+   "5.37",
+   "5.56",
+   "4.83"
+  ],
+  "mem_available_gb": 37.2,
+  "swap_used_gb": 19.8
+ },
+ "median_review_seconds": 521.5899999999999
+}

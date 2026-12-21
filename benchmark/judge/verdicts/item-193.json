@@ -1,0 +1,7 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "FastAPI has already parsed and spooled the whole multipart body into UploadFile before spool_upload checks MAX_UPLOAD_BYTES, so the cap does not bound the disk used while receiving."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "csv.DictReader at line 44 is non-strict, so an unclosed quote swallows later rows into one name without csv.Error, against the stated intent to reject broken quoting; it needs a malformed file."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "The 5 MB check in spool_upload runs after the framework has received and stored the full upload, so it is a weak guard against large bodies."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "DictReader sets line_num before it skips blank rows, so reader.line_num at line 61 is too low for a row that follows blank lines and the error message names the wrong line."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "The migration changes column types and builds the unique index without CONCURRENTLY, which blocks writes to contacts, a concern only on a large table."}
+]

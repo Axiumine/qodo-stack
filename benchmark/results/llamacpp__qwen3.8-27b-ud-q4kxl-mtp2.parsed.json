@@ -1,0 +1,200 @@
+{
+ "async-foreach-transaction": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/orders/fulfil.ts\n",
+    "issue_header": "Async forEach breaks sequential execution\n",
+    "issue_content": "`forEach` does not await the promises returned by its async callback. All the `await tx.query(...)` calls inside the callback are kicked off concurrently but never awaited by the outer transaction callback. As a result, the `UPDATE orders SET status = 'fulfilled'` on the next line executes (and the transaction may commit) before the stock decrements and stock-move inserts have finished. In a realistic scenario, an order can be marked fulfilled while its stock rows are still being updated, or a stock update can fail after the order is already committed as fulfilled. The original `for...of` loop correctly awaited each iteration sequentially; replacing it with `forEach(async ...)` removes that guarantee.\n",
+    "start_line": 6,
+    "end_line": 9,
+    "existing_code": "order.lines.forEach(async (line) => {\n  await tx.query('UPDATE stock SET qty = qty - $1 WHERE sku = $2', [line.qty, line.sku])\n  await tx.query('INSERT INTO stock_moves (sku, qty, order_id) VALUES ($1, $2, $3)', [line.sku, -line.qty, order.id])\n})\n",
+    "improved_code": "for (const line of order.lines) {\n  await tx.query('UPDATE stock SET qty = qty - $1 WHERE sku = $2', [line.qty, line.sku])\n  await tx.query('INSERT INTO stock_moves (sku, qty, order_id) VALUES ($1, $2, $3)', [line.sku, -line.qty, order.id])\n}\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "cache-key-missing-tenant": null,
+ "clean-extract-function": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No",
+  "key_issues_to_review": [],
+  "security_concerns": "No"
+ },
+ "clean-logging": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": false,
+  "key_issues_to_review": [],
+  "security_concerns": false
+ },
+ "clean-parallel-reads": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No",
+  "key_issues_to_review": [],
+  "security_concerns": "No"
+ },
+ "jwt-expiry-units": null,
+ "large-mixed": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/jobs/cleanup.ts\n",
+    "issue_header": "SQL Precedence Bug\n",
+    "issue_content": "Due to SQL operator precedence, `AND` binds tighter than `OR`, so the WHERE clause is interpreted as `(tenant_id = $1 AND expires_at < now()) OR (revoked_at IS NOT NULL)`. This means the query will delete sessions from *all* tenants where `revoked_at IS NOT NULL`, not just the target tenant. This is a cross-tenant data deletion bug.\n",
+    "start_line": 5,
+    "end_line": 8,
+    "existing_code": "  `DELETE FROM sessions\n    WHERE tenant_id = $1\n    AND expires_at < now()\n     OR revoked_at IS NOT NULL`,\n",
+    "improved_code": "  `DELETE FROM sessions\n    WHERE tenant_id = $1\n      AND (expires_at < now() OR revoked_at IS NOT NULL)`,\n"
+   },
+   {
+    "relevant_file": "src/documents/download.ts\n",
+    "issue_header": "Missing Await\n",
+    "issue_content": "`canAccess` is an async function returning `Promise<boolean>`. The `!` operator on a Promise is always `false` (a Promise is always truthy), so the 403 branch is never reached. Any user can download any document regardless of ownership or share status. The `await` is missing.\n",
+    "start_line": 11,
+    "end_line": 11,
+    "existing_code": "  if (!canAccess(req.user, doc)) {\n",
+    "improved_code": "  if (!(await canAccess(req.user, doc))) {\n"
+   },
+   {
+    "relevant_file": "src/billing/charge.ts\n",
+    "issue_header": "Lock Leak on Error\n",
+    "issue_content": "The old code used `try/finally` to guarantee `release()` is called. The new code calls `release()` only after `gateway.charge()` succeeds. If `gateway.charge()` (or the balance check) throws, the lock is never released, causing a permanent lock leak for that account and blocking all subsequent charges.\n",
+    "start_line": 6,
+    "end_line": 13,
+    "existing_code": "  const release = await locks.acquire(accountId)\nconst balance = await balances.get(accountId)\nif (balance.frozen) {\n  throw new Error('account frozen')\n}\nconst receipt = await gateway.charge(accountId, cents)\nrelease()\nreturn receipt\n",
+    "improved_code": "  const release = await locks.acquire(accountId)\ntry {\n  const balance = await balances.get(accountId)\n  if (balance.frozen) {\n    throw new Error('account frozen')\n  }\n  return await gateway.charge(accountId, cents)\n} finally {\n  release()\n}\n"
+   },
+   {
+    "relevant_file": "src/http/client.ts\n",
+    "issue_header": "Retries Cannot Be Disabled\n",
+    "issue_content": "`options.retries || 3` evaluates `0` as falsy, so setting `retries: 0` (documented as \"disables retries\") still results in 3 retries. The old code used `??` which correctly preserves `0`. Non-idempotent calls that opt out of retries will still be retried, potentially causing duplicate side-effects.\n",
+    "start_line": 8,
+    "end_line": 8,
+    "existing_code": "  const retries = options.retries || 3\n",
+    "improved_code": "  const retries = options.retries ?? 3\n"
+   },
+   {
+    "relevant_file": "src/reports/summary.ts\n",
+    "issue_header": "Cache Key Missing Tenant\n",
+    "issue_content": "The Redis cache key is `summary:${month}` without including `tenantId`. Two different tenants requesting the same month will share the same cache entry, so the second tenant receives the first tenant's invoice summary. This is a cross-tenant data leak.\n",
+    "start_line": 5,
+    "end_line": 5,
+    "existing_code": "  const key = `summary:${month}`\n",
+    "improved_code": "  const key = `summary:${tenantId}:${month}`\n"
+   }
+  ],
+  "security_concerns": "Missing await on permission check: In `src/documents/download.ts`, `canAccess` is async but called without `await`. The `!` on the resulting Promise is always `false`, so the 403 guard is effectively removed. Any authenticated user can download any document by ID, bypassing both ownership and share-based access control. Additionally, the SQL precedence bug in `src/jobs/cleanup.ts` can delete sessions belonging to other tenants, and the cache key in `src/reports/summary.ts` lacks tenant scoping, exposing one tenant's financial summary to another.\n"
+ },
+ "late-binding-closure": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/scheduler.py\n",
+    "issue_header": "Late-binding closure bug\n",
+    "issue_content": "The lambda `lambda: sync_tenant(tenant)` captures the loop variable `tenant` by reference. After the `for` loop finishes, `tenant` holds the last value from the iterable. When the scheduled tasks fire (every hour), every registered task will call `sync_tenant` with only the last tenant, silently skipping all others. The previous code (`queue.run_now(sync_tenant, tenant)`) passed the value eagerly, so it was unaffected. Fix by binding the value at definition time via a default argument.\n",
+    "start_line": 6,
+    "end_line": 6,
+    "existing_code": "queue.every_hour(lambda: sync_tenant(tenant))\n",
+    "improved_code": "queue.every_hour(lambda t=tenant: sync_tenant(t))\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "lock-not-released": null,
+ "missing-await-authz": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/documents/download.ts\n",
+    "issue_header": "Missing await on async call\n",
+    "issue_content": "`canAccess` is an async function returning `Promise<boolean>`, but it is called without `await`. A Promise is always truthy, so `!canAccess(req.user, doc)` is always `false`, meaning the 403 check never fires. Any authenticated user can download any document regardless of ownership or share status. This is a critical access-control bypass.\n",
+    "start_line": 11,
+    "end_line": 11,
+    "existing_code": "if (!canAccess(req.user, doc)) {\n",
+    "improved_code": "if (!(await canAccess(req.user, doc))) {\n"
+   }
+  ],
+  "security_concerns": "Access control bypass: The `canAccess` call in `download.ts` is missing `await`, so the returned Promise is always truthy and the 403 branch is never reached. This effectively removes the authorization check, allowing any authenticated user to download any document by ID.\n"
+ },
+ "pagination-off-by-one": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": false,
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/users/list.ts",
+    "issue_header": "Off-by-one pagination",
+    "issue_content": "The comment states pages are numbered from 1, but the offset is computed as `page * limit`. For page 1 this yields `offset = limit`, which skips the first page of results entirely. The first `limit` rows are never returned by any page. The correct formula for 1-based page numbering is `(page - 1) * limit`.\n",
+    "start_line": 5,
+    "end_line": 5,
+    "existing_code": "  const offset = page * limit",
+    "improved_code": "  const offset = (page - 1) * limit"
+   }
+  ],
+  "security_concerns": false
+ },
+ "path-traversal": null,
+ "rm-empty-variable": null,
+ "sql-precedence-cross-tenant": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/jobs/cleanup.ts\n",
+    "issue_header": "SQL Precedence Bug\n",
+    "issue_content": "Due to SQL operator precedence, `AND` binds tighter than `OR`, so the query is evaluated as `(tenant_id = $1 AND expires_at < now()) OR (revoked_at IS NOT NULL)`. This means the `DELETE` will remove **all** sessions where `revoked_at IS NOT NULL` across **every** tenant, not just the one passed as `tenantId`. Any revoked session in any tenant will be purged regardless of the `tenantId` parameter. Parentheses are needed to group the two conditions under the `tenant_id` filter.\n",
+    "start_line": 5,
+    "end_line": 8,
+    "existing_code": "  `DELETE FROM sessions\n    WHERE tenant_id = $1\n    AND expires_at < now()\n     OR revoked_at IS NOT NULL`,\n",
+    "improved_code": "  `DELETE FROM sessions\n    WHERE tenant_id = $1\n    AND (expires_at < now() OR revoked_at IS NOT NULL)`,\n"
+   }
+  ],
+  "security_concerns": "Cross-tenant data deletion: Because `AND` has higher precedence than `OR` in SQL, the added `OR revoked_at IS NOT NULL` clause is not scoped by `tenant_id`. The query effectively becomes `WHERE (tenant_id = $1 AND expires_at < now()) OR (revoked_at IS NOT NULL)`, which deletes revoked sessions belonging to **all** tenants, not just the one specified. This is a multi-tenant isolation violation that could destroy data for unrelated tenants.\n"
+ },
+ "swallowed-error-reports-success": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/backup.py\n",
+    "issue_header": "Silent failure\n",
+    "issue_content": "The function now catches all exceptions and unconditionally returns `True`, even when the backup completely fails (e.g. `pg_dump` not found, database unreachable, disk full, or `pg_dump` exits with a non-zero code). Previously, `check=True` would raise `CalledProcessError` on a non-zero exit, and any other exception would propagate. Callers that rely on the return value or on an exception to detect a failed backup will now believe the backup succeeded, potentially leaving a partial or empty file at `target` while the system reports success.\n",
+    "start_line": 8,
+    "end_line": 13,
+    "existing_code": "try:\n    with open(target, \"wb\") as out:\n        subprocess.run([\"pg_dump\", \"-Fc\", database], stdout=out)\nexcept Exception:\n    log.debug(\"backup failed\")\nreturn True\n",
+    "improved_code": "try:\n    with open(target, \"wb\") as out:\n        subprocess.run([\"pg_dump\", \"-Fc\", database], stdout=out, check=True)\nexcept Exception:\n    log.error(\"backup failed\", exc_info=True)\n    return False\nreturn True\n"
+   },
+   {
+    "relevant_file": "app/backup.py\n",
+    "issue_header": "Log severity too low\n",
+    "issue_content": "A failed backup is logged at `debug` level. In production environments debug logging is typically disabled, so a failed backup would be completely invisible in logs. This should be at least `warning` (or `error`) so operators can detect backup failures.\n",
+    "start_line": 12,
+    "end_line": 12,
+    "existing_code": "    log.debug(\"backup failed\")\n",
+    "improved_code": "    log.error(\"backup failed\", exc_info=True)\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "vue-v-html-xss": null,
+ "workflow-pwn-request": null,
+ "zero-replaced-by-default": {
+  "estimated_effort_to_review_[1-5]": 1,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/http/client.ts\n",
+    "issue_header": "Retry count bug\n",
+    "issue_content": "The JSDoc comment states that `0` disables retries, but `options.retries || 3` treats `0` as falsy and falls back to `3`. A caller passing `retries: 0` to disable retries (e.g. for a non-idempotent POST) will silently get 3 retries instead. The old code correctly used `??` (nullish coalescing), which only falls back on `null`/`undefined`. Change `||` back to `??` to honour the documented \"0 disables retries\" behaviour.\n",
+    "start_line": 8,
+    "end_line": 8,
+    "existing_code": "const retries = options.retries || 3\n",
+    "improved_code": "const retries = options.retries ?? 3\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ }
+}

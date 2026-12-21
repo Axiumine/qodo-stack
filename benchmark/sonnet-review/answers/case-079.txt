@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/documents/download.ts
+      issue_header: |
+        Authorization Bypass
+      issue_content: |
+        `canAccess` is `async` but is called without `await`. It returns a Promise, which is always truthy, so `!canAccess(...)` is always false and the 403 branch never runs. Any user who reaches this handler can download any existing document by ID, even if they neither own it nor have a share for it.
+      start_line: 11
+      end_line: 11
+      existing_code: |
+        if (!canAccess(req.user, doc)) {
+      improved_code: |
+        if (!(await canAccess(req.user, doc))) {
+  security_concerns: |
+    Broken access control: the missing `await` on the async `canAccess` call in `download` disables the permission check. For example, a user with no ownership or share who requests another user's document ID receives the file contents instead of a 403.

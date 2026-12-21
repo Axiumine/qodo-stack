@@ -1,0 +1,23 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        lib/engine.js
+      issue_header: |
+        Middleware Bypass
+      issue_content: |
+        Middleware matching no longer follows Fastify's router normalization. The PR removes `normalizePathForMatching` and the `ignoreDuplicateSlashes`, `useSemicolonDelimiter` and `ignoreTrailingSlash` plumbing from `index.js`. The path-scoped regexp is now run against `FindMyWay.sanitizeUrlPath(url)` with no slash or semicolon handling. This only affects apps that enable those router options. In those apps Fastify's router still normalizes the URL and serves the route, but the middleware regexp no longer matches. For example, with `ignoreDuplicateSlashes: true`, a request to `//admin/x` is routed to `/admin/x`, but a middleware registered with `use('/admin', auth)` is skipped. With `useSemicolonDelimiter: true`, `/admin;a=1` is routed to `/admin` but does not match the `/admin` prefix regexp. Authentication, authorization or rate-limiting middleware can be silently bypassed, and the options are silently ignored.
+      start_line: 102
+      end_line: 103
+    - relevant_file: |
+        lib/engine.js
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The prefix is matched against the decoded path (`decodedUrl`), but it is then removed from the raw `req.url` with `replace(result[0], '')`. If the request URL percent-encodes characters in the mount prefix, the decoded match is not found in the raw URL. For example, `/%66oo/bar` with `use('/foo', fn)` matches, but `req.url` stays `/%66oo/bar` instead of `/bar`. The handler then sees the unstripped path. `String.replace` also removes the first occurrence anywhere in the string, so `/%66oo/foo` becomes `/%66oo`. This is a narrow case (encoded characters in the matched prefix). The removed code did the replace on the same decoded form it matched against, so the two stayed consistent.
+      start_line: 105
+      end_line: 105
+  security_concerns: |
+    Authorization bypass: when an app sets `routerOptions.ignoreDuplicateSlashes` or `routerOptions.useSemicolonDelimiter`, Fastify normalizes the URL for routing, but this PR removes the matching normalization for middleware. A request such as `//admin/secret` or `/admin;x=1` still reaches the route, while middleware registered with `use('/admin', ...)` (auth, ACL, IP filters) does not run. This reintroduces a path-normalization mismatch between the router and the middleware layer.

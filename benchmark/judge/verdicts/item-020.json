@@ -1,0 +1,12 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "allow_patterns globs match nested paths but folder.iterdir() (line 20) is non-recursive, so nested checkpoints are downloaded and silently skipped; real but the same gap existed with the old glob and needs nested layouts."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "cli.py line 22 builds paths as repo files then local files while --weight is one positional list, so mixed --repo/--local usage silently assigns weights to the wrong checkpoints."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "merge.py line 29 calls torch.load with weights_only=False on .pt/.pth/.bin files that the PR now fetches from any Hub repo or --local path, giving arbitrary code execution on load."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "torch.load(weights_only=False) at line 29 unpickles arbitrary objects from Hub-downloaded or --local files the PR newly accepts, so a malicious checkpoint executes code."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "Line 32 indexes state[\"step\"] unguarded so a dict with train_config but no step raises KeyError, but that layout is an unlikely input."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "Lines 30-33 assume dict layout with step, model and config.learning_rate, so other layouts raise KeyError/AttributeError/TypeError without naming the file, but these are unlikely inputs."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Line 29 uses weights_only=False and the PR makes it reachable from --repo (any user or org) and --local, so untrusted checkpoints run code on the merge host."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "fetch.py lines 12-20 now download and include every .safetensors/.pt/.pth/.bin file, so repos shipping both model.safetensors and pytorch_model.bin are merged twice and extras like training_args.bin are loaded, skewing weights or failing."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "Lines 19-20 treat every file with any of four suffixes as a separate checkpoint, so duplicate-format repos are double counted and non-weight .bin/.pt files get loaded, breaking default weights or the weight-count check."},
+{"id": "R10", "verdict": "REAL_BUG", "reason": "Line 29 torch.load with weights_only=False on .pt/.pth/.bin files from any Hub repo or shared mount lets a malicious pickle execute code at load time."}
+]

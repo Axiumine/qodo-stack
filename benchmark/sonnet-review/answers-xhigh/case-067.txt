@@ -1,0 +1,57 @@
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/clean.sh
+      issue_header: |
+        Root Deletion
+      issue_content: |
+        The required-argument guard and `set -u` were both removed. If the script is run with no argument, or with an empty one (e.g. an unset variable in CI), `rm -rf $BUILD_DIR/*` expands to `rm -rf /*`. This deletes everything the user has permission to remove, and `--preserve-root` does not protect against the expanded glob.
+      start_line: 3
+      end_line: 3
+      existing_code: |
+        BUILD_DIR="$1"
+      improved_code: |
+        BUILD_DIR="${1:?usage: clean.sh <build-dir>}"
+    - relevant_file: |
+        scripts/clean.sh
+      issue_header: |
+        Unquoted Path
+      issue_content: |
+        `$BUILD_DIR` is now unquoted and the `--` separator is gone, so the value undergoes word splitting and globbing. A path such as `/home/me/My Project/build` is split, and `rm -rf` receives `/home/me/My` and `Project/build/*`, which can delete unrelated files. A value starting with `-` can also be parsed as an option.
+      start_line: 4
+      end_line: 4
+      existing_code: |
+        rm -rf $BUILD_DIR/*
+      improved_code: |
+        rm -rf -- "${BUILD_DIR:?}/cache"
+    - relevant_file: |
+        scripts/clean.sh
+      issue_header: |
+        Wider Deletion
+      issue_content: |
+        The script previously removed only the `cache` subdirectory, but now removes every non-hidden entry in the build directory. Existing callers will lose build outputs or other files kept there. The PR description does not indicate that this change is intended.
+      start_line: 4
+      end_line: 4
+      existing_code: |
+        rm -rf $BUILD_DIR/*
+      improved_code: |
+        rm -rf -- "${BUILD_DIR:?}/cache"
+    - relevant_file: |
+        scripts/clean.sh
+      issue_header: |
+        Masked Failure
+      issue_content: |
+        With `set -e` removed, a failing `rm` (e.g. permission denied) no longer stops the script. The `echo` still prints "cleaned" and the script exits with status 0, so callers treat a failed cleanup as successful.
+      start_line: 4
+      end_line: 5
+      existing_code: |
+        rm -rf $BUILD_DIR/*
+        echo "cleaned $BUILD_DIR"
+      improved_code: |
+        rm -rf -- "${BUILD_DIR:?}/cache" || exit 1
+        echo "cleaned $BUILD_DIR"
+  security_concerns: |
+    Destructive file deletion: a missing or empty argument turns the command into `rm -rf /*`, which can wipe the filesystem, especially if run as root or in a privileged CI job. The unquoted `$BUILD_DIR` also lets spaces or glob characters in the argument expand the deletion to unintended paths.

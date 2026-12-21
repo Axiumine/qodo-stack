@@ -1,0 +1,25 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        copier/_main.py
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        The check that rejected rendered destination paths resolving outside the destination directory (and raised `ForbiddenPathError`) was removed, and nothing replaces it. A template whose path templates render to something like `../../outside.txt`, or to an absolute path (for example from an answer value used in a filename), can now write or overwrite files outside the project root. This is a security regression, since users generate from templates they may not fully trust. The related `cwd` variable and `ForbiddenPathError` class were removed too, so the guard is gone entirely.
+      start_line: 722
+      end_line: 723
+    - relevant_file: |
+        copier/_main.py
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        `pathjoin` used to go through `PurePosixPath`, `PureWindowsPath` or `PurePath`, which normalize the result. It now does a plain `separator.join(path)`. Inputs such as `pathjoin("a/", "b")` now give `a//b` instead of `a/b`. Empty segments leave stray separators. In `windows` mode a segment containing `/` is no longer converted to `\`. In both modes an absolute later segment no longer replaces the earlier ones. Templates that rely on `pathjoin` to produce clean paths will render different, possibly invalid, output.
+      start_line: 686
+      end_line: 686
+  security_concerns: |
+    Path traversal: the removed `ForbiddenPathError` check in `_render_template` was the only guard against rendered destination paths escaping the destination directory. With it gone, a template can write files outside the project root via `..` segments or absolute paths in rendered file or directory names.
+```

@@ -1,0 +1,13 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "Neither onDrop nor moveTask compares the target status with the current one, so dropping a card on its own column sends a needless PUT."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "moveTask discards the Task returned by api.put (line 44) and never reloads as setStatus does, so a server-side position change is not shown until the next load."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "setStatus resolves because its PUT succeeded, and a failed reload is not silent: load sets loadError, which TaskBoard shows as an alert."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "`const { status, query } = props` at TaskColumn.vue line 16 snapshots query, so the computed at line 18 never reacts to the filter input."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "query is destructured from the props object at line 16 and frozen at its initial empty string, so the search box filters nothing."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "The api.put<Task> result at tasks.ts line 44 is ignored and no reload follows, so server-updated fields such as position stay stale until the next load."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "moveTask has no check for previous.status === status, so a same-column drop issues a redundant PUT."},
+{"id": "R08", "verdict": "NOT_A_BUG", "reason": "TaskBoard keys each column by column.status with a fixed value, so the status prop never changes and the emitted copy at line 27 is always right."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "The visible computed closes over a non-reactive query copied at line 16, so typing in the filter never re-filters the list."},
+{"id": "R10", "verdict": "REAL_BUG", "reason": "Destructuring query from props at line 16 makes it a plain string, so the new filter feature has no effect."},
+{"id": "R11", "verdict": "REAL_MINOR", "reason": "After a successful PUT the store keeps the optimistic copy and drops the returned task, so a position set by the server is not reflected until load()."}
+]

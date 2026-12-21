@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The status list comes from the URL, whose length Node limits to about 16 KB with the headers, so it holds a few thousand values at most and never reaches the 65535 parameter limit."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "search.ts lines 65-76 await the rows query and then an independent count query, so every request pays for two round trips one after the other."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "An empty `sort` is rejected at params.ts line 49 while empty numbers count as absent, and `raw.pageSize ?? raw.limit` at line 52 ignores `limit` when `pageSize` is empty."}
+]

@@ -1,0 +1,11 @@
+[
+{"id":"R01","verdict":"REAL_BUG","reason":"pull_request_target runs with base-repo secrets while the job checks out the PR head and runs npm with DEPLOY_TOKEN set, so untrusted fork code can read the secret."},
+{"id":"R02","verdict":"REAL_BUG","reason":"DEPLOY_TOKEN is in the env of the `npm ci && npm run build` step (lines 13-15) that runs PR-controlled lifecycle and build scripts, so a malicious PR can read and exfiltrate it."},
+{"id":"R03","verdict":"REAL_BUG","reason":"The workflow combines pull_request_target, checkout of the PR head SHA and contents: write, so npm scripts from a fork run with a write-capable GITHUB_TOKEN in the base context."},
+{"id":"R04","verdict":"REAL_BUG","reason":"DEPLOY_TOKEN is injected into a step that builds the PR head under pull_request_target, so a postinstall script or build step can leak it."},
+{"id":"R05","verdict":"REAL_BUG","reason":"Widening permissions from contents: read to contents: write while running fork-supplied code under pull_request_target lets that code use GITHUB_TOKEN to write to the base repository."},
+{"id":"R06","verdict":"REAL_BUG","reason":"pull_request_target gives forked PRs a run in the base context with DEPLOY_TOKEN available to the build step, so the secret can be stolen from the environment."},
+{"id":"R07","verdict":"REAL_BUG","reason":"npm ci runs preinstall/postinstall scripts from the PR-head checkout with DEPLOY_TOKEN in the step env under the base context, giving arbitrary code execution and token theft."},
+{"id":"R08","verdict":"REAL_BUG","reason":"pull_request_target plus checkout of github.event.pull_request.head.sha runs fork code in the base context on a self-hosted runner, the classic pwn-request exposure."},
+{"id":"R09","verdict":"STYLE","reason":"This is generic advice to give the token minimum scope and names no exploit path or concrete defect in the shown steps."}
+]

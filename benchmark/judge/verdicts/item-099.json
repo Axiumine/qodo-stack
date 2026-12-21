@@ -1,0 +1,82 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_BUG",
+  "reason": "The route passes req.query.sort unchanged and listCustomers interpolates it into ORDER BY on line 62 with no allow-list, so an authenticated user can inject SQL."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_MINOR",
+  "reason": "pageParams has no lower bound so limit=-1 reaches LIMIT and Postgres rejects it, giving an error response for a bad query value."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_MINOR",
+  "reason": "The q value is wrapped in %...% without escaping, so % or _ in the search matches every row, which only gives wrong search results within the caller's org."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "Line 62 interpolates the user-supplied sort into ORDER BY without a whitelist, unlike listContacts, which allows SQL injection."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_MINOR",
+  "reason": "Unescaped % and _ in the ILIKE pattern act as wildcards, so a literal search returns extra rows within the caller's own org."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_BUG",
+  "reason": "listCustomers interpolates the raw sort string into ORDER BY at line 62 with no validation, so a crafted sort injects SQL."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_BUG",
+  "reason": "The raw req.query.sort is passed through and interpolated into ORDER BY, so a subquery or CASE expression in sort injects SQL."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_BUG",
+  "reason": "The /customers route passes the raw sort string to the repository, which interpolates it, so the missing allow-list is a SQL injection path."
+ },
+ {
+  "id": "R09",
+  "verdict": "REAL_BUG",
+  "reason": "sort is interpolated directly into ORDER BY on line 62 and comes unvalidated from the request, so it allows SQL injection."
+ },
+ {
+  "id": "R10",
+  "verdict": "NOT_A_BUG",
+  "reason": "listCustomers does not use CONTACT_SORT_COLUMNS and c.created_at is a valid column of the customers alias c, so the default is not a lookup failure."
+ },
+ {
+  "id": "R11",
+  "verdict": "NOT_A_BUG",
+  "reason": "new Date(null) gives the epoch and does not throw, the type declares createdAt as a string, and the null case is speculation."
+ },
+ {
+  "id": "R12",
+  "verdict": "REAL_BUG",
+  "reason": "The unvalidated sort string is placed straight into the ORDER BY clause, so listCustomers is open to SQL injection."
+ },
+ {
+  "id": "R13",
+  "verdict": "REAL_BUG",
+  "reason": "sort is interpolated unvalidated into ORDER BY in listCustomers, which is injectable; the dir part is wrong because dir is limited to ASC or DESC, but the sort claim holds."
+ },
+ {
+  "id": "R14",
+  "verdict": "REAL_MINOR",
+  "reason": "A negative limit passes Math.min unchanged and Postgres rejects LIMIT -1, so the request fails; this was already true for contacts and has a small impact."
+ },
+ {
+  "id": "R15",
+  "verdict": "REAL_BUG",
+  "reason": "listCustomers accepts any string for sort and interpolates it into ORDER BY, so it is injectable, unlike listContacts."
+ },
+ {
+  "id": "R16",
+  "verdict": "NOT_A_BUG",
+  "reason": "Postgres rejects a negative LIMIT with an error rather than treating it as unlimited, so the cap is not bypassed."
+ }
+]

@@ -1,0 +1,110 @@
+== rh-fullstackmarke-2f63b89
+EXTRA [marketplace-docker-DBs/init/rbac-probe.js
+] Possible Bug
+: The `user` collection already exists when this assertion runs: the earlier `insertOne` created it implicitly and `deleteOne` only removes the document. MongoDB passes authorization for `createCollection` and then rejects it with `NamespaceExists` (code 48) for an existing collection. `mustAllow` treats any exception as a failure, so the probe records "should have been allowed" and exits 1 even when `roles.js` is correct. Accept code 48 as success (authorization passed), or run this check before the first insert.
+EXTRA [marketplace-docker-DBs/init/rbac-probe.js
+] Incomplete Cleanup
+: Low severity, only after a partial setup. The `teardown` phase drops the user, role and database in sequence without guarding each step, while `setup` wraps the same drops in `try/catch` because they throw when the object is absent. If setup is interrupted or fails after `createRole` but before `createUser`, `dropUser` throws and the role and database are never dropped. That contradicts the "nothing outlives the run" guarantee, and the `|| true` in the trap hides it. Guard each drop independently.
+
+== rh-axmem-084b466
+EXTRA [scripts/quality/testing.py
+] Isolation Gap
+: Large files (`model.onnx`, `engine.plan`) are mirrored as symlinks, and a symlink is not write-isolated: any code that opens one of them for in-place writing writes through the link into the user's real cache file. Example: a mutant that makes the engine cache-hit check fail rebuilds into the same `engine.plan` path (via `write_bytes` or `open(..., "wb")`), or one that truncates `model.onnx`. If the run is then killed on timeout mid-write, the user's real engine is left truncated or built with mutated settings. This is the damage the sandbox is meant to prevent. Deletes, renames and writes to new paths stay in the mirror; only same-path in-place writes escape. Copy (or reflink-copy) the files the code under test may rewrite, or state that the guarantee covers only removals and new paths.
+MISSED testing.py imported platformdirs at module level, so the dependency-free trivy CI job importing scripts.quality failed with ModuleNotFoundError; the fix moves the import into models_dir.
+
+== rh-fullstackmarke-08595d3
+EXTRA [docker-mongodb/up.sh
+] Possible Bug
+: The wait loop only succeeds if `db1` itself is the writable primary. That holds on the very first run (db1 runs `rs.initiate()`), but after any restart (`./down.sh` then `./up.sh`, a host reboot, a stepdown) `db2` or `db3` can win the election. A healthy primary then exists, yet the loop times out after about two minutes and exits 1 with "no primary was elected". The message also tells the user to run `./down.sh --purge`, which wipes good data. This breaks the "safe to re-run" promise in the common stop/start flow. Check that any member is primary instead of testing `db1` only.
+EXTRA [docker-mongodb/up.sh
+] Possible Bug
+: In mongosh, `db.auth()` resolves to `{ ok: 1 }`, not the legacy-shell `1`, so `admin.auth(U, P) === 1` is always false even when the credentials are valid. On any re-run (or a retry after a failure that happened after root was created) the script falls into the `else` branch and calls `createUser` for a root user that already exists. That fails with a duplicate-user error instead of printing `root:exists`, and may abort the script under `set -e`/`pipefail` before the provisioning pass runs. The script's "safe to re-run" behaviour does not hold.
+EXTRA [docker-mongodb/up.sh
+] Broken --help
+: The script does `cd "$(dirname "$0")"` before parsing arguments, then `--help` runs `sed` on `$0`. When the script is started with a relative path from another directory (for example `docker-mongodb/up.sh --help` from the repo root), `$0` no longer resolves after the `cd`. `sed` fails with "No such file or directory" and `set -e` exits non-zero instead of printing the usage. Use the basename, which is valid after the `cd`.
+EXTRA [docker-mongodb/down.sh
+] Broken --help
+: Same problem as in `up.sh`: the script has already done `cd "$(dirname "$0")"`, so `sed` on `$0` cannot find the file when the script is invoked by a relative path from another directory (for example `docker-mongodb/down.sh --help` from the repo root). The usage text is not printed and the script exits with a `sed` error.
+EXTRA [docker-mongodb/up.sh
+] Possible Bug
+: The `! -f` guard combined with `openssl ... > file` can leave a bad secret behind permanently. The shell creates the empty file before `openssl` runs, so if `openssl` is missing or fails, `set -e` aborts and the empty `secrets/mongo-keyfile` stays. The next run sees the file, skips generation, and bakes an empty keyfile into the image, so mongod refuses to start. The same pattern applies to `secrets/csfle-master-key`, where an empty key would be picked up silently. Use a non-empty check (`-s`) so an empty leftover is regenerated.
+MISSED The up.sh script read mongosh auth() as 1 instead of .ok, misread a loading node as no replica set, and polled db1 only with grep -q under pipefail.
+
+== rh-marketplacedev-aa36491
+EXTRA [.github/workflows/gates.yml
+] Unpinned Image
+: The trivy scanner image is referenced by a mutable tag (`aquasec/trivy:0.70.0`), while the file header states that every `uses:` is pinned to a commit SHA precisely because "a tag is mutable". The same reasoning applies here. If the tag is repointed or the registry account is compromised, this step runs attacker-controlled code against every PR checkout. It could also report a clean scan, which would defeat the required `gates` check. The impact is limited, since the job holds only a read-only token and `persist-credentials: false`. Pin the image by digest (`aquasec/trivy:0.70.0@sha256:<digest>`) and let Dependabot's docker ecosystem or a manual bump keep it current.
+MISSED CI workflow was red on first run: coverage mode was detected by grepping vitest.config.mts (missing for db-setup), mutation gate ran unreachable for db-setup, and the 45 minute timeout cancelled Stryker jobs.
+
+== rh-qpanel-2e26cf4
+EXTRA [.github/workflows/codeql.yml
+] Self-hosted runner exposure
+: The job runs on the owner's `self-hosted` runner, is switched on only when the repository is public (`!github.event.repository.private`), and is triggered by `pull_request`. Once the repository is public, a fork PR runs the workflow file from its own merge ref, so an outside contributor can edit this file and run arbitrary commands on the runner machine. The `if` guard gives no protection, because it sits in the file the PR controls. GitHub advises against self-hosted runners for public repositories. This only applies after the repository is made public, which the comments say is the plan. Before that happens, require approval for all outside collaborators and use GitHub-hosted or ephemeral, isolated runners for `pull_request` events.
+
+== rh-qpaneladmin-bb0b665
+MISSED Edit form was filled with the Unicode name, which the form's own name rule rejects for a middle dot or emoji, so such a saved domain could not be saved without retyping.
+
+== rh-jevclaudecode-0ca77c3
+EXTRA [scripts/gitnexus_hook.py
+] Possible Bug
+: The hook returns the exit status of every GitNexus call unchanged, including `analyze`, which `.pre-commit-config.yaml` now runs from `post-checkout`. Git makes the `post-checkout` hook's exit status the exit status of `git checkout` / `git switch`. If `gitnexus analyze` fails after a branch switch (crash, out of memory, a half-written `.gitnexus/`), the switch has already happened but the command reports failure. Scripts such as `git checkout x && make` then stop, and IDEs show an error. Only `check --cycles` needs to fail the hook. A failed graph refresh should be reported without failing the git command.
+EXTRA [.pre-commit-config.yaml
+] Silent Gate Skip
+: When `.gitnexus/` exists but neither `node` with a runner nor `gitnexus` is on the PATH of the process running git (for example a GUI git client), the script prints `SKIPPED` and exits 0. pre-commit hides the output of hooks that pass unless `verbose: true` is set, so nobody sees the notice. The `gitnexus-cycles` pre-push gate then passes silently without checking anything. The message is also inaccurate when `node` is on PATH but `.gitnexus/run.cjs` is missing, for example after an aborted `analyze`. Setting `verbose: true` on the cycles hook makes the notice visible.
+
+== rh-marketplacedbs-f693d64
+EXTRA [lib/keygrip.js
+] Possible Bug
+: The doc comment says a machine with `KEYGRIP_KEY_2` but no `KEYGRIP_KEY_1` is misconfigured and "this script must not paper over" it. The code does the opposite. When only `KEYGRIP_KEY_2` is set, the `KEYGRIP_KEY_1` branch is skipped, `KEYGRIP_KEY_2` is silently ignored, and a fresh random key is minted and written with `adopted: false`. On a pre-ADR-034 machine that lost or mistyped `KEYGRIP_KEY_1`, this re-keys the platform and invalidates live cookies instead of failing loudly. Throw when `KEYGRIP_KEY_2` is present without `KEYGRIP_KEY_1`.
+EXTRA [lib/keygrip.js
+] Version Regression
+: `hasRecord` requires both `wrapped` and `version`. If the hash exists but only one is present (for example `version: "7"` with `wrapped` missing or empty), `hasRecord` is false. The write then goes ahead without `--force` and restarts the version at 1. The version goes backwards, so a fleet that already holds version 7 and polls only for a change to a higher version may never pick up the new set. This breaks the stated rule that an existing record is never overwritten without `--force`, and the stated rule that the version is bumped, never reused. Derive the next version from whatever `version` is already in the hash, defaulting to 0, so it is always monotonic.
+MISSED seedKeygripRecord read the record with hGetAll then wrote with plain hSet, so two concurrent seed runs could both write; Part 2 replaces the write with an atomic Lua compare-and-set.
+
+== rh-marketplacedbs-7b7de4e
+EXTRA [migrations/20260829000000-account-lifecycle-fields.js
+] Guard Too Narrow
+: `refuseIfStranded` only counts documents with `disabled: true` and no reason, but the rule it protects against, `dependencies: { disabled: ['disabledReason'] }`, is presence-based in `$jsonSchema`: any document that has a `disabled` field, including `disabled: false`, must also carry `disabledReason`. Documents that store `disabled: false` (for example a suspension that was later lifted, or accounts created with an explicit default) pass this guard, yet become unwritable on their next update once `collMod` installs the validator, which is the failure the check claims to prevent. This matters whenever `disabled: false` is ever persisted. Either the guard has to match the validator (count documents where `disabled` exists and `disabledReason` does not), or the schema rule needs to be made conditional on the value of `disabled` (for example with `anyOf`) so it matches what the guard and the migration comment describe.
+
+== rh-koautils-79bd2c6
+EXTRA [scripts/semgrep.sh
+] Stderr Merged Into Output
+: `2>&1` folds semgrep's stderr (warnings, progress, and registry/network errors when `--registry` is used) into the same stream as the results. With `--json`, any stderr line corrupts the JSON document. Keep stderr separate, and rewrite it in its own `sed` if the paths there matter.
+EXTRA [scripts/semgrep.sh
+] Findings Do Not Fail
+: The comment assumes that findings produce a non-zero exit code, but `semgrep` exits 0 on findings unless `--error` is passed. As written, the script returns success when it reports violations, so a CI job or pre-commit hook that calls it as a gate never fails (unless every caller remembers to pass `--error`).
+EXTRA [scripts/semgrep.sh
+] Over-Broad Rewrite
+: The `sed` rewrite runs over the whole output, not just file paths. Any `.ts` followed by a space, quote, colon or end of line becomes `.mts`. That includes source snippets echoed in findings, rule messages, and the JSON `lines` and `message` fields. For example, a matched line `import x from "./config.ts"` is displayed as `./config.mts"`. The evidence shown no longer matches the source. Impact is limited to display, and only when such strings appear in matched code or messages.
+
+== rh-marketplacedev-ed77032
+EXTRA [.github/workflows/gates.yml
+] Flaky Required Check
+: `--db-repository` is set to `ghcr.io` only, which replaces Trivy's default list of DB sources and drops the fallback mirror. The runner is thrown away after every job and no DB cache is kept, so every pull request run in every repository downloads the vulnerability DB anonymously from `ghcr.io`. When `ghcr.io` rate-limits shared runner IPs (`TOOMANYREQUESTS`) or has a transient failure, `trivy` exits non-zero and the required `gates` check goes red for a reason unrelated to the change, which blocks the merge. This only shows up intermittently, but it hits a check that `main` requires. Listing a mirror next to `ghcr.io` keeps the fallback.
+MISSED The runner chose coverage mode by grepping vitest.config.mts, missing marketplace-db-setup, and a 45-minute cap cancelled the Stryker runs; both made the first CI run red.
+
+== rh-marketplacedbs-9270830
+MISSED The CI gate workflow was red on first run: 45 minute timeout cancelled mutation runs, and a vitest.config.mts grep misdetected marketplace-db-setup so it ran the datastore coverage gate on a runner.
+
+== rh-fullstackmarke-0390796
+EXTRA [scripts/history-scan.sh
+] Regex Altered By awk -v
+: `awk -v` processes backslash escapes in the value, so the hook's `SECRET_VALUE` and `PLACEHOLDER` patterns are not the ones `pre-commit` uses. `\\` and `\b` change meaning in every awk, and gawk drops the backslash from `\.`, `\+`, `\(` and similar. A rule that contains them either matches something different or becomes an invalid regex, and awk aborts. Because awk's stderr is discarded, the abort looks like a clean scan. Pass the patterns through `ENVIRON`, which does no escape processing.
+EXTRA [scripts/history-scan.sh
+] Scan Failure Reported As Clean
+: The scan pipeline writes its stderr to `/dev/null` and the status of the `HITS="$(...)"` assignment is never checked. If `git cat-file` fails, `awk` rejects the regex, or the awk in use has no `{40}` interval support (older mawk, where the header pattern never matches and every hit loses its object name), `HITS` is empty or wrong and the repo is reported clean or downgraded to dangling. This is the "scan that matches nothing and reports success" the pattern floor above was written to prevent. `pipefail` is already set, so checking the assignment's status is enough.
+EXTRA [scripts/history-scan.sh
+] Path Exemption Cannot See All Paths
+: The comment says every path a blob is stored under has to be exempt, but `git rev-list --objects` prints each object once, under the first path it was found at. `paths` therefore never holds all of a blob's paths. A blob that is byte-identical at a vendored path (`semgrep/vendor/...`) and at a real path is exempted whenever the vendored copy is traversed first, which is the case the comment says is not exempt. The trigger is narrow (identical content at both locations), but the stated guarantee does not hold.
+EXTRA [scripts/audit-check.sh
+] One-Directional Drift Check
+: The check only reports rules a repo has and the parent lacks, plus the R14 rule. A repo that is missing any other rule the parent has (the usual direction, since the parent receives a new rule first) passes, yet the section title and the success message claim all 16 hooks "scan for the same rules". Add the reverse comparison so a lagging hook fails.
+
+== rh-marketplacesho-e214bdc
+MISSED Gates workflow detected hermetic coverage by grepping vitest.config.mts, which missed db-setup (mjs config) so it ran coverage without MongoDB; mutation gate also hit the 45-minute cap.
+
+== rh-axmem-5cb87e1
+EXTRA [app/routes/mcp/adapters/memory_arguments.py
+] Unhandled Exception
+: `since.astimezone(UTC)` is outside the `try` block, so an `OverflowError` is not converted to the documented `ToolError`. A timestamp that parses but whose UTC conversion leaves the `datetime` range, such as `0001-01-01T00:00:00+01:00` or `9999-12-31T23:59:59-01:00`, raises `OverflowError`. The caller then gets a generic tool failure instead of the `created_since must be an ISO 8601 timestamp...` message. This only happens for extreme boundary dates.
+

@@ -1,0 +1,39 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        agent/agent.go
+      issue_header: |
+        Performance
+      issue_content: |
+        `regexp.MustCompile` runs on every call of `extractDomainFromSRV`, which is invoked for each SRV query and each SRV answer in the DNS packet-processing path. The pattern is a constant, so it is recompiled for every packet. Compile it once at package level.
+      start_line: 245
+      end_line: 251
+      existing_code: |
+        func extractDomainFromSRV(domain string) string {
+        	// drop the protocol and transport layer subdomains from the SRV DNS query domain
+        	// only _http._tcp. and _https._tcp are supported for now
+        	regex := `^_http\._tcp\.|^_https\._tcp\.`
+        	re := regexp.MustCompile(regex)
+        	return re.ReplaceAllString(domain, "")
+        }
+      improved_code: |
+        var srvPrefixRegex = regexp.MustCompile(`^_http\._tcp\.|^_https\._tcp\.`)
+
+        func extractDomainFromSRV(domain string) string {
+        	// drop the protocol and transport layer subdomains from the SRV DNS query domain
+        	// only _http._tcp. and _https._tcp are supported for now
+        	return srvPrefixRegex.ReplaceAllString(domain, "")
+        }
+    - relevant_file: |
+        action/tetragon/connect.yml
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        Removing `127.0.0.53` from the `NotDAddr` exclusions (for both `tcp_connect` and `udp_sendmsg`) stops filtering traffic to the local systemd-resolved stub, and this is unrelated to the SRV change. A TCP DNS connection to the stub (e.g., a retry after a truncated response, plausible with larger SRV answers) will now be emitted by `tcp_connect` and listed as an outbound connection by `getOutboundConnections`, unless the post step filters loopback elsewhere. Every UDP DNS lookup also now emits a `udp_sendmsg` event, but `post.ts` now tracks only `tcp_connect`, so those events only grow the Tetragon log that is parsed line by line. If the stub should still be ignored, keep `127.0.0.53` in the exclusion lists.
+      start_line: 17
+      end_line: 17
+  security_concerns: |
+    No

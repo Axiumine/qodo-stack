@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        App.tsx
+      issue_header: |
+        Lockout Risk
+      issue_content: |
+        The lock screen has no recovery path when authentication can never succeed. This only happens on a device with no biometrics and no screen lock left. For example, the user enables the lock and later removes the device passcode or screen lock. A failed cold-start storage read does the same to a user who never enabled the lock, because the `catch` branch locks fail-closed. In that state `authenticateAsync` returns non-retryable errors such as `not_enrolled` or `passcode_not_set`. These fall into the generic "Authentication failed, try again" message. The only place to turn the lock off (Settings) is behind the lock, so the user stays locked out until they reinstall or clear app data. Handle these errors explicitly, for example with a clear message and a way out such as signing out or disabling the lock.
+      start_line: 80
+      end_line: 84
+  security_concerns: |
+    No
+```

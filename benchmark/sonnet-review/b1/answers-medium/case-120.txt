@@ -1,0 +1,32 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Illuminate/View/ComponentAttributeBag.php
+      issue_header: |
+        Possible XSS
+      issue_content: |
+        `shouldEscapeAttributeValue` now returns false for every object. Before, only `Htmlable` objects (plus null and bool) skipped escaping. Any other object, such as a `Stringable` or a model that casts to a string, is now output unescaped by `merge()`. If such an object holds user-controlled text, it is rendered raw into an HTML attribute, which allows attribute injection or XSS. Keep the `Htmlable` check and escape other objects.
+      start_line: 285
+      end_line: 287
+      existing_code: |
+        return ! is_object($value) &&
+               ! is_null($value) &&
+               ! is_bool($value);
+      improved_code: |
+        if (is_null($value) || is_bool($value)) {
+            return false;
+        }
+
+        return ! $value instanceof Htmlable;
+    - relevant_file: |
+        src/Illuminate/View/ComponentAttributeBag.php
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The loop that turned `AppendableAttributeValue` defaults into strings through `resolveAppendableAttributeDefault` is removed, and so is the early return in the `array_map`. An `AppendableAttributeValue` passed in the defaults is now never resolved. It stays as an object in the array given to `new static(...)`, and it is no longer excluded from escaping. When it is rendered, the value is either wrong or an object-to-string failure. Any use of `->merge(['class' => $bag->prepends(...)])` or similar appendable defaults will break. The helper methods are probably still defined and are now dead code.
+      start_line: 239
+      end_line: 269

@@ -1,0 +1,33 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/api/client.ts
+      issue_header: |
+        Stale Token On Retry
+      issue_content: |
+        On a 401, `refreshTokens()` obtains a new access token, but the retry reuses the `request` object built earlier. Its `headers` still hold the old `Authorization: Bearer <old token>`. The retry is therefore sent with the rejected token and very likely returns 401 again. The code then calls `clearTokens()` and throws `UnauthorizedError`, so a user with a valid refresh token is signed out. This happens whenever the server rejects an access token that still looks fresh, for example after server-side revocation or clock skew. The retry-after-401 path never works as intended. The test does not catch it because it never checks the header on the retried call.
+      start_line: 20
+      end_line: 21
+      existing_code: |
+        await refreshTokens()
+        const retried = await fetch(url, request)
+      improved_code: |
+        const newToken = await refreshTokens()
+        const retryHeaders = new Headers(headers)
+        retryHeaders.set('Authorization', `Bearer ${newToken}`)
+        const retried = await fetch(url, { ...init, headers: retryHeaders })
+    - relevant_file: |
+        src/api/client.test.ts
+      issue_header: |
+        Test Misses Header
+      issue_content: |
+        The "refreshes and retries once when the server answers 401" test only checks the call count and the status. It does not check that the retried request carries the newly issued access token. This is why the stale-`Authorization`-header bug in `apiFetch` passes unnoticed. Assert on `fetchMock.mock.calls[2][1].headers`.
+      start_line: 101
+      end_line: 102
+  security_concerns: |
+    No
+```

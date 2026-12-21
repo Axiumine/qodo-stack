@@ -1,0 +1,32 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/render-env.sh
+      issue_header: |
+        Secret Exposure
+      issue_content: |
+        `$target.new` is created by `>>` under the caller's default umask (normally 022, so mode 644). It only gets `chmod 600` after every parameter has been fetched. While the AWS calls run, the file holds decrypted `DATABASE_URL`, `SESSION_SECRET`, `STRIPE_API_KEY` and so on, and any local user who can traverse the shared folder can read it. This contradicts the docs, which say the file is only readable by the deploy user. Set `umask 077` before the file is created so it is never more permissive than 600.
+      start_line: 47
+      end_line: 47
+      existing_code: |
+        rm -f "$target.new"
+      improved_code: |
+        umask 077
+        rm -f "$target.new"
+    - relevant_file: |
+        scripts/render-env.sh
+      issue_header: |
+        Leftover Secrets
+      issue_content: |
+        The EXIT trap only removes `$work`. If any step fails after the first value is written (a missing parameter, a multi-line value, an `aws` error, or Ctrl-C), `set -e` exits and the partial `$target.new` stays in the shared folder. It holds decrypted secrets and, with the default umask, is world-readable. It stays there until the next deploy removes it. The "missing parameter" test hits this path but only checks that the old env file was kept, so it does not catch the leftover. Remove `$target.new` in the trap.
+      start_line: 25
+      end_line: 25
+      existing_code: |
+        trap 'rm -rf "$work"' EXIT
+      improved_code: |
+        trap 'rm -rf "$work" "$target.new"' EXIT
+  security_concerns: |
+    Sensitive information exposure: `render-env.sh` writes decrypted SSM secrets (database URL, session secret, Stripe keys) to `$target.new` under the default umask and only runs `chmod 600` at the end. During the render, and indefinitely after a failed render, the temporary file can be world-readable (mode 644 with the usual 022 umask). Use `umask 077` before creating the file and delete `$target.new` on failure.

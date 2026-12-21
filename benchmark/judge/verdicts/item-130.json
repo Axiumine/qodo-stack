@@ -1,0 +1,10 @@
+[
+{"id":"R01","verdict":"NOT_A_BUG","reason":"mergeById is typed with Order[] arguments and is only called with prev.orders (initialised to []) and the fetched array, so the null/undefined case is imagined."},
+{"id":"R02","verdict":"STYLE","reason":"Showing the refresh indicator while page 1 loads is a deliberate use of FlatList's refreshing prop; whether it should only reflect a user pull is a UX preference, not a defect."},
+{"id":"R03","verdict":"REAL_MINOR","reason":"The effect only replaces the list when page === 1, and page lives in OrdersScreen and is not reset on customerId change, so a param change at page > 1 merges the new customer's page N into the old customer's orders; it needs a mounted-screen param change."},
+{"id":"R04","verdict":"REAL_MINOR","reason":"The screen destructures only orders, loading, hasMore and reload (line 18), so a failed request just stops the spinner with no visible error or retry, though the old code also had no error UI."},
+{"id":"R05","verdict":"NOT_A_BUG","reason":"This is speculation about a malformed API response with no failing case in the diff, and the `response.data.orders` access is unchanged from before."},
+{"id":"R06","verdict":"REAL_MINOR","reason":"The functional `setPage(current => current + 1)` increments twice if onEndReached fires twice before the re-render that sets loading, whereas the old `setPage(page + 1)` was idempotent, but FlatList's per-content-length guard makes a double call rare."},
+{"id":"R07","verdict":"REAL_MINOR","reason":"The hook's error state is never read at line 18, so after a failed load the user sees an unchanged list (possibly the previous filter's orders, since orders are kept until success) with no indication or retry."},
+{"id":"R08","verdict":"REAL_MINOR","reason":"onEndReached increments page before the fetch and nothing rolls it back on failure, so a later onEndReached goes to N+2 and the list silently skips page N+1; it needs a failed fetch followed by more scrolling."}
+]

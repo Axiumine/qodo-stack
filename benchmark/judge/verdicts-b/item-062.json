@@ -1,0 +1,14 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "Lines 69-73 never read or cancel response.body, which in undici holds the connection until GC, but the effect is limited resource pressure rather than failure."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "Line 58 response.text() buffers the full body of a user-chosen server before slice(0, 500), and the 5s timeout only bounds duration, so large memory use is possible but needs a fast hostile endpoint."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "The /webhooks/test route (lines 51-57) fetches the user-supplied url with no assertPublicUrl and redirect: 'follow', and returns status and body, so authenticated users can reach internal and metadata addresses."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "Line 58 response.text() reads the entire remote body before truncating to 500 chars, so a huge streamed response within 5s can consume memory; real but limited by the timeout."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "POST /webhooks/test fetches a caller-supplied url without assertPublicUrl and with redirect: 'follow' (line 53), and echoes the body, giving a read SSRF to loopback and private hosts."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "nextBatch (lines 22-33) selects pending rows without locking or claiming them, and rows only change after the sequential HTTP call, so concurrent or overlapping runs POST the same payload twice."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Nothing claims rows in the SELECT at lines 24-29, so overlapping runs deliver twice, and scheduleRetry's UPDATE (line 46-51) has no status guard so a late failure can reset a delivered row to pending."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "The new /webhooks/test route fetches an arbitrary url with redirect: 'follow' and no assertPublicUrl, returning the response body, which is a full-read SSRF as the remark says."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "Lines 50-53 fetch the caller's url without assertPublicUrl and follow redirects while returning the first 500 characters of the body, exposing internal services and cloud metadata."},
+{"id": "R10", "verdict": "REAL_BUG", "reason": "nextBatch (lines 22-33) neither locks nor marks rows in progress, so concurrent runs send the same webhooks and compute retries from the same stale attempts value."},
+{"id": "R11", "verdict": "NOT_A_BUG", "reason": "redirect: 'manual' at line 61 is a deliberate SSRF defence (the guard checks only the initial URL), and treating 3xx as non-ok is standard webhook behaviour; the remark itself concedes this and shows no defect."},
+{"id": "R12", "verdict": "REAL_MINOR", "reason": "scheduleRetry in the catch (line 76) is unguarded and the loop at lines 82-84 has no try/catch, so a DB error aborts the batch, but rows stay pending and are picked up on the next run."}
+]

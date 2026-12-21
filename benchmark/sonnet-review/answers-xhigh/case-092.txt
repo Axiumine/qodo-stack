@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/reports/summary.ts
+      issue_header: |
+        Cross-tenant Leak
+      issue_content: |
+        The cache key contains only `month`, while the query result depends on both `tenantId` and `month`. After one tenant requests a month's summary, any other tenant requesting the same month within the hour-long TTL gets the first tenant's invoice totals from Redis, without its own data being queried. Include `tenantId` in the key.
+      start_line: 5
+      end_line: 5
+      existing_code: |2
+          const key = `summary:${month}`
+      improved_code: |2
+          const key = `summary:${tenantId}:${month}`
+  security_concerns: |
+    Cross-tenant data exposure: the Redis key `summary:${month}` is not scoped by `tenantId`, so a cached summary of one tenant's invoice categories and totals is returned to other tenants who request the same month while the entry is live.

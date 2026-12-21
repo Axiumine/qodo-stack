@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "service.ts line 68 computes `now` in seconds while `expires_at` is stored in milliseconds, so the check at line 69 is never true and expired invitations are accepted."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`createInvite` stores `Date.now() + INVITE_TTL_MS` in milliseconds and `acceptInvite` compares it with seconds at lines 68-69, so invitations never expire."}
+]

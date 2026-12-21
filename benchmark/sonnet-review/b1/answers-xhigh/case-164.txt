@@ -1,0 +1,31 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/middleware/serve-static/index.ts
+      issue_header: |
+        Auth Bypass
+      issue_content: |
+        `decodeURIComponent` also decodes reserved escapes such as `%2F` and `%5C`. The router matches on `c.req.path`, which comes from `getPath` and is decoded with `decodeURI`, so those escapes are still encoded there. If an app scopes middleware by path prefix (for example `app.use('/admin/*', auth)`) and also uses `serveStatic`, a request for `/admin%2Fsecret.txt` does not match `/admin/*`, but it is decoded here to `/admin/secret.txt` and served without the auth check. Keep the `decodeURI`-based `tryDecodeURI` so encoded separators stay encoded. This also means restoring its import here and its `export` in `src/utils/url.ts`.
+      start_line: 65
+      end_line: 65
+      existing_code: |
+        filename = decodeURIComponent(c.req.path)
+      improved_code: |
+        filename = tryDecodeURI(c.req.path)
+    - relevant_file: |
+        src/middleware/serve-static/index.ts
+      issue_header: |
+        Possible Regression
+      issue_content: |
+        `decodeURIComponent` throws `URIError` on malformed percent-encoding or invalid UTF-8 (for example `/%A4%A2.txt` or a raw `%` in the path). The replaced `tryDecodeURI` skipped the bad sequences and kept going, so such a request could still resolve to a file. Now the error goes to the surrounding `catch`, and the request is treated as not found and passed to `next()`. This is a narrow case: it only affects requests with undecodable sequences, for example files whose names contain a literal `%`.
+      start_line: 65
+      end_line: 65
+      existing_code: |
+        filename = decodeURIComponent(c.req.path)
+      improved_code: |
+        filename = tryDecodeURI(c.req.path)
+  security_concerns: |
+    Authorization bypass via encoded path separators: `serveStatic` now decodes the request path with `decodeURIComponent`, which turns `%2F` and `%5C` into real separators after the router and any path-scoped middleware have matched the still-encoded path. A request such as `/admin%2Fsecret.txt` skips an `app.use('/admin/*', ...)` guard but is served as `admin/secret.txt`. This needs an app that protects static files with path-prefix middleware. The `..` traversal check runs after decoding, so it is not weakened.

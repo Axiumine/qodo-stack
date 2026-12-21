@@ -1,0 +1,80 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        scanner/worker.py
+      issue_header: |
+        Credential Leak
+      issue_content: |
+        The raw URL is stored in `report.target` and logged before it is known to be safe. A target such as `https://user:token@github.com/owner/repo` is rejected by `validate_url`, but the `GitError` handler then writes the token to the log, and `summary()` and `to_json()` include it too.
+      start_line: 20
+      end_line: 25
+      existing_code: |2
+            report = Report(target=url, source="repository")
+            try:
+                report.findings = scan_repository(url)
+            except GitError as error:
+                log.warning("%s: %s", url, error)
+                report.error = str(error)
+      improved_code: |2
+            scheme, _, rest = url.split("#")[0].split("?")[0].partition("://")
+            authority, slash, path = rest.partition("/")
+            shown = f"{scheme}://{authority.rpartition('@')[2]}{slash}{path}"
+            report = Report(target=shown, source="repository")
+            try:
+                report.findings = scan_repository(url)
+            except GitError as error:
+                log.warning("%s: %s", shown, error)
+                report.error = str(error)
+    - relevant_file: |
+        scanner/safegit.py
+      issue_header: |
+        Incomplete Scan
+      issue_content: |
+        Files over `MAX_FILE_BYTES` are skipped, and export stops at `MAX_FILES` or `MAX_TOTAL_BYTES`, but only a log line records this. `export_files` returns just a count, so the `Report` can say "0 findings" although secrets sit in files never scanned. A repository can exploit this by padding a file past 1 MB or adding many files that sort first. The skipped or truncated state should be returned and shown in the report.
+      start_line: 146
+      end_line: 151
+    - relevant_file: |
+        scanner/safegit.py
+      issue_header: |
+        Memory Exhaustion
+      issue_content: |
+        `run_git` buffers the whole `ls-tree -r` output, and `list_tree` builds an entry for every record before `MAX_FILES` is applied. A tiny hostile repository whose nested trees reuse the same subtree many times expands to millions of paths. It passes the clone size check and can exhaust memory before the 120-second timeout. The listing should be streamed and cut off at a limit.
+      start_line: 104
+      end_line: 113
+    - relevant_file: |
+        scanner/safegit.py
+      issue_header: |
+        Unhandled Error
+      issue_content: |
+        A repository can contain a file name longer than the filesystem allows (over 255 bytes). `mkdir` or `write_bytes` then raises `OSError`, which `scan_repo_url` does not catch since it handles only `GitError`. This aborts `run` and loses the reports for all targets.
+      start_line: 156
+      end_line: 158
+      existing_code: |2
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(read_blob(repo, entry))
+                target.chmod(0o600)
+      improved_code: |2
+                try:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(read_blob(repo, entry))
+                    target.chmod(0o600)
+                except OSError as error:
+                    log.warning("skipping %r: %s", entry.path, error)
+                    continue
+    - relevant_file: |
+        scanner/safegit.py
+      issue_header: |
+        Disk Exhaustion
+      issue_content: |
+        `MAX_CLONE_BYTES` is checked only after `git clone` has finished writing. A very large repository on a fast link can fill the temporary filesystem before the check runs, limited only by the 120-second timeout. Enforcing the limit needs monitoring during the clone or an OS-level quota.
+      start_line: 95
+      end_line: 99
+  security_concerns: |
+    Sensitive information exposure: a repository URL with embedded credentials is rejected by `validate_url`, but `scan_repo_url` still logs it and keeps it in `Report.target`.
+
+    Denial of service: a hostile repository can exhaust memory through an expanded tree listing, or disk space because the clone size is checked only after download.
+```

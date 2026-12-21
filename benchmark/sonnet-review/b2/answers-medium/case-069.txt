@@ -1,0 +1,35 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/search/schedule.ts
+      issue_header: |
+        Lock Release Failure
+      issue_content: |
+        `releaseLock` is awaited inside `finally`. If the Redis call fails (for example a connection blip) after `queue.add` has already succeeded, the exception replaces the `'queued'` return value. The index is then reported as failed even though its job was queued, and `tick` throws and skips writing `search:last-tick`. A release failure should be logged and swallowed, because the lock expires on its own after `QUEUE_LOCK_MS`.
+      start_line: 36
+      end_line: 38
+      existing_code: |
+        } finally {
+          await releaseLock(redis, lock)
+        }
+      improved_code: |
+        } finally {
+          await releaseLock(redis, lock).catch((error) => {
+            logger.warn({ index: index.name, err: String(error) }, 'lock release failed')
+          })
+        }
+    - relevant_file: |
+        src/cache/swr.ts
+      issue_header: |
+        Short Refresh Claim
+      issue_content: |
+        The refresh claim `${key}:refresh` expires after 5 seconds, but the claim holder runs `load()` for as long as the loader takes. If `load` takes longer than `REFRESH_CLAIM_MS` (a slow DB query, for example), the claim expires while the first refresh is still running. The next stale read then claims it again and starts a second concurrent `load`. This defeats the "one caller refreshes" guarantee in the doc comment and can cause a stampede on the slow backend.
+      start_line: 53
+      end_line: 53
+  security_concerns: |
+    No
+```

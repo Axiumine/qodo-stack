@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The chain at OrdersScreen.tsx lines 24-36 has no catch, so a failed request is an unhandled rejection with no message for the user, but the old code behaved the same way."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`loading` becomes true only in the effect after `setPage`, so a second `onEndReached` call in that short window would raise the page twice and skip one."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "`{ params }` at orders.ts line 13 is the shorthand for `{ params: params }` and gives the same request."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "The effect uses `status` but depends on `[customerId, page]` at line 40, so choosing a filter while on page 1 loads nothing and the old list stays."}
+]

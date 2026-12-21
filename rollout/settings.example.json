@@ -1,0 +1,22 @@
+{
+  "_comment": "Qodo settings that decide what happens when the GPU has too little free memory. Installed as /etc/qodo-dispatcher/settings.json by setup-qodo.sh (an existing file is kept). The dispatcher re-reads it within a few seconds of a change; allow_cpu_offload also changes the router, so after editing it run: sudo bash rollout/setup-qodo.sh",
+  "gpu": {
+    "_comment": "One block per model name of the router (models.ini). vram_mib: memory the model needs when it runs completely on the GPU (measure it: free VRAM before and after it is loaded). when_short: wait = hold the request until there is room, fail = answer 503 at once. max_wait_s: seconds to wait, null = wait for ever (only a hang-up, a cancel or a shutdown ends it). allow_cpu_offload: true = the router may keep part of the model in RAM and run it on the CPU (slower, the CPU is used); then offload_min_vram_mib is the least memory it starts with. if_probe_unknown: go, wait or fail when the GPU memory cannot be read.",
+    "if_probe_unknown": "go",
+    "qodo-review": {
+      "vram_mib": 10000,
+      "allow_cpu_offload": false,
+      "when_short": "wait",
+      "max_wait_s": 1500,
+      "check_interval_s": 5
+    },
+    "qodo-backup": {
+      "vram_mib": 21000,
+      "allow_cpu_offload": true,
+      "offload_min_vram_mib": 6000,
+      "when_short": "wait",
+      "max_wait_s": 1500,
+      "check_interval_s": 5
+    }
+  }
+}

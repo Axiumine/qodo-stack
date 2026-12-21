@@ -1,0 +1,38 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/utils/body.ts
+      issue_header: |
+        Denial of Service
+      issue_content: |
+        The PR removes both the nesting depth limit and the nested object count limit for dot-notation parsing. With `dot: true`, a client can send very long keys such as `a.a.a.a...` (or many distinct dotted keys), allocating roughly one object per couple of input bytes. This can exhaust CPU and memory, and the very deep result can overflow the stack in code that traverses it recursively, such as `JSON.stringify`. Restore `MAX_NESTING_DEPTH`, `MAX_NESTED_OBJECTS` and their checks.
+      start_line: 231
+      end_line: 243
+    - relevant_file: |
+        src/helper/accepts/accepts.ts
+      issue_header: |
+        Rejected Types
+      issue_content: |
+        Wildcard matching ignores `q=0`, which marks a type as not acceptable. For `text/html;q=0, text/*` with `text/html` listed first in `supports`, the `text/*` entry returns the explicitly rejected `text/html`. A header containing `text/*;q=0` can likewise select a text type if no earlier entry matches.
+      start_line: 55
+      end_line: 60
+      existing_code: |2
+          for (const accept of sortedAccepts) {
+            const matched = supports.find((supported) => matchType(accept.type, supported))
+            if (matched) {
+              return matched
+            }
+          }
+      improved_code: |2
+          const rejected = new Set(accepts.filter((a) => a.q === 0).map((a) => a.type))
+          for (const accept of sortedAccepts.filter((a) => a.q > 0)) {
+            const matched = supports.find((s) => !rejected.has(s) && matchType(accept.type, s))
+            if (matched) {
+              return matched
+            }
+          }
+  security_concerns: |
+    Denial of service: removing the nesting depth and object count limits in `src/utils/body.ts` lets untrusted form data parsed with `dot: true` create arbitrarily deep or numerous nested objects, bounded only by the request body size. For example, a single field named with hundreds of thousands of dot-separated segments allocates an object for each segment.

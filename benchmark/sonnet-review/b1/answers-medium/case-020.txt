@@ -1,0 +1,73 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        controllers/admin/AdminLoginController.php
+      issue_header: |
+        Missing Token Validation
+      issue_content: |
+        The reset token check was removed. `reset_email` is now assigned from any `id_employee` that loads as a valid employee, with no check against `getValidResetPasswordToken()`. An unauthenticated visitor can request the login page with `?id_employee=N` and read each employee's email address. They can enumerate admin accounts by ID. The removed check also meant the reset form was only prefilled for a valid token. Keep the token validation, and assign `reset_token`, `id_employee` and `reset_email` only when it passes.
+      start_line: 161
+      end_line: 170
+      existing_code: |
+        if ($reset_token = Tools::getValue('reset_token')) {
+            $this->context->smarty->assign('reset_token', $reset_token);
+        }
+        if ($id_employee = Tools::getValue('id_employee')) {
+            $this->context->smarty->assign('id_employee', $id_employee);
+            $employee = new Employee($id_employee);
+            if (Validate::isLoadedObject($employee)) {
+                $this->context->smarty->assign('reset_email', $employee->email);
+            }
+        }
+      improved_code: |
+        $reset_token = Tools::getValue('reset_token');
+        $id_employee = Tools::getValue('id_employee');
+        if ($reset_token && $id_employee) {
+            $employee = new Employee((int) $id_employee);
+            if (Validate::isLoadedObject($employee)) {
+                $valid_reset_token = $employee->getValidResetPasswordToken();
+                if ($valid_reset_token !== false && $valid_reset_token === $reset_token) {
+                    $this->context->smarty->assign('reset_token', $reset_token);
+                    $this->context->smarty->assign('id_employee', $id_employee);
+                    $this->context->smarty->assign('reset_email', $employee->email);
+                }
+            }
+        }
+    - relevant_file: |
+        admin-dev/themes/new-theme/js/pages/order/order-shipping-manager.ts
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `select2('destroy')` throws "method was called on an element that is not using Select2" if the select has not been initialised yet. The constructor calls this method directly, so that can happen when the page has not initialised Select2 on the element, or the element is absent. The exception would abort the constructor and the rest of the page setup. Guard the call with a check for existing Select2 data, or skip when the select is not found.
+      start_line: 47
+      end_line: 52
+      existing_code: |
+        const $select = $(OrderViewPageMap.updateOrderShippingNewCarrierIdSelect);
+        const $modal = $select.closest('.modal');
+
+        $select.select2('destroy').select2({
+          dropdownParent: $modal,
+        });
+      improved_code: |
+        const $select = $(OrderViewPageMap.updateOrderShippingNewCarrierIdSelect);
+
+        if (!$select.length) {
+          return;
+        }
+
+        const $modal = $select.closest('.modal');
+
+        if ($select.hasClass('select2-hidden-accessible')) {
+          $select.select2('destroy');
+        }
+
+        $select.select2({
+          dropdownParent: $modal,
+        });
+  security_concerns: |
+    Information disclosure: `AdminLoginController` now assigns `reset_email` for any `id_employee` passed in the URL, without checking the reset token. An unauthenticated user can read the email address of any employee by ID, which also allows enumeration of admin accounts.
+```

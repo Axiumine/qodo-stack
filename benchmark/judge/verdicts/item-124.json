@@ -1,0 +1,52 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_MINOR",
+  "reason": "scan_repo_url catches only GitError, so an OSError from mkdir/write on a hostile path (e.g. an over-long component) escapes and aborts run() for all remaining targets."
+ },
+ {
+  "id": "R02",
+  "verdict": "NOT_A_BUG",
+  "reason": "ls-tree -l puts the size in the meta part before the TAB (meta.split() gives 4 fields), so there is nothing to extract from raw_path."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_MINOR",
+  "reason": "The clone size check (lines 97-99) runs after git clone has finished, so it cannot prevent a large download from filling the disk, though the 120 s timeout bounds it somewhat."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_MINOR",
+  "reason": "export_files skips big files and stops at the limits without any signal in Report, so a partial scan reads as '0 findings'; limits are deliberate but the missing signal is a real gap."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_MINOR",
+  "reason": "REPOSITORY_PATH allows '.' and '..' components, so https://github.com/../repo passes; a real validation gap but with no filesystem effect and only allowed hosts."
+ },
+ {
+  "id": "R06",
+  "verdict": "NOT_A_BUG",
+  "reason": "git ls-tree -r -l prints '<mode> <type> <oid> <size>' before the TAB, so meta.split() yields 4 fields (size is not in raw_path) and the unpacking works."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_MINOR",
+  "reason": "target.startswith('https://') is case-sensitive, so 'HTTPS://...' is sent to scan_directory as a path; real but unusual input with low impact."
+ },
+ {
+  "id": "R08",
+  "verdict": "NOT_A_BUG",
+  "reason": "validate_url already raises GitError when the path does not match REPOSITORY_PATH (line 85), which covers an empty or malformed path."
+ },
+ {
+  "id": "R09",
+  "verdict": "NOT_A_BUG",
+  "reason": "No git call in this module needs a working directory except those that pass cwd=repo; clone works with cwd=None, so there is no concrete failure."
+ },
+ {
+  "id": "R10",
+  "verdict": "NOT_A_BUG",
+  "reason": "ls-tree -r recurses into trees without emitting them, and -l also gives submodule entries a size field ('-'), so meta always has 4 fields and the kind check follows safely."
+ }
+]

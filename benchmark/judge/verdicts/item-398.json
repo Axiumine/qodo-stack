@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "jq is preinstalled on the ubuntu-latest runner, and the old workflow step already piped the health response into jq."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`cancel-in-progress: true` at deploy-api.yml line 10 lets a new push to main cancel a running production deploy between or during the migration and rollout steps."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "node-postgres does read PG* environment variables, including PGOPTIONS for its `options` startup parameter, so the export at migrate.sh line 15 takes effect."}
+]

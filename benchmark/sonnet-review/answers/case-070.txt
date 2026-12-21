@@ -1,0 +1,78 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        scanner/worker.py
+      issue_header: |
+        Credential Leak
+      issue_content: |
+        A URL such as `https://user:token@github.com/o/r` is rejected by `validate_url`, but the raw `url` has already been stored as `Report.target` and is then logged by `log.warning`. The token ends up in the logs, in `summary()` and in `to_json()`.
+      start_line: 20
+      end_line: 26
+      existing_code: |
+        report = Report(target=url, source="repository")
+        try:
+            report.findings = scan_repository(url)
+        except GitError as error:
+            log.warning("%s: %s", url, error)
+            report.error = str(error)
+        return report
+      improved_code: |
+        shown = "https://" + url.removeprefix("https://").rpartition("@")[2]  # drop any credentials
+        report = Report(target=shown, source="repository")
+        try:
+            report.findings = scan_repository(url)
+        except GitError as error:
+            log.warning("%s: %s", shown, error)
+            report.error = str(error)
+        return report
+    - relevant_file: |
+        scanner/worker.py
+      issue_header: |
+        Unhandled Error
+      issue_content: |
+        Only `GitError` is caught, but exporting a hostile repository can raise `OSError`. For example, a tree entry with a name longer than the filesystem allows makes `export_files` fail on write. The exception escapes `run`, so the reports for all other targets are lost.
+      start_line: 23
+      end_line: 23
+      existing_code: |
+        except GitError as error:
+      improved_code: |
+        except (GitError, OSError) as error:
+    - relevant_file: |
+        scanner/safegit.py
+      issue_header: |
+        Incomplete Scan
+      issue_content: |
+        Files over `MAX_FILE_BYTES`, unsafe paths, and everything after the count or total-size limit are dropped with only a log message. `export_files` returns just the written count, so the report can say "0 findings" for a partially scanned repository. A secret placed in a file over 1 MB, or after enough filler files, appears clean. The report should state that the scan was partial.
+      start_line: 146
+      end_line: 151
+    - relevant_file: |
+        scanner/safegit.py
+      issue_header: |
+        Resource Exhaustion
+      issue_content: |
+        `MAX_CLONE_BYTES` is checked only after `git clone` has finished writing. A very large or hostile repository can therefore use far more than 200 MB of temporary disk, bounded only by bandwidth and the 120-second timeout, and can fill the disk. Enforcing the limit requires a cap during the clone, such as a filesystem quota or monitoring the directory size while git runs.
+      start_line: 95
+      end_line: 99
+    - relevant_file: |
+        scanner/worker.py
+      issue_header: |
+        Target Routing
+      issue_content: |
+        Only targets starting with lowercase `https://` are treated as URLs. An `http://github.com/o/r` or `HTTPS://...` target goes to `scan_directory` as a local path instead of being validated as a URL. If `scan_tree` returns nothing for a missing directory, this reads as a clean result.
+      start_line: 32
+      end_line: 32
+      existing_code: |
+        if target.startswith("https://"):
+      improved_code: |
+        if "://" in target:  # any URL goes through validate_url, which rejects unsupported ones
+  security_concerns: |
+    Sensitive information exposure: `scan_repo_url` logs and stores the raw URL, so a target with embedded credentials (`https://user:token@github.com/o/r`) writes the token to logs and report output even though the URL is rejected.
+
+    Resource exhaustion: the clone size limit is applied only after the clone is on disk, so a hostile repository can consume much more disk than the limit.
+
+    Detection bypass: oversized files and files beyond the export limits are skipped without any indication in the report, so secrets there go unnoticed behind a clean-looking result.
+```

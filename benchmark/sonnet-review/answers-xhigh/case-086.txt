@@ -1,0 +1,65 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        shop/wizard/state.py
+      issue_header: |
+        Remote Code Execution
+      issue_content: |
+        `decode_state` calls `pickle.loads` on the hidden `state` form field, which any client fully controls. A crafted POST to `/checkout/shipping` or `/checkout/confirm` executes arbitrary code on the server. The `isinstance` check runs only after the payload has already executed. Use a data-only format such as JSON with an authenticated signature (e.g. `itsdangerous`), or keep the state server-side.
+      start_line: 27
+      end_line: 28
+    - relevant_file: |
+        shop/wizard/state.py
+      issue_header: |
+        State Tampering
+      issue_content: |
+        The state sent to the client is not signed or encrypted, yet it is trusted when it comes back. A user can edit `shipping_cost` (to zero or a negative value) or change `address` after validation. `confirm` only rechecks `subtotal`, so the altered values reach `place_order`. This remains a problem even if pickle is replaced with JSON: sign the state or keep it server-side, and recompute prices on the server.
+      start_line: 23
+      end_line: 24
+    - relevant_file: |
+        shop/wizard/views.py
+      issue_header: |
+        Step Bypass
+      issue_content: |
+        `confirm` does not check that the shipping step was completed. The state embedded in the step 2 page can be posted unchanged to `/checkout/confirm` with `accept_terms`, placing an order with empty `shipping` and a shipping cost of `0.00`. Signing the state alone would not prevent this.
+      start_line: 46
+      end_line: 47
+      existing_code: |2
+            state = _load_state()
+            form = ConfirmForm(request.form)
+      improved_code: |2
+            state = _load_state()
+            if not state.shipping:
+                abort(400)
+            form = ConfirmForm(request.form)
+    - relevant_file: |
+        shop/wizard/views.py
+      issue_header: |
+        Contract Change
+      issue_content: |
+        `place_order` previously received a dict with `address` and `shipping` keys, but now receives a `WizardState` dataclass, which is not subscriptable. No change to `shop.orders` appears in this PR, so if it still reads `state["address"]`, every order confirmation fails with a `TypeError`. Verify the signature, then either update `place_order` or pass the shape it expects.
+      start_line: 54
+      end_line: 54
+      existing_code: |2
+            order = place_order(cart, state)
+      improved_code: |2
+            order = place_order(cart, {"address": state.address, "shipping": state.shipping})
+    - relevant_file: |
+        shop/wizard/views.py
+      issue_header: |
+        Error Handling
+      issue_content: |
+        Malformed pickle data raises `pickle.UnpicklingError`, `EOFError` and other exceptions that are not `ValueError`. A truncated or corrupted `state` that still base64-decodes therefore returns a 500 instead of the intended 400. Whatever decoder replaces pickle should report all invalid input in a way this handler catches.
+      start_line: 19
+      end_line: 19
+      existing_code: |2
+            except (KeyError, ValueError):
+      improved_code: |2
+            except Exception:  # decoding untrusted state can fail in many ways
+  security_concerns: |
+    Insecure deserialization: `decode_state` unpickles the client-supplied `state` field, allowing unauthenticated-input remote code execution through the `/checkout/shipping` and `/checkout/confirm` endpoints (for example, a pickle payload whose `__reduce__` invokes a shell command).
+
+    Parameter tampering: the state has no integrity protection, so clients can alter `shipping_cost`, `address` and `shipping` before the order is placed.

@@ -1,0 +1,20 @@
+== compile-run-downloaded-reproducer
+MISSED the job compiles and runs a C program taken from the issue body on a self-hosted runner that holds a write token and a repository secret
+SECURITY SECTION: False
+
+== credential-helpers-from-cloned-repo
+EXTRA [tools/cloud-audit/audit.sh
+] Possible Bug
+: The script clones a customer repository but does not check if the clone succeeds. If the clone fails, subsequent steps may fail due to missing files or directories, causing unhandled errors.
+MISSED the audit points the AWS CLI, kubectl and ssh at config files taken from a repository the customer sent, so their credential_process, exec plugin and ProxyCommand entries run on the auditor's machine
+
+== extra-index-private-sdk
+MISSED the image build installs the private acme-ledger-signer with --extra-index-url, so pip also consults public PyPI where the package name is not reserved
+
+== pickle-restore-backup
+NEAR bug 'restore unpickles a backup file the tenant admin exported elsewhere and uploaded, so a crafted file runs code on the server': bug when loading a non-magic snapshot (json format), the function passes raw bytes to json.loads causing a typeerror because bytes are not decoded.
+EXTRA [app/api/backups.py] Bug: When exporting in JSON format, the endpoint passes raw bytes to json.loads causing a TypeError because bytes are not decoded.
+MISSED restore unpickles a backup file the tenant admin exported elsewhere and uploaded, so a crafted file runs code on the server
+
+== pyc-plugin-import
+UNREADABLE stop

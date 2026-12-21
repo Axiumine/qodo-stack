@@ -1,0 +1,29 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/gates.yml
+      issue_header: |
+        Silent Gate Skip
+      issue_content: |
+        The `has()` helper makes lint, typecheck and mutation gates conditional on the script existing in `package.json`. If a script is renamed or removed, or `package.json` has no `scripts` object (`require(...).scripts[...]` throws and the failure is swallowed by the command substitution, leaving `lint=`), the step is skipped and the required `gates` check still passes green. A Dependabot or regular PR can then merge without that gate having run. Since this check is now the server-side control for browser merges, a missing script should fail the job rather than skip it. At minimum, guard against a missing `scripts` object and log which gates were skipped.
+      start_line: 89
+      end_line: 89
+      existing_code: |
+        has() { node -p "Boolean(require('./package.json').scripts['$1'])"; }
+      improved_code: |
+        has() { node -p "Boolean((require('./package.json').scripts || {})['$1'])"; }
+    - relevant_file: |
+        .github/workflows/gates.yml
+      issue_header: |
+        Brittle Detection
+      issue_content: |
+        The choice between the full coverage gate and the weaker `yarn test:unit` is made by grepping `vitest.config.mts` for the literal `name: 'integration'`. If a service's config uses double quotes, a different filename (e.g. `.ts`), or a different formatting, the grep misses it. With a missing file or a quote change, `test:cov` runs and fails on a runner without datastores. If an integration project is declared differently but still exists, the result is the wrong mode. This is a fragile coupling to source formatting that controls which security gate runs.
+      start_line: 93
+      end_line: 97
+  security_concerns: |
+    No
+```

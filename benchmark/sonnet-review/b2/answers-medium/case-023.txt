@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/auth/reset.ts
+      issue_header: |
+        Insecure Token
+      issue_content: |
+        The password reset token comes from `Math.random()`, which is not a cryptographically secure generator. Its output is predictable, and `toString(36).slice(2)` gives only about 40-50 bits per call. An attacker who can observe a few outputs from the same V8 process (for example by requesting resets for their own account) can recover the PRNG state and predict tokens issued to other users. They can then take over those accounts through `/password/reset-confirm`. That endpoint has no rate limiting, so guessing is cheap. Use `crypto.randomBytes`, which the file already imports.
+      start_line: 14
+      end_line: 14
+      existing_code: |
+        return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)
+      improved_code: |
+        return crypto.randomBytes(32).toString('base64url')
+  security_concerns: |
+    Weak token generation: reset tokens in `src/auth/reset.ts` are built from `Math.random()`, which is predictable. This allows account takeover through the password reset flow. Generate them with `crypto.randomBytes(32)` instead.
+```

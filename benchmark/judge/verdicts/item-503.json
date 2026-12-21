@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "A refused sender can also be a temporary 4xx answer, and retrying it at tasks.py lines 94-101 sends nothing twice and loses nobody who could have been reached otherwise."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "tasks.py line 59 loads complete Subscriber objects only to read their ids, which wastes memory on very long lists."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "A database error in `claim` or `mark` is neither an SMTPException nor an OSError, so line 99 does not catch it and the rest of the chunk is never sent, which needs a database failure during the run."}
+]

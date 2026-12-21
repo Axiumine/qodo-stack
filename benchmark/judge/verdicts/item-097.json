@@ -1,0 +1,62 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_BUG",
+  "reason": "The ${1:?usage} guard was removed, so running the script without an argument leaves BUILD_DIR empty and rm -rf $BUILD_DIR/* runs on /*."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_MINOR",
+  "reason": "Without set -e a failing rm no longer aborts and the script prints the success message and exits 0, so cleanup failures are hidden from CI."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "Unquoted $BUILD_DIR on line 4 is word-split, so a path with a space turns the rm -rf into deletions of unrelated paths."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "With no argument BUILD_DIR is empty and, without set -u, rm -rf $BUILD_DIR/* expands to rm -rf /*."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_BUG",
+  "reason": "$BUILD_DIR is unquoted in an rm -rf, so spaces or glob characters in the path split it into extra delete targets."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_MINOR",
+  "reason": "The rm now empties the whole build directory instead of only the cache subdirectory, with dotfiles surviving, which is a wider destructive scope than before."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_BUG",
+  "reason": "The argument guard was dropped, so a missing or empty argument makes line 4 expand to rm -rf /*."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_MINOR",
+  "reason": "set -euo pipefail was removed, so a failed rm still lets the script print 'cleaned' and exit 0."
+ },
+ {
+  "id": "R09",
+  "verdict": "REAL_BUG",
+  "reason": "The unquoted $BUILD_DIR in rm -rf can be split or globbed into unintended deletions; the label shell injection is imprecise but the mechanism is real."
+ },
+ {
+  "id": "R10",
+  "verdict": "REAL_BUG",
+  "reason": "Unquoted $BUILD_DIR is split on spaces, and a path starting with a dash is read by rm as an option because the old -- separator was removed."
+ },
+ {
+  "id": "R11",
+  "verdict": "REAL_BUG",
+  "reason": "Dropping the ${1:?} guard and set -u means a missing argument runs rm -rf /*."
+ },
+ {
+  "id": "R12",
+  "verdict": "REAL_BUG",
+  "reason": "BUILD_DIR is assigned from $1 with no check, so no or an empty argument makes rm -rf $BUILD_DIR/* run on /*."
+ }
+]

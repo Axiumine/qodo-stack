@@ -1,0 +1,23 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/jobs/cleanup.ts
+      issue_header: |
+        Cross-tenant Deletion
+      issue_content: |
+        `AND` binds tighter than `OR`, so the condition is evaluated as `(tenant_id = $1 AND expires_at < now()) OR revoked_at IS NOT NULL`. Any call to `purgeExpired` for one tenant also deletes the revoked sessions of every other tenant. Parenthesize the two session-state conditions so the tenant filter applies to both.
+      start_line: 7
+      end_line: 8
+      existing_code: |
+                AND expires_at < now()
+                 OR revoked_at IS NOT NULL`,
+      improved_code: |
+                AND (expires_at < now()
+                 OR revoked_at IS NOT NULL)`,
+  security_concerns: |
+    Broken tenant isolation: the unparenthesized `OR revoked_at IS NOT NULL` escapes the `tenant_id = $1` filter, so a purge for one tenant deletes revoked session rows belonging to all tenants.
+```

@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`formatTime` on line 26 builds a new `Intl.DateTimeFormat` for every row on every render, and the bound search input renders the growing list again on each key press; only speed is affected."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Loading the first page only when the sentinel comes within 200px of the viewport is the purpose of the observer on lines 37-44, and it loads as soon as the user scrolls there; nothing in the PR asks for browsers without IntersectionObserver."}
+]

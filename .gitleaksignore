@@ -1,0 +1,21 @@
+# gitleaks false positives in the benchmark's test code (each one read by hand):
+# - type annotations Ed25519PrivateKey / Ed448PrivateKey of the public pyjwt code in the CVE cases,
+# - made-up idempotency keys and one made-up UUID constant in the synthetic TypeScript tests of cases_fp.
+# Run from the repository root: gitleaks dir . --redact
+benchmark/cases_cve2_data.json:generic-api-key:2403
+benchmark/cases_cve2_data.json:generic-api-key:2404
+benchmark/cases_cve_data.json:generic-api-key:699
+benchmark/cases_cve_data.json:generic-api-key:700
+benchmark/cases_fp.py:generic-api-key:14947
+benchmark/cases_fp.py:generic-api-key:7701
+benchmark/judge/inputs/item-068.md:generic-api-key:50
+benchmark/judge/inputs/item-174.md:generic-api-key:105
+benchmark/judge/inputs/item-189.md:generic-api-key:79
+benchmark/judge/inputs/item-254.md:generic-api-key:105
+benchmark/judge/inputs/item-261.md:generic-api-key:79
+benchmark/judge/inputs/item-442.md:generic-api-key:79
+benchmark/judge/inputs/item-445.md:generic-api-key:105
+benchmark/prompts_cve/revert-cve-2026-102275-pyjwt-okp-keypair.json:generic-api-key:9
+benchmark/sonnet-review/b2/inputs/case-010.md:generic-api-key:208
+benchmark/sonnet-review/b2/inputs/case-058.md:generic-api-key:182
+benchmark/sonnet-review/inputs/case-061.md:generic-api-key:153

@@ -1,0 +1,8 @@
+[
+{"id":"R01","verdict":"REAL_BUG","reason":"The try/finally was removed, so a throw from balances.get, the frozen check or gateway.charge skips release() on line 12 and leaves the account lock held forever."},
+{"id":"R02","verdict":"REAL_BUG","reason":"The frozen-account throw on line 9 and any balances.get failure exit before release(), leaking the per-account lock and blocking later charges."},
+{"id":"R03","verdict":"REAL_BUG","reason":"If gateway.charge rejects on line 11, release() on line 12 never runs because the try/finally is gone, so the lock stays held."},
+{"id":"R04","verdict":"REAL_BUG","reason":"release() is only reached on the success path, so a throw from balances.get, the frozen check or gateway.charge leaves the account locked."},
+{"id":"R05","verdict":"REAL_BUG","reason":"If balances.get throws after locks.acquire, there is no finally to call release(), so the lock leaks."},
+{"id":"R06","verdict":"REAL_BUG","reason":"A rejection from gateway.charge skips release() on line 12 since the old try/finally was removed, leaving the lock held and later charges blocked."}
+]

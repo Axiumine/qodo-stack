@@ -1,0 +1,15 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "orgs[0].plan comes untyped from the DB, so an unmapped plan makes seatLimitFor return undefined and `seatsUsed >= undefined` (line 31) is false, failing open; but it needs a plan value outside the typed Plan union."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "countMembers (line 30) and the INSERT (line 36) are separate non-transactional db.query calls, so two concurrent accepts with one seat left both pass the check and exceed the limit."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Count then insert with no transaction or lock (lines 30-40) lets concurrent accepts both pass the seat check and push the org over its limit."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "Same check-then-insert race on lines 30-40 with no transaction or row lock; concurrent accepts can exceed the plan limit."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "The raw INSERT (lines 36-40) has no existing-membership check, so a user already in the org could get a duplicate row, but any unique constraint is not shown and the case is uncommon."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "The raw INSERT replaces addMember with no dedup guard, so an existing member accepting an invite could add a second row that inflates countMembers, but the dropped behaviour and constraints are not visible and the case is uncommon."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "orgs[0].plan on line 29 throws a TypeError if no org row exists, which the route rethrows as a 500, but an invitation outliving its org is unlikely."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "The seat check (line 30-31) and INSERT (line 36) are not atomic, so concurrent acceptInvitation calls for the same org can both pass and exceed the limit."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "Count, check, INSERT and markAccepted are separate statements, so concurrent accepts can exceed the seat limit and a double-submitted token can create two memberships since both see acceptedAt null."},
+{"id": "R10", "verdict": "REAL_MINOR", "reason": "INSERT (line 36) and markAccepted (line 41) are not in one transaction, so a failure between them leaves a pending invite that a retry would insert again, but it needs a failure at that point."},
+{"id": "R11", "verdict": "REAL_MINOR", "reason": "orgs[0] is unguarded on line 29 and an unmapped plan yields an undefined limit so line 31 is false and the check is bypassed, but both need unlikely data (missing org or unknown plan)."},
+{"id": "R12", "verdict": "REAL_MINOR", "reason": "orgs[0].plan on line 29 throws a TypeError for an empty result and the route rethrows it as a 500, but the org being deleted after the invite is unlikely."},
+{"id": "R13", "verdict": "REAL_MINOR", "reason": "Lines 28-29 dereference orgs[0].plan with no existence check, so a missing org gives a TypeError, but that is an unlikely state."}
+]

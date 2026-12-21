@@ -1,0 +1,37 @@
+[
+ {
+  "id": "R01",
+  "verdict": "NOT_A_BUG",
+  "reason": "buildWhere only appends fixed clause text and passes every filter value through the params array, so no user value is concatenated into the SQL."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_MINOR",
+  "reason": "parseSort makes a bare sort=total ascending and ignores dir, whereas the old code defaulted to DESC and honoured dir, so existing clients silently get reversed order."
+ },
+ {
+  "id": "R03",
+  "verdict": "NOT_A_BUG",
+  "reason": "String() on an array gives a comma list that works and on an object gives text that fails the status allow-list with a 400, so the input is already rejected cleanly."
+ },
+ {
+  "id": "R04",
+  "verdict": "NOT_A_BUG",
+  "reason": "Line 28 throws FilterError for any status not in ORDER_STATUSES before the cast on line 33, so the assertion is backed by validation."
+ },
+ {
+  "id": "R05",
+  "verdict": "NOT_A_BUG",
+  "reason": "orderByClause only interpolates SORTABLE constants selected by parseSort, which checks the key with hasOwnProperty and falls back to DEFAULT_SORT, and direction is a fixed ASC/DESC."
+ },
+ {
+  "id": "R06",
+  "verdict": "NOT_A_BUG",
+  "reason": "The status column is passed as a JS array to ANY($n), which the pg driver serializes as an array and the server types from the column, so no cast is needed."
+ },
+ {
+  "id": "R07",
+  "verdict": "NOT_A_BUG",
+  "reason": "Whether a rejected async handler is lost depends on the Express version, which the diff does not show, and the removed code had the same unguarded async handler."
+ }
+]

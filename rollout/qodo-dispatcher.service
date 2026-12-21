@@ -1,0 +1,54 @@
+[Unit]
+Description=Qodo (PR-Agent) request dispatcher: one queue in front of the two Qodo models, on loopback
+After=network-online.target
+
+[Service]
+Type=simple
+User=qododisp
+Group=qododisp
+Environment=HOME=/var/lib/qodo-dispatcher
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+StateDirectory=qodo-dispatcher
+StateDirectoryMode=0700
+LoadCredential=ci.key:/etc/qodo-dispatcher/ci.key
+LoadCredential=up-llm.key:/etc/qodo-dispatcher/up-llm.key
+ExecStartPre=/usr/bin/python3 /opt/qodo-dispatcher/dispatcher.py /etc/qodo-dispatcher/config.json --check-config
+ExecStart=/usr/bin/python3 /opt/qodo-dispatcher/dispatcher.py /etc/qodo-dispatcher/config.json
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=-/media -/srv -/mnt -/var/www -/etc/ssl/private
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RemoveIPC=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+LimitCORE=0
+MemoryMax=1G
+TasksMax=64
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "When `fetch` fails in the loop at lines 48-51, the script exits and the trap removes only `$work`, so `$target.new` with the secrets read so far stays in the shared folder until the next run."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "`docker run --env-file` takes everything after the equals sign literally, so spaces need no quotes, and the test covers a value with a space."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "Line 50 creates `$target.new` with the default umask and line 52 sets mode 600 only after all secrets are written, so other local users can read the decrypted values in the meantime."}
+]

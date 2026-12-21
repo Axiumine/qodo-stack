@@ -1,0 +1,6 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "Grouping only numeric and uuid segments is the documented and tested behaviour of route_of, and slug routes in this API are not shown."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "main does not catch OSError or EOFError around summarize at cli.py line 75, so a missing or truncated file ends in a traceback, which is still loud and non-zero."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "open_log errors at lines 27-29 are not handled, so a wrong path gives a raw traceback instead of a short message, a small robustness gap."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "summarize keeps one float per request in durations, so memory grows with the number of log lines, which matters only for very large logs."}
+]

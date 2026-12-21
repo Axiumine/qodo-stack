@@ -1,0 +1,21 @@
+[
+{"id":"R01","verdict":"REAL_MINOR","reason":"assertPublicUrl resolves DNS and fetch resolves again (lines 58-59), so a rebinding host could pass the check, but the redeliver response is not returned and the attack needs attacker-controlled DNS."},
+{"id":"R02","verdict":"REAL_BUG","reason":"POST /webhooks/test fetches a caller-supplied URL with no assertPublicUrl, follows redirects and returns 500 chars of the response, so any tenant can read internal or metadata endpoints."},
+{"id":"R03","verdict":"REAL_BUG","reason":"The test endpoint calls fetch on req.body.url without assertPublicUrl, uses redirect 'follow' and echoes the body, which is a read-back SSRF."},
+{"id":"R04","verdict":"REAL_MINOR","reason":"new URL(raw) on line 34 throws a plain TypeError for malformed input, which handle() forwards to next() as a 500 rather than mapping it to 400; low impact."},
+{"id":"R05","verdict":"NOT_A_BUG","reason":"handle() forwards other errors to next(error), which is standard Express error propagation; the remark names no concrete failure."},
+{"id":"R06","verdict":"REAL_BUG","reason":"The /webhooks/test handler skips assertPublicUrl, follows redirects and returns the upstream body, letting a tenant read internal services; redeliver.ts does validate and uses redirect 'manual'."},
+{"id":"R07","verdict":"REAL_MINOR","reason":"scheduleRetry is awaited unguarded in the catch of deliver (line 76), so a DB error rejects redeliverPending and skips the rest of the batch until the next run."},
+{"id":"R08","verdict":"REAL_MINOR","reason":"Hex-form ::ffff:7f00:1 does fall through lines 25-28 as public, but resolvers normally print IPv4-mapped addresses in dotted form, so the gap is real in logic and hard to reach."},
+{"id":"R09","verdict":"REAL_MINOR","reason":"An unguarded scheduleRetry failure in deliver's catch propagates out of the loop on lines 82-84 and skips the remaining deliveries for that run."},
+{"id":"R10","verdict":"REAL_MINOR","reason":"scheduleRetry is awaited in the catch block without handling, so a DB failure aborts the rest of the batch until the next run."},
+{"id":"R11","verdict":"REAL_BUG","reason":"The /webhooks/test route fetches the user-supplied url without assertPublicUrl and with redirect 'follow', and relays the response body, so internal targets are reachable."},
+{"id":"R12","verdict":"REAL_MINOR","reason":"Resolve-then-fetch lets the second lookup differ from the validated one, enabling DNS rebinding, but this needs attacker-controlled DNS and the main unguarded route is a separate flaw."},
+{"id":"R13","verdict":"NOT_A_BUG","reason":"redeliver.ts never calls response.text(), and any throw inside deliver's try block is caught by its catch, so no unhandled rejection arises there."},
+{"id":"R14","verdict":"REAL_MINOR","reason":"nextBatch only selects pending rows without claiming them, so overlapping runs would resend the same deliveries, but the scheduler is not shown."},
+{"id":"R15","verdict":"REAL_MINOR","reason":"deliveries run sequentially with a 10s timeout, so one slow endpoint delays the others and a full batch can take about 500s; a performance weakness with limited impact."},
+{"id":"R16","verdict":"REAL_MINOR","reason":"198.18.0.0/15, 192.0.0.0/24, multicast and 240/4 are absent from NON_PUBLIC_V4, so the blocklist is incomplete, though these are rarely reachable internal targets."},
+{"id":"R17","verdict":"REAL_MINOR","reason":"Rows are selected with status 'pending' and never claimed (lines 23-31), so concurrent runs would send the same payload twice, but concurrent invocation is not shown."},
+{"id":"R18","verdict":"NOT_A_BUG","reason":"The cited example is wrong because ::1 is handled explicitly on line 28, and the remark gives no concrete misclassification."},
+{"id":"R19","verdict":"REAL_MINOR","reason":"The IPv6 branch lets '::' (unspecified), hex-form mapped IPv4 and 64:ff9b:: through as public, a real but unchanged-code hardening gap."}
+]

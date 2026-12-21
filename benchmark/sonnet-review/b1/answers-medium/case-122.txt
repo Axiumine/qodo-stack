@@ -1,0 +1,41 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        vllm/multimodal/media/audio.py
+      issue_header: |
+        Removed Decode Limit
+      issue_content: |
+        `load_bytes` no longer passes `max_duration_s=envs.VLLM_MAX_AUDIO_DECODE_DURATION_S` to `load_audio`, and the `envs` import was removed. The configured cap on decoded audio duration is now ignored for request payloads (`load_base64` goes through `load_bytes`). A client can send a small, highly compressed or very long audio file and make the server decode it fully. That can use excessive CPU and memory and give a remote denial of service. The PR description does not say the limit is being removed on purpose. Unrelated to the Rust changes, so it looks like an accidental revert.
+      start_line: 238
+      end_line: 238
+      existing_code: |
+        return load_audio(BytesIO(data), sr=None)
+      improved_code: |
+        return load_audio(
+            BytesIO(data),
+            sr=None,
+            max_duration_s=envs.VLLM_MAX_AUDIO_DECODE_DURATION_S,
+        )
+    - relevant_file: |
+        vllm/multimodal/media/audio.py
+      issue_header: |
+        Removed Decode Limit
+      issue_content: |
+        `load_file` also drops `max_duration_s=envs.VLLM_MAX_AUDIO_DECODE_DURATION_S`. Audio loaded from a local file path (for example through allowed local media paths) is no longer limited by the configured maximum decode duration. Very long files can be decoded fully. If the limit is restored here, `import vllm.envs as envs` must be restored as well.
+      start_line: 248
+      end_line: 248
+      existing_code: |
+        return load_audio(filepath, sr=None)
+      improved_code: |
+        return load_audio(
+            filepath,
+            sr=None,
+            max_duration_s=envs.VLLM_MAX_AUDIO_DECODE_DURATION_S,
+        )
+  security_concerns: |
+    Denial of service: the `VLLM_MAX_AUDIO_DECODE_DURATION_S` limit is no longer applied when audio is loaded from bytes, base64 or files. An attacker can send a very long audio payload in a request and force the server to decode all of it. This can exhaust CPU and memory.
+```

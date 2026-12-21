@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/screens/OrderFormScreen.tsx
+      issue_header: |
+        Duplicate Order Submit
+      issue_content: |
+        `canSubmit` does not take `submitting` into account, so the submit `Pressable` stays enabled while `createOrder` is in flight. The spinner replaces the label but the button still accepts presses. A double tap, or a tap on a slow network, calls `submit()` again and posts the same order twice. `createOrder` is not idempotent and there is no other guard. Disable the button while `submitting` is true.
+      start_line: 45
+      end_line: 45
+      existing_code: |
+        const canSubmit = Object.keys(lines).length > 0 && !hasInvalid
+      improved_code: |
+        const canSubmit = Object.keys(lines).length > 0 && !hasInvalid && !submitting
+  security_concerns: |
+    No
+```

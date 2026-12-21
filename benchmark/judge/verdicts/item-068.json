@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The removed block (old hunk) raised InvalidKeyError when the public key derived from d differed from x; the new code at 1107-1109 returns the private key unchecked, so mismatched OKP JWKs are accepted, but the consequence is limited to a malformed/tampered JWK."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "_last_successful_fetch is only set after a successful get_signing_keys(refresh=True) (line 259), so a failing forced refresh starts no cooldown and later unknown kids retry; this matches the documented 'successful fetch' cooldown and is no worse than the old always-refresh behaviour."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Lines 1107-1109 now return from_private_bytes(d) directly, dropping the old check that private_key.public_key() equals x, so a mismatched x is silently accepted; real regression but low impact."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "get_signing_key holds _client_lock (RLock) for lines 246-267, including get_signing_keys network fetches, so other threads block even for cached kids while one fetches; a real performance/contention cost but not incorrect behaviour."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "Cooldown is measured from the last successful fetch only (lines 251-259), so when the endpoint is failing each unknown kid retries serially under the lock; real throttling gap but identical to pre-PR behaviour and consistent with the documented design."},
+  {"id": "R06", "verdict": "REAL_MINOR", "reason": "The lock wraps the whole lookup (246-267) including fetches up to timeout, and with cache_jwk_set=False every lookup fetches under the lock, serializing threads; real contention but only a performance concern."}
+]

@@ -1,0 +1,16 @@
+[
+{"id":"R01","verdict":"REAL_MINOR","reason":"Number(process.env.CORS_MAX_AGE ?? 600) gives NaN for a malformed value and that is written to Access-Control-Max-Age; real but only after a misconfiguration and with tiny impact."},
+{"id":"R02","verdict":"REAL_MINOR","reason":"isAllowedOrigin honours config.devOrigins in every environment (lines 10-12), so a populated CORS_DEV_ORIGINS in production gets credentialed access, though only for the listed origins and only after misconfiguration."},
+{"id":"R03","verdict":"REAL_MINOR","reason":"A non-numeric CORS_MAX_AGE makes corsMaxAgeSeconds NaN and an invalid Access-Control-Max-Age header is sent; real but low impact."},
+{"id":"R04","verdict":"REAL_MINOR","reason":"Dev origins are reflected with credentials regardless of config.env, so a leftover CORS_DEV_ORIGINS in production is honoured; a hardening gap that needs operator misconfiguration."},
+{"id":"R05","verdict":"REAL_BUG","reason":"ORIGIN_PATTERN has no end anchor, so https://example.com.evil.org passes and is reflected with Access-Control-Allow-Credentials: true; the notexample.com example is wrong but the main claim holds."},
+{"id":"R06","verdict":"REAL_MINOR","reason":"Number('10m') is NaN and String(NaN) goes into the header; an empty string actually gives 0, not NaN, but the unvalidated-config point is real and low impact."},
+{"id":"R07","verdict":"REAL_BUG","reason":"The pattern lacks a trailing anchor, so https://example.com.evil.io is accepted and reflected with credentials, giving an attacker site credentialed CORS access."},
+{"id":"R08","verdict":"REAL_MINOR","reason":"Number('abc') is NaN and Number('') is 0, so a bad CORS_MAX_AGE produces an invalid or disabled preflight cache header; low-impact missing validation."},
+{"id":"R09","verdict":"REAL_BUG","reason":"ORIGIN_PATTERN is anchored only at the start, so hosts such as example.com.evil.io pass isAllowedOrigin and get Allow-Credentials, enabling credentialed cross-origin reads."},
+{"id":"R10","verdict":"NOT_A_BUG","reason":"config.devOrigins is always built by split, map and filter(Boolean) in config.ts, so it is an array of non-empty strings and includes() is safe."},
+{"id":"R11","verdict":"REAL_BUG","reason":"The unanchored ORIGIN_PATTERN accepts https://app.example.com.attacker.net, which is then reflected with Access-Control-Allow-Credentials: true."},
+{"id":"R12","verdict":"REAL_BUG","reason":"The missing end anchor lets any origin starting with https://example.com through (for example https://example.com.evil.com), and it is reflected with credentials."},
+{"id":"R13","verdict":"REAL_MINOR","reason":"The dev origin list is consulted unconditionally (lines 9-14), so leftover dev origins in production would be granted credentialed CORS; hardening gap requiring misconfiguration."},
+{"id":"R14","verdict":"REAL_BUG","reason":"ORIGIN_PATTERN lacks a trailing $, so https://example.com.evil.io passes and the middleware reflects it with Access-Control-Allow-Credentials: true."}
+]

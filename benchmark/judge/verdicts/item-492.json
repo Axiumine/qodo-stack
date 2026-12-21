@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "With a non-numeric PSP_RETRY_ATTEMPTS the value is NaN and `attempt >= options.attempts` at retry.ts line 24 is never true, so transient errors are retried forever, but only after a wrong setting."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`createCharge` at client.ts lines 46-55 retries the POST after timeouts and 5xx answers without an Idempotency-Key, so a customer can be charged several times."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Node's fetch rejects with a global DOMException named TimeoutError when AbortSignal.timeout fires, so the check at line 29 matches; other runtimes are assumed."}
+]

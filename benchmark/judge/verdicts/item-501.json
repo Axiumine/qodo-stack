@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Verifying the certificate at mailer.py line 24 is correct, a private CA can be added to the system store or through SSL_CERT_FILE, and a relay with such a certificate is assumed."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "docs/configuration.md line 14 lists exactly the four accepted levels and says that a malformed value stops the start-up, so refusing CRITICAL is documented."}
+]

@@ -1,0 +1,37 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/gitnexus_hook.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The hook returns the exit status of every GitNexus call unchanged, including `analyze`, which `.pre-commit-config.yaml` now runs from `post-checkout`. Git makes the `post-checkout` hook's exit status the exit status of `git checkout` / `git switch`. If `gitnexus analyze` fails after a branch switch (crash, out of memory, a half-written `.gitnexus/`), the switch has already happened but the command reports failure. Scripts such as `git checkout x && make` then stop, and IDEs show an error. Only `check --cycles` needs to fail the hook. A failed graph refresh should be reported without failing the git command.
+      start_line: 46
+      end_line: 46
+      existing_code: |
+        return subprocess.call([*cli, *args])  # noqa: S603
+      improved_code: |
+        status = subprocess.call([*cli, *args])  # noqa: S603
+        if status and args[:1] == ["analyze"]:
+            # post-checkout's exit status becomes the exit status of `git checkout`
+            print(f"gitnexus: analyze exited with status {status}; the code graph may be stale")
+            return 0
+        return status
+    - relevant_file: |
+        .pre-commit-config.yaml
+      issue_header: |
+        Silent Gate Skip
+      issue_content: |
+        When `.gitnexus/` exists but neither `node` with a runner nor `gitnexus` is on the PATH of the process running git (for example a GUI git client), the script prints `SKIPPED` and exits 0. pre-commit hides the output of hooks that pass unless `verbose: true` is set, so nobody sees the notice. The `gitnexus-cycles` pre-push gate then passes silently without checking anything. The message is also inaccurate when `node` is on PATH but `.gitnexus/run.cjs` is missing, for example after an aborted `analyze`. Setting `verbose: true` on the cycles hook makes the notice visible.
+      start_line: 111
+      end_line: 111
+      existing_code: |
+        pass_filenames: false
+      improved_code: |
+        pass_filenames: false
+        verbose: true # pre-commit hides the output of passing hooks, including the "skipped" notice
+  security_concerns: |
+    No

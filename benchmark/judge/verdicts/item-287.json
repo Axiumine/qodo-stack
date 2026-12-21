@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "mailer.py line 24 calls `ssl.create_default_context()` for every message when STARTTLS is on, which loads the CA bundle again each time; the cost is small next to the SMTP connection."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The test on lines 55-64 calls `get_settings()` on the real environment and sets only two variables, so an invalid ambient LOG_LEVEL or DB_POOL_SIZE would make it fail for an unrelated reason."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`DIGITS` is `[0-9]{1,6}`, so SMTP_PORT=1234567 is refused with 'must be a whole number' instead of the range message; only the wording is wrong."}
+]

@@ -1,0 +1,29 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        billing/plans.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `payload.get("trial_days") or DEFAULT_TRIAL_DAYS` treats an explicit `0` as falsy and replaces it with the 14-day default. The module docstring says `trial_days` is 0-30 and that `0` means the first month is billed right away. A request with `{"plan": "team", "trial_days": 0}` therefore gets a 14-day free trial, and the 0 branch of the range check is unreachable. `False` is also silently turned into 14, while `True` is rejected. The new tests never send `trial_days: 0`, so this is not caught. Only fall back to the default when the key is missing or `None`.
+      start_line: 58
+      end_line: 58
+      existing_code: |
+        trial_days = _whole_number(payload.get("trial_days") or DEFAULT_TRIAL_DAYS, "trial_days")
+      improved_code: |
+        trial_days = _whole_number(DEFAULT_TRIAL_DAYS if payload.get("trial_days") is None else payload["trial_days"], "trial_days")
+    - relevant_file: |
+        billing/subscriptions.py
+      issue_header: |
+        Unbounded Retry
+      issue_content: |
+        Any PSP answer other than 2xx, 402, 429 or 5xx (for example 400/404/422 for a customer with no default payment method, or 401 for a bad key) falls through to `raise_for_status()`. That exception is not in `autoretry_for` and nothing is recorded, so the subscription stays `active` with a past `current_period_end`. `renew_due` then re-enqueues it every 10 minutes forever. `renew_due` orders by oldest `current_period_end` and takes only `limit` rows, so if enough rows fail permanently they fill the batch and newer due subscriptions are never renewed. Record the failure (an attempt counter or next-attempt time, or move to `past_due` after N failures) so such rows leave the due set.
+      start_line: 44
+      end_line: 44
+  security_concerns: |
+    No
+```

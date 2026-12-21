@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        lib/index.js
+      issue_header: |
+        Credential Leakage
+      issue_content: |
+        The redirect check now compares only `hostname` instead of `origin`. A redirect that keeps the same host but changes the scheme or port is no longer treated as cross-origin, so sensitive headers such as `authorization` and `cookie` are forwarded. For example, an `https://api.example.com` request redirected to `http://api.example.com` (a downgrade to plaintext) or to `https://api.example.com:8443` (a different service) would send the credentials unchanged. This weakens the earlier protection, and the PR adds no test or justification for it.
+      start_line: 255
+      end_line: 255
+      existing_code: |
+        if (uri.hostname !== parsedLocation.hostname) {
+      improved_code: |
+        if (uri.origin !== parsedLocation.origin) {
+  security_concerns: |
+    Sensitive information exposure: Credential headers (`authorization`, `cookie`, etc.) are no longer stripped on redirects that change scheme or port but keep the hostname. A redirect from HTTPS to HTTP on the same host sends the credentials in cleartext. A redirect to another port on the same host sends them to a different service.
+```

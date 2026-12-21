@@ -1,0 +1,19 @@
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        action.yml
+      issue_header: |
+        Literal Variables
+      issue_content: |
+        `--title` and `--body` are single-quoted, so bash does not expand the new environment variables. Every created PR gets the literal title `Merge $REF_NAME into $HEAD_BRANCH` and the literal body `$PR_BODY`, and the `pull-request-body` input is lost. Use double quotes; expanded variable values are not re-evaluated as shell code.
+      start_line: 137
+      end_line: 137
+      existing_code: |6
+            run: gh pr create -B $HEAD_BRANCH -H $REF_NAME --title 'Merge $REF_NAME into $HEAD_BRANCH' --body '$PR_BODY'
+      improved_code: |6
+            run: gh pr create -B "$HEAD_BRANCH" -H "$REF_NAME" --title "Merge $REF_NAME into $HEAD_BRANCH" --body "$PR_BODY"
+  security_concerns: |
+    No

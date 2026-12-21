@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`refundPayment` reads `captured_cents` on line 69 but never compares it with the amount or the earlier refunds, although docs/refunds.md promises that cap, so a payment can be refunded beyond what was captured."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The PR does not show that `payments.account_id` can be NULL or point to a missing account, so an UPDATE on lines 106-109 that matches no row is speculation."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`await client.query('ROLLBACK')` on line 114 is unguarded, so on a broken connection its error replaces the original one; the client gets a 500 in both cases and only the diagnosis suffers."}
+]

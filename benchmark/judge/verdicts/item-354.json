@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "api.py lines 14-16 call two helpers that each open a new psycopg connection through `_connect()`, so every request now pays for two connections instead of one."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The full refresh every 15 minutes is the chosen design, skipped runs are documented and `refreshed_at` shows the age; a refresh that takes 15 minutes is speculation without any data size in the PR."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The original error is already written by `log.exception` on line 34 and stays in the chained traceback, and the exit code is non-zero either way, so an unlock failure hides nothing."}
+]

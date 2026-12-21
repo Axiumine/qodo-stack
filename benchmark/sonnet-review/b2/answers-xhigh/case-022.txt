@@ -1,0 +1,41 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        app/avatars/routes.py
+      issue_header: |
+        Path Traversal
+      issue_content: |
+        The client-supplied `file.filename` is used unsanitised to build the destination path. The suffix check only looks at the extension, so a part named `../8/me.png` or `/etc/cron.d/job.png` with PNG magic bytes passes validation, and `directory / name` then points outside the caller's own folder (an absolute name replaces the base entirely). `write_file` creates the temp file in `target.parent` and `os.replace`s it into place, so any signed-in user can overwrite another user's avatar (bypassing `require_same_user`) or write a `.png/.jpg/.jpeg/.webp` file to any path the service can write to. The lock is also taken on the wrong folder, and `keep_only` then wipes the caller's own folder. Names containing `/` whose parent folder does not exist end in a 500. `safe_child` is only applied on download, and no test covers a traversal name on upload. Keep only the final path component of the name.
+      start_line: 53
+      end_line: 53
+      existing_code: |
+        target = directory / name
+      improved_code: |
+        target = directory / Path(name).name
+    - relevant_file: |
+        requirements.txt
+      issue_header: |
+        Vulnerable Dependency
+      issue_content: |
+        `python-multipart==0.0.17` is affected by CVE-2024-53981, a denial of service where crafted multipart bodies make the parser burn CPU and emit a log event per skipped byte around the boundaries. It is fixed in 0.0.18. FastAPI parses the multipart body before it resolves the `current_user` dependency, so a crafted POST to the new upload route can trigger it without signing in. This PR adds the dependency, so the pin should be a patched release.
+      start_line: 2
+      end_line: 2
+      existing_code: |
+        python-multipart==0.0.17
+      improved_code: |
+        python-multipart==0.0.20
+    - relevant_file: |
+        app/avatars/routes.py
+      issue_header: |
+        Size Limit Bypass
+      issue_content: |
+        The 2 MiB limit is only enforced after the framework has already parsed the multipart body. Starlette spools the whole upload to a temp file before `upload_avatar` runs, and before the auth dependency. A multi-GB POST is therefore fully received and written to disk before the 413 is returned, so the limit does not bound disk or bandwidth use. Reject oversized requests earlier, for example on `Content-Length` in a middleware or at the proxy.
+      start_line: 44
+      end_line: 46
+  security_concerns: |
+    Path traversal / arbitrary file write: `upload_avatar` builds the target path from the client-controlled multipart filename (`directory / name`) without stripping directory components. An authenticated user can upload a file named like `../<other_user_id>/me.png` (PNG/JPEG/WebP magic bytes plus an allowed extension) to overwrite another user's avatar, or an absolute name to write an image-suffixed file anywhere the service account can write. Vulnerable dependency: `python-multipart==0.0.17` has a known multipart-parsing denial of service (CVE-2024-53981), fixed in 0.0.18, reachable without authentication through the new upload route.
+```

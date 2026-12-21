@@ -1,0 +1,15 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Image/Cache.php
+      issue_header: |
+        Infinite Recursion
+      issue_content: |
+        The PR removes the `svgRefs` bookkeeping and `detectCircularRef()` and replaces them with a check that only catches an SVG referencing its own URL. Mutual references (A.svg embeds B.svg, B.svg embeds A.svg) or longer cycles are no longer detected. `resolve_url()` only fills `self::$_cache` after the SVG has been fully parsed, so resolving A parses A, which resolves B, which parses B, which resolves A again, and so on without end. A pair of SVG files that reference each other therefore exhausts the stack or memory and causes a PHP fatal error instead of a catchable `ImageException`. The risk applies when untrusted SVGs and remote/local image access are processed. The cycle detection needs to stay, for example by tracking the set of URLs currently being resolved and throwing when one is re-entered.
+      start_line: 144
+      end_line: 147
+  security_concerns: |
+    Denial of service: with the circular SVG reference detection removed, an attacker-supplied SVG that references another SVG which references it back (A -> B -> A, or any longer cycle) triggers unbounded recursion in `Cache::resolve_url()`. This crashes the PHP process through stack or memory exhaustion while rendering a document. Only direct self-references are blocked.

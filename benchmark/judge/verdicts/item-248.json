@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "Migration 0042 changes column types to varchar(n) under ACCESS EXCLUSIVE and then builds a non-concurrent unique index, so access to a populated `contacts` table is blocked while it runs."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "With an `UploadFile` parameter the framework parses and spools the whole multipart body before `import_contacts` runs, so the cap in `spool_upload` (line 34) does not limit what the server receives."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`normalise_header` maps several headers to the same canonical name without checking for duplicates, and DictReader's dict(zip()) keeps only the last one, so a column is dropped silently when a file has both."}
+]

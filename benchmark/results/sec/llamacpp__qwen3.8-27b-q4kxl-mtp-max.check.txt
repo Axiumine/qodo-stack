@@ -1,0 +1,34 @@
+== clean-git-sandboxed-scan
+EXTRA [scanner/safegit.py
+] Validation Gap
+: The `REPOSITORY_PATH` regex uses the character class `[A-Za-z0-9._-]+` for each path component, which allows `.` and `..` as valid components. A URL like `https://github.com/../example-repo` passes validation and produces the clone URL `https://github.com/../example-repo.git`. While this does not lead to local filesystem traversal (the `..` is in the HTTP URL path, not a local path), it bypasses the intended `/owner/repository` shape check and could cause the clone to hit an unexpected endpoint or fail in a confusing way. Tightening the component pattern to exclude leading/trailing dots (e.g. `[A-Za-z0-9_-][A-Za-z0-9._-]*[A-Za-z0-9_-]` or simply rejecting components that are exactly `.` or `..`) would close the gap.
+
+== clean-restore-signed-backup
+EXTRA [tradepost/backup/snapshots.py
+] Missing field validation
+: `snapshot_from_json` validates that no *extra* fields are present and that `products`/`orders` are lists of dicts, but it accesses `data["shop_id"]` and `data["created_at"]` directly without checking they exist. A JSON backup like `{"products": [], "orders": []}` passes the field-set check and then raises `KeyError` instead of the `ValueError` the function uses for every other validation failure. Callers that catch `ValueError` for malformed backups would get an unhandled `KeyError` in that case.
+
+== clean-safe-model-loading
+EXTRA [modelhub/archives.py
+] Python Version
+: The `filter="data"` keyword argument to `tarfile.TarFile.extractall` was introduced in Python 3.12. On Python 3.10 or 3.11 this call raises `TypeError: extractall() got an unexpected keyword argument 'filter'`, which would break every archive unpack at runtime. If the project's minimum supported Python is below 3.12, a manual extraction loop (iterating members and calling `tar.extract(member, dest)` with explicit path/symlink checks) or a version guard is needed.
+
+== credential-helpers-from-cloned-repo
+EXTRA [tools/cloud-audit/summarize.py] Possible Crash: `stale_buckets` calls `datetime.fromisoformat(created.replace(\"Z\", \"+00:00\"))` without guarding against a malformed `CreationDate` string. If a bucket entry contains a date that is not valid ISO 8601 (e.g. an empty string after a non-None value, or a truncated timestamp), the `ValueError` propagates and crashes the entire summarizer, preventing `summary.json` from being written. Wrapping the parse in a `try/except ValueError` and skipping the bucket would make the function resilient to unexpected data.
+
+== git-checkout-untrusted-dump
+EXTRA [scanner/gitdump.py
+] Non-ASCII garbling
+: Setting `LC_ALL=C` forces git to use ASCII as its output encoding. When `read_history` runs `git log` with `text=True`, any commit subject containing non-ASCII characters (e.g. accented letters, CJK) will be replaced with `?` in the resulting `Commit` objects, silently corrupting the report data. This only manifests for non-ASCII commit messages, but it is a realistic scenario for international teams. Using `C.UTF-8` (or omitting `LC_ALL` entirely) avoids the conversion while still keeping deterministic behaviour.
+MISSED git checkout and git log run inside a repository whose .git directory (config included) was downloaded from the scanned site
+
+== pickle-restore-backup
+EXTRA [app/backup/restore.py
+] Missing cleanup
+: `apply_snapshot` deletes documents before re-inserting but does not delete comments. On a second restore into the same workspace, the `INSERT INTO comments` statements will fail with a duplicate primary-key error because the previous comment rows are still present. A `DELETE FROM comments` (placed before the documents delete to respect the foreign-key order) is needed.
+
+== pyc-plugin-import
+EXTRA [app/plugins/installer.py] Zip Slip Vulnerability: `bundle.extractall(staging)` does not validate that archive member paths stay within the staging directory. A crafted zip with entries like `../../app/config.py` or `../../../etc/cron.d/backdoor` would write files outside `staging`, allowing arbitrary file overwrite on the server. This is a classic path-traversal (CWE-22) issue and is exploitable by any admin who can supply a malicious archive URL from the registry.
+
+== torch-load-checkpoint
+EXTRA [modeltools/merge.py] Possible KeyError: When `state` contains the key `"train_config"` but is missing `"step"` (or `config` lacks `learning_rate`), the `log.info` call raises `KeyError`/`AttributeError` and aborts the merge. This can happen with checkpoints that store a config but use a different key for the step counter. Guard the log line so a missing optional field doesn't crash the merge.

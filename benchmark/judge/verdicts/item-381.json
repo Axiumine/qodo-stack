@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The export is deliberately bounded by MAX_ROWS = 50_000 with a LIMIT (export.ts line 57), a 31-day cap and an admin-only route, so the memory per request is small and limited by design."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "`created_at` is a database timestamp column delivered as a valid Date, and nothing in the PR shows a way for an invalid Date to reach `toISOString()` at csv.ts line 10."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Line 12 of csv.ts is a valid template literal that prefixes a single quote, and the tests in export.test.ts lines 21-26 show the expected output."}
+]

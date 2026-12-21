@@ -1,0 +1,65 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Products/PageTemplates/Expressions.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The check that rejects names starting with `_` in `boboAwareZopeTraverse` was removed entirely, not just the deprecated `_` warning. `restrictedTraverse` still rejects such names for `ITraversable` objects, but any other object reached in a path expression goes through `traversePathElement`, which falls back to plain `getattr`/item lookup. A path like `some_dict/__class__` or `obj/_private` on a non-OFS object now resolves instead of raising `NotFound`, exposing private and dunder attributes to template authors. Restore the guard (the `_` deprecation warning can stay until Zope 6) and re-add the removed `import warnings`.
+      start_line: 76
+      end_line: 77
+      existing_code: |
+        name = path_items.pop()
+        if OFS.interfaces.ITraversable.providedBy(object):
+      improved_code: |
+        name = path_items.pop()
+
+        if name == '_':
+            warnings.warn('Traversing to the name `_` is deprecated '
+                          'and will be removed in Zope 6.',
+                          DeprecationWarning)
+        elif name.startswith('_'):
+            raise NotFound(name)
+
+        if OFS.interfaces.ITraversable.providedBy(object):
+    - relevant_file: |
+        src/Products/PageTemplates/expression.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The same underscore-name guard was removed from the Chameleon `BoboAwareZopeTraverse.traverse`. For bases that are not `ITraversable`, `traversePathElement` is now called for every name, so private and dunder names such as `__class__` are no longer rejected with `NotFound` in Chameleon-rendered path expressions. Restore the check (and the `import warnings` removed at the top of the file).
+      start_line: 63
+      end_line: 64
+      existing_code: |
+        name = path_items.pop()
+        if ITraversable.providedBy(base):
+      improved_code: |
+        name = path_items.pop()
+
+        if name == '_':
+            warnings.warn('Traversing to the name `_` is deprecated '
+                          'and will be removed in Zope 6.',
+                          DeprecationWarning)
+        elif name.startswith('_'):
+            raise NotFound(name)
+
+        if ITraversable.providedBy(base):
+    - relevant_file: |
+        src/Products/PageTemplates/expression.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The traversal call now reads `cls.traverseMethod`, but the removed line used `cls.traverse_method`, and no hunk in this diff renames the class attribute definition. Unless the attribute is defined under the new name elsewhere, every path expression that hits an `ITraversable` object raises `AttributeError` (`BoboAwareZopeTraverse` has no attribute `traverseMethod`), which breaks Chameleon template rendering.
+      start_line: 65
+      end_line: 65
+      existing_code: |
+        base = getattr(base, cls.traverseMethod)(name)
+      improved_code: |
+        base = getattr(base, cls.traverse_method)(name)
+  security_concerns: |
+    Access control bypass: removing the `name.startswith('_')` check from both `boboAwareZopeTraverse` (`Expressions.py`) and `BoboAwareZopeTraverse.traverse` (`expression.py`) lets path expressions traverse underscore-prefixed and dunder names on objects that are not `ITraversable` (for example `mydict/__class__`), because `traversePathElement` falls back to plain `getattr`. This can expose private attributes and module globals to users who can author restricted templates.
+```

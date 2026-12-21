@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/pull_requests.yaml
+      issue_header: |
+        Env Var Typo
+      issue_content: |
+        The env variable is defined as `PR_NUMNBER` (typo), but the command uses `"$PR_NUMBER"`. `PR_NUMBER` is never set, so it expands to an empty string and `gh pr merge --rebase --auto ""` runs with an empty argument. The Weblate automerge step will fail or target the wrong PR on every Weblate-authored pull request.
+      start_line: 29
+      end_line: 29
+      existing_code: |
+        PR_NUMNBER: ${{ github.event.pull_request.number }}
+      improved_code: |
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+  security_concerns: |
+    No
+```

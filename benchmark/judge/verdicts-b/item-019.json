@@ -1,0 +1,11 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Line 6 lambda reads `tenant` when the hourly job fires, after the loop has ended, so every job syncs the last tenant."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 6 lambda is a late-binding closure over the loop variable; deferred every_hour callbacks all see the last tenant."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "The lambda captures `tenant` by reference, so all scheduled callbacks sync the final tenant of the loop."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "`tenant` is looked up at run time, after register() returns, so with more than one tenant only the last is ever synced."},
+{"id": "R05", "verdict": "NOT_A_BUG", "reason": "The lambda takes no arguments and calls sync_tenant(tenant) itself, so signature worries are speculation; the real defect is the late binding, which this remark does not name."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Closure over the rebound loop variable on line 6 makes every hourly job resolve to the last tenant, leaving the others unsynced."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Hourly jobs run after the loop, so the by-reference `tenant` in the line 6 lambda is the last one for all jobs."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "Line 6 lambda late-binds `tenant`, so every scheduled task syncs only the last tenant; the old run_now call passed the value eagerly."},
+{"id": "R09", "verdict": "NOT_A_BUG", "reason": "Switching from run_now to every_hour is the evident purpose of the PR, not an unintended side effect, and the remark gives no concrete failure."}
+]

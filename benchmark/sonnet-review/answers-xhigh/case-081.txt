@@ -1,0 +1,28 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        tcms/core/history.py
+      issue_header: |
+        Stored XSS
+      issue_content: |
+        `diff_objects` no longer sanitizes string field values, so HTML entered by a user in a tracked field now goes unchanged into the returned diff. Wherever that diff is rendered without escaping, a value such as `<img src=x onerror=alert(1)>` would execute in the browser of anyone viewing the history. The `bleach_input` refactor only keeps `markdown2html` sanitized and does not cover this path. Restore the sanitization here (the import can go back to module level), or sanitize at every place the diff is rendered. Any entries saved without sanitization stay unsafe in the database.
+      start_line: 21
+      end_line: 22
+      existing_code: |2
+                old_value = getattr(old_instance, field.attname)
+                new_value = getattr(new_instance, field.attname)
+      improved_code: |2
+                old_value = getattr(old_instance, field.attname)
+                new_value = getattr(new_instance, field.attname)
+
+                from tcms.core.templatetags.extra_filters import bleach_input
+
+                if isinstance(old_value, str):
+                    old_value = bleach_input(old_value)
+                if isinstance(new_value, str):
+                    new_value = bleach_input(new_value)
+  security_concerns: |
+    Cross-site scripting (stored): removing the `bleach_input` calls from `diff_objects` lets user-controlled string values, both old and new, enter the history diff unsanitized. For example, a text field containing `<script>...</script>` or `<img src=x onerror=...>` would run for other users if the diff is displayed as safe HTML. The rendering code is not part of this diff, so confirm that every consumer escapes or sanitizes the value, or restore the sanitization.

@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        deploy/certbot/deploy-hook.sh
+      issue_header: |
+        Copy failure blocks reload
+      issue_content: |
+        `copy_for_services` runs before `nginx -t` and the nginx reload, and under `set -e` any failure in it (for example `mktemp` when the target directory does not exist or is not writable, or a failing `chown` or `mv`) aborts the whole hook. A typo in one `/etc/shop/tls-copies` line for a certificate then means that certificate is never loaded into nginx. nginx keeps serving the old certificate until it expires, even though the renewed certificate is valid. The docs only describe this "leaves everything as it was" behaviour for the checks, not for copy failures. Consider recording the failure, cleaning up the temp file, still reloading nginx, and reporting the failure at the end, as is already done for unit reloads.
+      start_line: 47
+      end_line: 50
+  security_concerns: |
+    No
+```

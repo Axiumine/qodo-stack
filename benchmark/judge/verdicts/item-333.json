@@ -1,0 +1,3 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`_git_env` on line 122 passes on all of os.environ, and a set GIT_DIR does win over `-C`, so git would work on another repository; a scan worker rarely runs with that variable set."}
+]

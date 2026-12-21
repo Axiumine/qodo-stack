@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "image-tags.sh line 33 adds the major.minor tag without comparing to newer patches, so re-running v1.4.1 after v1.4.2 moves 1.4 back; it needs an unusual re-run or out-of-order publish."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "The merge-base check is the documented policy (docs: the workflow refuses tags that do not point at a commit on main), and a maintenance branch merged back to main passes it."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "docs/releasing.md already states that tags must point at a commit on main, so the gate is intended, and the older-line path is reachable for commits merged into main."}
+]

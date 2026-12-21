@@ -1,0 +1,35 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/orders/filters.ts
+      issue_header: |
+        Unsafe Coercion
+      issue_content: |
+        `String()` is applied to unchecked query values here and in `parseDate`. With Express's extended query parser (the Express 4 default), `?status[toString]=x` or `?from[toString]=x` makes it throw a `TypeError` rather than a `FilterError`, so the route rethrows it instead of returning 400. On Express 4 without an async error wrapper, this is an unhandled rejection that leaves the request hanging and, by default on Node 15+, terminates the process. The old route ignored non-string `status` values. The fix below also rejects repeated parameters with a 400.
+      start_line: 23
+      end_line: 24
+      existing_code: |
+        export function parseFilters(query: Record<string, unknown>): OrderFilters {
+          const statuses = String(query.status ?? '')
+      improved_code: |
+        export function parseFilters(query: Record<string, unknown>): OrderFilters {
+          for (const name of ['status', 'from', 'to']) {
+            const raw = query[name]
+            if (raw !== undefined && typeof raw !== 'string') {
+              throw new FilterError(`${name} must be a string`)
+            }
+          }
+          const statuses = String(query.status ?? '')
+    - relevant_file: |
+        src/orders/routes.ts
+      issue_header: |
+        Breaking Change
+      issue_content: |
+        The `dir` parameter is no longer read, and a bare `sort` key now means ascending. For any existing client of the old contract, `?sort=total` and `?sort=total&dir=desc` silently flip from descending to ascending, and `?dir=asc` alone now returns newest first. Unless all callers are updated together with this change, keep honoring `dir` during a transition or reject it explicitly.
+      start_line: 12
+      end_line: 12
+  security_concerns: |
+    Denial of service: an authenticated user can send object-shaped `status`, `from` or `to` values (for example `?from[toString]=x`) that make `String()` throw. This requires a query parser that builds nested objects. On Express 4 without async error handling, the resulting unhandled rejection can crash the process. No SQL injection was found: filter values are parameterized and sort columns come from a fixed allow-list.

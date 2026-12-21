@@ -1,0 +1,27 @@
+[
+ {
+  "id": "R01",
+  "verdict": "NOT_A_BUG",
+  "reason": "filter= was backported to 3.8.17, 3.9.17, 3.10.12 and 3.11.4, and the diff does not show that the project supports an interpreter without it."
+ },
+ {
+  "id": "R02",
+  "verdict": "NOT_A_BUG",
+  "reason": "hmac.compare_digest is correct, and letting FileNotFoundError or PermissionError propagate is reasonable behaviour, not a defect."
+ },
+ {
+  "id": "R03",
+  "verdict": "NOT_A_BUG",
+  "reason": "The claim that filter= was introduced in 3.12 is wrong, because it was backported to security releases of older versions, and the minimum Python version is not shown."
+ },
+ {
+  "id": "R04",
+  "verdict": "NOT_A_BUG",
+  "reason": "fetch_file takes an explicit, path-checked filename from an allow-listed repo at a pinned revision, and the PR adds a restricted legacy checkpoint loader that needs such files, so skipping ALLOW_PATTERNS is intended."
+ },
+ {
+  "id": "R05",
+  "verdict": "NOT_A_BUG",
+  "reason": "An empty state dict passes the isinstance checks and the remark names no concrete failure, so it is speculation."
+ }
+]

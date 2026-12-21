@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The diff shows no place that renders the diff output as raw HTML; the claim is conditional ('verify every place... any that outputs it raw') and rests on code not shown, so it is speculation without a derivable failing case."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Same speculation: it says 'wherever that diff is rendered without escaping' but nothing in the shown code does so (diff_objects returns a plain string and escaping is the renderer's job), so no concrete XSS path is demonstrated."}
+]

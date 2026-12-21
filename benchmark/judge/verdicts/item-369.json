@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`device_map_for` handles only `max_gpus == 1` on line 23, so `--max-gpus 2` is accepted and silently uses every visible GPU; the help text and docs describe only the value 1."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "models.py lines 53-54 load any submitted Hub repository with `trust_remote_code=True` and without isolation or a pinned revision, so a stranger's model can run its own Python code on the evaluation host."}
+]

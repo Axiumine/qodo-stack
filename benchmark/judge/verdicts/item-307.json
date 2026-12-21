@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "ProfileAbout.vue line 10 passes `renderMarkdown(props.bio)` straight to `v-html` without `sanitizeHtml`, and marked keeps raw HTML, so a user's bio can run script for every visitor."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`bioHtml` is not sanitized before `v-html` on line 17, unlike `statusHtml` in ProfileStatus.vue, so event-handler HTML in a bio is stored XSS."}
+]

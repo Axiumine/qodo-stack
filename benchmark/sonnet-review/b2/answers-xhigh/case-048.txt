@@ -1,0 +1,36 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/chat/useChatMessages.ts
+      issue_header: |
+        Handler Leak
+      issue_content: |
+        `chatSocket.on(...)` returns an unsubscribe function, but the effect does not return it, so the handler is never removed. The handler is added to the shared `chatSocket` singleton and stays there after unmount or when `roomId` changes. If `ChatScreen` stays mounted and `roomId` changes from A to B, the old handler for A still fires. It keeps merging room A's live messages into the `messages` state that now shows room B. Remounting the screen also leaves duplicate handlers that call `setMessages` on unmounted components and keep their closures alive. The `on()` return value was added and tested in this PR, but the only caller ignores it.
+      start_line: 37
+      end_line: 37
+      existing_code: |
+        chatSocket.on((message) => {
+      improved_code: |
+        return chatSocket.on((message) => {
+    - relevant_file: |
+        src/chat/messages.ts
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `isChatMessage` accepts any string for `sentAt`, so a message with an unparseable timestamp passes validation. In `mergeMessages`, `Date.parse` then returns `NaN`, which is falsy, and the comparator falls back to comparing ids. Mixing such messages with valid ones gives an inconsistent, non-transitive ordering. This only happens if the server sends a malformed `sentAt`, but this PR adds the validator to guard against malformed payloads, so it should check the timestamp too.
+      start_line: 10
+      end_line: 10
+      existing_code: |
+        return FIELDS.every((field) => typeof record[field] === 'string')
+      improved_code: |
+        return (
+          FIELDS.every((field) => typeof record[field] === 'string') &&
+          !Number.isNaN(Date.parse(record.sentAt as string))
+        )
+  security_concerns: |
+    No
+```

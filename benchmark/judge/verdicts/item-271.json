@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "routes.py line 53 builds `target = directory / name` from the raw `file.filename` without `safe_child`, so `../8/evil.png` writes into another user's folder."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "The client file name goes straight into `directory / name`, where `..` parts or an absolute path leave the user folder, and `write_file` then writes the uploaded bytes there."}
+]

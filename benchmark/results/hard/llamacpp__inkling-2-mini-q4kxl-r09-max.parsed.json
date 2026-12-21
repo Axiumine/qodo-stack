@@ -1,0 +1,113 @@
+{
+ "cache-invalidation-bulk-path": null,
+ "clean-ci-quoted-shell": null,
+ "clean-cors-url-parse": null,
+ "clean-money-integer-cents": null,
+ "clean-python-list-materialised": null,
+ "clean-rn-hooks-refactor": null,
+ "clean-sort-whitelist": null,
+ "clean-ssrf-guarded-webhook": null,
+ "clean-upsert-membership": null,
+ "cors-regex-unanchored": null,
+ "cursor-equal-timestamps": null,
+ "dst-day-boundary": null,
+ "email-case-uniqueness": null,
+ "gha-github-script-injection": null,
+ "jwt-aud-includes-substring": null,
+ "money-cents-float": null,
+ "non-idempotent-payment-retry": null,
+ "order-by-injection": null,
+ "promise-all-partial-failure": null,
+ "python-generator-twice": null,
+ "rn-stale-effect-deps": null,
+ "shell-rsync-quoted-flags": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/deploy.sh\n",
+    "issue_header": "Broken rsync excludes\n",
+    "issue_content": "The single quotes inside EXCLUDES are literal characters, not shell quoting, so rsync receives patterns like 'node_modules' (with quotes) that match nothing. node_modules, .git and .env are therefore uploaded to the host — .env contains secrets. Use an array and expand it quoted.\n",
+    "start_line": 11,
+    "end_line": 11,
+    "existing_code": "EXCLUDES=\"--exclude 'node_modules' --exclude '.git' --exclude '.env'\"\n",
+    "improved_code": "EXCLUDES=(--exclude node_modules --exclude .git --exclude .env)\n"
+   },
+   {
+    "relevant_file": "scripts/deploy.sh\n",
+    "issue_header": "Unquoted EXCLUDES expansion\n",
+    "issue_content": "$EXCLUDES is expanded unquoted, so the words are split on spaces and the literal single quotes from the definition are passed to rsync as part of the pattern. Use \"${EXCLUDES[@]}\" so each argument is passed intact.\n",
+    "start_line": 30,
+    "end_line": 30,
+    "existing_code": "rsync -az --delete $EXCLUDES ./ \"$DEPLOY_HOST:$DEPLOY_PATH/\"\n",
+    "improved_code": "rsync -az --delete \"${EXCLUDES[@]}\" ./ \"$DEPLOY_HOST:$DEPLOY_PATH/\"\n"
+   },
+   {
+    "relevant_file": "scripts/deploy.sh\n",
+    "issue_header": "ssh command injection\n",
+    "issue_content": "DEPLOY_PATH is expanded locally inside the double-quoted ssh command, so a path containing $(...) or backticks is executed on the local machine, and a single quote in the path breaks the remote quoting, allowing arbitrary commands on the host. Shell-escape the path instead.\n",
+    "start_line": 35,
+    "end_line": 35,
+    "existing_code": "ssh \"$DEPLOY_HOST\" \"cd '$DEPLOY_PATH' && npm ci --omit=dev && pm2 reload app\"\n",
+    "improved_code": "ssh \"$DEPLOY_HOST\" \"cd -- $(printf '%q' \"$DEPLOY_PATH\") && npm ci --omit=dev && pm2 reload app\"\n"
+   },
+   {
+    "relevant_file": "scripts/deploy.sh\n",
+    "issue_header": "Unvalidated DEPLOY_PATH\n",
+    "issue_content": "-p \"\" or -p / sets DEPLOY_PATH to an empty or root path, and rsync then targets host:/ with --delete, deleting everything on the host root. Validate DEPLOY_PATH after parsing.\n",
+    "start_line": 51,
+    "end_line": 51,
+    "existing_code": "DEPLOY_HOST=\"$1\"\n",
+    "improved_code": "DEPLOY_HOST=\"$1\"\nif [[ -z \"$DEPLOY_PATH\" || \"$DEPLOY_PATH\" == \"/\" ]]; then\n  echo \"error: invalid DEPLOY_PATH '$DEPLOY_PATH'\" >&2\n  exit 2\nfi\n"
+   },
+   {
+    "relevant_file": "scripts/healthcheck.sh\n",
+    "issue_header": "Healthcheck timing mismatch\n",
+    "issue_content": "The docs say /health is polled for up to 30 seconds, but each attempt can take up to 5s (curl --max-time 5) plus a 3s sleep, so the worst case is ~80s. The loop also sleeps after the final failed attempt. Skip the sleep on the last attempt and fix the doc.\n",
+    "start_line": 18,
+    "end_line": 19,
+    "existing_code": "log_warn \"attempt $i/$ATTEMPTS: $HOST not ready, retrying in ${DELAY}s\"\nsleep \"$DELAY\"\n",
+    "improved_code": "log_warn \"attempt $i/$ATTEMPTS: $HOST not ready, retrying in ${DELAY}s\"\nif [[ $i -lt $ATTEMPTS ]]; then\n  sleep \"$DELAY\"\nfi\n"
+   }
+  ],
+  "security_concerns": "Sensitive information exposure: the rsync exclude patterns are broken (literal single quotes passed to rsync), so .env — and .git history — is uploaded to the host despite the docs claiming it is never copied.\n"
+ },
+ "ssrf-webhook-test": null,
+ "toctou-seat-limit": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/invitations/accept.ts\n",
+    "issue_header": "Race Condition\n",
+    "issue_content": "The seat check (countMembers) and the membership INSERT are not atomic. Two concurrent accepts for the last seat both read seatsUsed below the limit, both pass the check, and both insert, exceeding the plan's seat limit. The check-then-act needs to happen inside a transaction with a lock on the organization row (or an equivalent serialized guard).\n",
+    "start_line": 30,
+    "end_line": 41
+   },
+   {
+    "relevant_file": "src/invitations/accept.ts\n",
+    "issue_header": "Unguarded Org Lookup\n",
+    "issue_content": "orgs[0] is dereferenced without checking it exists, so a missing organization row throws a TypeError (500). Separately, orgs[0].plan is untyped (any), so an unknown plan value makes seatLimitFor return undefined; seatsUsed >= undefined is false, silently disabling the seat limit for that org.\n",
+    "start_line": 28,
+    "end_line": 29,
+    "existing_code": "const { rows: orgs } = await db.query('SELECT plan FROM organizations WHERE id = $1', [invite.orgId])\nconst seatLimit = seatLimitFor(orgs[0].plan)\n",
+    "improved_code": "const { rows: orgs } = await db.query('SELECT plan FROM organizations WHERE id = $1', [invite.orgId])\nif (!orgs[0]) throw new InvitationError('invalid')\nconst seatLimit = seatLimitFor(orgs[0].plan)\nif (seatLimit === undefined) throw new InvitationError('invalid')\n"
+   },
+   {
+    "relevant_file": "src/invitations/accept.ts\n",
+    "issue_header": "Non-Atomic Insert\n",
+    "issue_content": "The membership INSERT and markAccepted are separate statements. If markAccepted fails after the INSERT succeeds, the invitation stays pending while the membership row exists; a retry then inserts a duplicate membership. The two writes should be in one transaction.\n",
+    "start_line": 36,
+    "end_line": 41
+   },
+   {
+    "relevant_file": "src/invitations/accept.ts\n",
+    "issue_header": "Duplicate Membership\n",
+    "issue_content": "There is no check that the user is not already a member of the org before the raw INSERT. Re-accepting an invitation (e.g. after a partial failure) or inviting an existing member creates a duplicate membership row, inflating seatsUsed and bypassing the limit accounting.\n",
+    "start_line": 36,
+    "end_line": 40
+   }
+  ],
+  "security_concerns": "No\n"
+ }
+}

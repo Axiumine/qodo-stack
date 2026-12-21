@@ -1,0 +1,51 @@
+== cache-key-missing-tenant
+EXTRA [src/reports/summary.ts
+] Possible Bug
+: A cache hit returns `JSON.parse(hit)` while a cache miss returns the raw value from `db.query`. If the driver returns a result object rather than a plain array (e.g. node-postgres `Result` with `rows`/`rowCount`), `JSON.stringify(rows)` stores only a partial representation, so callers receive a different shape depending on whether the cache was warm. Normalize what is cached and what is returned (e.g. cache and return `rows.rows`).
+EXTRA [src/reports/summary.ts
+] Availability
+: Redis is now a hard dependency of this function. If Redis is unreachable or times out, `redis.get` rejects and the request fails even though the database query would have succeeded; the same applies to the `redis.set` call, which rejects after the data was already fetched. Wrap the cache reads/writes so a cache outage degrades to a direct DB read instead of an error.
+
+== jwt-expiry-units
+EXTRA [src/auth/verify.ts
+] Unbounded Cache
+: The module-level `Map` only ever grows: entries are added on every successful verification and never deleted, even after they expire. In a long-running service that sees many distinct tokens (one per user/session, or per request if the token contains a nonce/`jti`), this leaks memory indefinitely. Bound the cache (e.g. an LRU with a max size) or evict expired entries periodically.
+
+== missing-await-authz
+EXTRA [src/documents/permissions.ts
+] Null Check
+: The share lookup result is compared strictly against `null`. If `findShare` returns `undefined` for a missing row (a common result for query helpers that return the first row or `undefined` when nothing matches), `undefined !== null` evaluates to true and access is granted to users with no share at all. Using a truthiness check makes the result independent of the repository's "not found" sentinel.
+
+== pagination-off-by-one
+EXTRA [src/users/list.ts
+] Missing Validation
+: `page` and `limit` are passed straight into the query. A negative `page` (or a non-integer such as `0.5`) produces a negative/fractional OFFSET, which Postgres rejects with an error at runtime rather than being handled by the caller. Clamping the values before building the offset avoids that failure mode.
+
+== path-traversal
+EXTRA [src/files/read.ts
+] Missing Name Param
+: `String(req.query.name)` turns an absent `name` into the literal string `"undefined"` and turns `?name=a&name=b` into `"a,b"`. Both previously failed the allowlist and returned 404; now they pass the `/srv` check and reach `readFile`, which rejects with ENOENT. Since `serve` is async and the rejection is not caught, Express 4 will not handle it, so the request hangs (or crashes the process if `unhandledRejection` is fatal).
+
+== rm-empty-variable
+EXTRA [scripts/clean.sh
+] Unquoted Path
+: `$BUILD_DIR` is unquoted in the `rm` call, so a build directory containing spaces is split into multiple arguments. For example, with `BUILD_DIR="/tmp/my build"` the command becomes `rm -rf /tmp/my/* build/*`, deleting `/tmp/my/*` (and possibly a stray `build` directory) rather than the intended target. Quote the expansion and add `--` to protect against paths starting with `-`.
+EXTRA [scripts/clean.sh
+] Hidden Files
+: The `*` glob does not match dotfiles, so hidden entries such as `.cache`, `.gradle` or `.ccache` survive the clean step. If the build directory relies on hidden state, the "cleaned" build is only partially reset and a subsequent build may reuse stale artifacts.
+
+== swallowed-error-reports-success
+EXTRA [app/backup.py
+] Swallowed Error
+: The bare `except Exception` combined with `log.debug` means any failure is recorded only at DEBUG level, which is normally filtered out in production, and the function unconditionally returns `True`. A backup that never ran is indistinguishable from a successful one in both logs and the return value. Log at warning/exception level and propagate the failure (or return `False`) so callers can react.
+EXTRA [app/backup.py
+] Data Loss
+: `open(target, "wb")` truncates the destination before `pg_dump` runs. If `pg_dump` fails partway through (or fails immediately), the previously good backup at `target` is already destroyed and is replaced by an empty or partial file. Writing to a temporary file and renaming on success preserves the last good backup. Note this requires importing `os`.
+
+== workflow-pwn-request
+EXTRA [.github/workflows/preview.yml
+] Write Token Scope
+: `contents: write` is set at the workflow level, so the job that runs untrusted PR code on the self-hosted runner gets a write token for the base repository; a malicious PR could push commits or otherwise modify repo contents during the build. If only the deploy step needs write access, keep the workflow at `contents: read` and grant `contents: write` on the job (or a separate trusted deploy job) that actually pushes.
+EXTRA [.github/workflows/preview.yml
+] Trigger Scope
+: `pull_request_target` fires on many more activity types than `pull_request` (labeled, unlabeled, milestone changes, ready_for_review, and others), so simply adding or removing a label now triggers a full build that again exposes the deploy token to PR code. If only new or updated code should be built, restrict the activity types.

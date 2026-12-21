@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The remark itself says the `shlex.quote` paths on export.py line 50 are safe, and a service host without a `gzip` binary is speculation that the PR does not support."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "A rebuild is not a safe fallback here: `staging_dir` and `publish` write to the same CACHE_DIR, so a folder that `lookup` cannot read would fail the request anyway."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`write_report_csv` line 43 adds `amount_cents` of all rows while each row has its own `currency`, so the logged total is meaningless for mixed currencies; only a log line uses it."}
+]

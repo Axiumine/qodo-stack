@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "created_at is typed as a string from the API and nothing in the diff shows an empty or malformed timestamp, so the RangeError case is speculation."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "The thread getter (line 45) maps to new objects on each re-evaluation, so every CommentItem gets a new prop and re-runs marked and DOMPurify, a performance cost on long threads."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "The crash needs an invalid created_at, which the RawComment contract and the shown code give no reason to expect."}
+]

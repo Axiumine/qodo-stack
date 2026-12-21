@@ -1,0 +1,33 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/chat/useChatMessages.ts
+      issue_header: |
+        Handler Leak
+      issue_content: |
+        The effect calls `chatSocket.on(...)` but discards the returned unsubscribe function and has no cleanup. `chatSocket` is a shared singleton, so every `roomId` change and every unmount leaves the old handler registered. After switching from room A to room B, the room A handler still runs for room A messages and calls `setMessages`. Those messages are merged into the room B list, so the user sees messages from the wrong room. After unmount, the handlers keep calling the state setter, and they accumulate across mounts.
+      start_line: 36
+      end_line: 42
+      existing_code: |
+        useEffect(() => {
+          chatSocket.on((message) => {
+            if (message.roomId === roomId) {
+              setMessages((previous) => mergeMessages(previous, [message]))
+            }
+          })
+        }, [roomId])
+      improved_code: |
+        useEffect(() => {
+          return chatSocket.on((message) => {
+            if (message.roomId === roomId) {
+              setMessages((previous) => mergeMessages(previous, [message]))
+            }
+          })
+        }, [roomId])
+  security_concerns: |
+    No
+```

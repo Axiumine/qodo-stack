@@ -1,0 +1,6 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "The .render- directory made at render.py line 69 is removed only in finally, so a SIGKILL during a render leaves it in the archive, a small disk leak."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "A missing binary or an unwritable archive is a permanent configuration error, so failing the task at once with the original error is better than three useless retries."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "render_invoice_pdf.delay at tasks.py line 32 runs after mailer.send without a guard, so a broker outage at that moment fails the mail task and the PDF is never rendered."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "VOLUME only declares the mount point, and how the deployment mounts /srv/invoices is not shown, so the data loss is an assumption."}
+]

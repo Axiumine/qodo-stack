@@ -1,0 +1,33 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        app/settings.py
+      issue_header: |
+        Signature Bypass
+      issue_content: |
+        `bool(os.environ.get("WEBHOOK_SKIP_SIGNATURE", "false"))` is always `True` for any non-empty string, including the default `"false"`. `SKIP_SIGNATURE` is therefore `True` unless the variable is set to an empty string. `signature.verify` returns early when it is set, so by default every webhook is accepted without any signature check. The new HMAC and replay protection is disabled in production. The tests do not catch this because they monkeypatch `SKIP_SIGNATURE` to `False`.
+      start_line: 8
+      end_line: 8
+      existing_code: |
+        SKIP_SIGNATURE = bool(os.environ.get("WEBHOOK_SKIP_SIGNATURE", "false"))
+      improved_code: |
+        SKIP_SIGNATURE = os.environ.get("WEBHOOK_SKIP_SIGNATURE", "false").strip().lower() in ("1", "true", "yes", "on")
+    - relevant_file: |
+        app/intake.py
+      issue_header: |
+        Unsanitized Log Input
+      issue_content: |
+        `delivery_id` comes straight from the client-supplied `x-delivery-id` header and is written to the log. A sender with a valid signature can embed newlines or control characters in it and forge log entries. It is also unbounded in length. Low severity, because it needs a validly signed request.
+      start_line: 33
+      end_line: 33
+      existing_code: |
+        log.info("accepted webhook %s for %s", delivery_id, receiver)
+      improved_code: |
+        log.info("accepted webhook %r for %s", delivery_id[:128], receiver)
+  security_concerns: |
+    Authentication bypass: `SKIP_SIGNATURE` in `app/settings.py` is computed with `bool()` on a string, so it is `True` by default and signature verification is skipped for all webhooks unless the variable is set to an empty string. Unauthenticated callers can enqueue arbitrary bodies to any known receiver.
+```

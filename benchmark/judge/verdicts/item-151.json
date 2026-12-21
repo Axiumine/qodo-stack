@@ -1,0 +1,10 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "plans.py line 58 uses `or DEFAULT_TRIAL_DAYS`, so an explicit trial_days of 0 becomes 14 although the docstring says 0 bills right away."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "payload.get(\"trial_days\") or DEFAULT_TRIAL_DAYS replaces the documented valid value 0 with 14."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "Line 58 treats 0 as falsy and gives a 14-day trial instead of immediate billing as documented."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "parse_start_request only admits plan ids in PLANS, so PLANS[plan_id] fails only if a plan is removed in a future release or a row is inserted by hand, neither of which the diff shows."},
+{"id": "R05", "verdict": "REAL_MINOR", "reason": "raise_for_status at line 44 raises HTTPStatusError for other 4xx, which nothing handles, so the row stays active and renew_due re-dispatches it every 10 minutes."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "The `or` at line 58 turns an explicit 0 into the 14-day default, contradicting the documented meaning of 0."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "Unhandled 4xx from line 44 leaves the subscription active and past due, so renew_due re-enqueues it forever and enough such rows could fill the ORDER BY ... LIMIT batch."},
+{"id": "R08", "verdict": "REAL_BUG", "reason": "trial_days 0 is falsy at line 58 and is replaced by 14, pushing the anchor and first charge two weeks out."}
+]

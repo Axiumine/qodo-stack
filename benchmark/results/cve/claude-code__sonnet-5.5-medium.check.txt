@@ -1,0 +1,136 @@
+== clean-cve-2025-64712-unstructured-msg-filename
+EXTRA [scripts/sync_fork.sh
+] Remote Deletion
+: If the repository already has a remote named `fork` (a common name), the script silently overwrites its URL with `set-url` and then deletes it with `git remote remove fork`, losing the user's remote configuration and its tracking refs. Separately, if the fetch or checkout fails (e.g. the local branch already exists), `set -e` exits before cleanup and leaves the remote modified. Fetching directly from the URL avoids both problems.
+EXTRA [unstructured/partition/msg.py
+] Incomplete Sanitization
+: The comment says null bytes and other control characters are removed, but only `\0` is stripped. An MSG attachment whose name contains newlines, carriage returns, escape sequences or other control characters keeps them in the returned filename, which can break file creation on some platforms or inject content into logs and metadata.
+
+== revert-cve-2026-33943-happy-dom-export-names
+EXTRA [packages/happy-dom/src/module/ECMAScriptModuleCompiler.ts
+] Invalid Output
+: With the identifier check removed, any non-empty part of an `export { ... }` list is emitted as code. If the list contains a `//` line comment (and `removeMultilineComments` strips only block comments, as its name suggests), the comment stays attached to the next name. For `a, // note` followed by `b` on the next line, the generated `exports['...']` key contains a raw newline, which is a syntax error for the whole module. Previously that entry was only skipped. Stripping line comments before splitting fixes this without restoring the ASCII-only check.
+EXTRA [packages/happy-dom/src/nodes/html-element/HTMLElementUtility.ts
+] Shadow DOM
+: `isInert` stops at a shadow root, because the root has no `getAttribute` and no parent node. An element inside the shadow tree of an `inert` host, or of a host with an `inert` ancestor, can therefore still be focused. The walk should continue from the shadow root to its `host`.
+MISSED Happy DOM ECMAScriptModuleCompiler: unsanitized export names are interpolated as executable code
+
+== revert-cve-2026-59891-sigstore-oci-credentials
+EXTRA [packages/core/src/asn1/parse.ts
+] Denial of Service
+: The `BigInt` accumulator in `parseOID` has no size limit. A crafted OID with a very long run of continuation bytes (high bit set) makes every shift copy an ever-growing number, so the cost is quadratic in the input length. If OIDs come from untrusted DER, a large input can block the thread. Reject arcs above a sane bit length.
+
+== revert-cve-2026-84364-hono-parsebody-nesting
+EXTRA [src/helper/accepts/accepts.ts
+] Excluded Types
+: `q=0` means the client refuses a value, but these entries are still matched. A header like `text/*;q=0` now selects a supported `text/...` type. With `text/html;q=0, text/*`, the wildcard can also return `text/html` even though it was explicitly refused.
+
+== revert-cve-2025-69662-geopandas-postgis-sqli
+EXTRA [geopandas/geodataframe.py
+] Subclass Lost
+: After `del frame[col]`, the class is unconditionally set to `GeoDataFrame`. If `frame` is an instance of a `GeoDataFrame` subclass, calling `set_geometry` with `drop=True` on this path turns it into a plain `GeoDataFrame`, losing the subclass's methods and behavior.
+EXTRA [geopandas/geodataframe.py
+] Unintended Downcast
+: `__delitem__` downcasts to `DataFrame` whenever no geometry-dtype column remains after the deletion, even if there was none before it. For a `GeoDataFrame` that has no geometry column yet, deleting any ordinary column silently turns it into a `DataFrame`, although no geometry was removed.
+
+== revert-cve-2026-92692-sulu-smartcontent-sql2
+EXTRA [src/Sulu/Component/Content/SmartContent/QueryBuilder.php
+] SQL Injection
+: `$category` is now concatenated into the query without the `(int)` cast. A crafted category value, for example from a request-driven category filter, can inject extra JCR-SQL2 conditions, and a non-numeric value breaks the query.
+EXTRA [src/Sulu/Component/Content/SmartContent/QueryBuilder.php
+] SQL Injection
+: `$targetGroupId` is now appended to the query without the `(int)` cast. If the target group value can be influenced by the client or is not strictly numeric, it can alter the query condition or make the query invalid.
+EXTRA [src/Sulu/Bundle/SecurityBundle/SingleSignOn/SingleSignOnLoginSuccessSubscriber.php
+] Wrong Redirect
+: `getPathInfo()` excludes the base URL. When the application is served from a subdirectory or through a front controller path (e.g. `/subdir/admin/` or `/index.php/admin/`), the redirect after SSO login drops that prefix and sends the user to the wrong URL.
+
+== clean-cve-2026-73569-fast-xml-parser-doctype
+EXTRA [.github/workflows/publish.yml
+] Version Mismatch
+: Nothing checks that the pushed `v*` tag matches the version in `package.json`. If a tag such as `v5.1.0` is pushed without bumping the file, and the file's version is still unpublished, npm publishes that other version while the GitHub release is labeled `v5.1.0`. A published npm version cannot be reused, so this is hard to undo.
+
+== revert-cve-2025-55303-astro-remote-path
+EXTRA [packages/astro/src/vite-plugin-astro-server/plugin.ts
+] Cache Invalidation
+: The version check reads `config.version`, but the version is now written to `config.workspace.version`. For every config this code writes, `config.version` is `undefined`, so the cache is always treated as outdated. Each request to this endpoint rewrites the file with a new `uuid`, so the workspace identity never stays stable.
+
+== clean-cve-2026-5366-prefect-commit-sha
+EXTRA [src/prefect/runner/storage.py
+] Validation Gap
+: `$` in `re.match` also matches just before a trailing newline, so a `commit_sha` such as `"abc123\n"` (e.g. read from a file or command output) passes this check. The newline is then stored in `self._commit_sha` and handed to later Git commands, instead of being rejected here. `re.fullmatch` closes the gap.
+
+== clean-cve-2026-63671-nuxt-mdc-sanitizer
+EXTRA [src/runtime/parser/utils/props.ts
+] Incomplete Sanitization
+: The new check matches `xlinkhref` but not the literal `xlink:href` spelling, which lowercasing leaves unchanged. If a prop reaches `validateProp` under that name (for example, written directly as an attribute in MDC syntax rather than normalized to `xLinkHref`), a `javascript:` URL is accepted without validation.
+
+== clean-cve-2025-47271-ozi-publish-env
+EXTRA [action.yml
+] Literal Variables
+: `--title` and `--body` are single-quoted, so bash does not expand the new environment variables. Every created PR gets the literal title `Merge $REF_NAME into $HEAD_BRANCH` and the literal body `$PR_BODY`, and the `pull-request-body` input is lost. Use double quotes; expanded variable values are not re-evaluated as shell code.
+
+== revert-cve-2025-54416-branch-names-eval
+EXTRA [.github/workflows/test.yml
+] Script Injection
+: The action now writes unescaped ref names to its outputs, and these `${{ }}` expressions paste them into the shell script before bash parses it. A PR branch named like `x$(id)` would execute on the runner. The same applies to the "Show output with replaced slashes" step and the earlier output-printing step. Pass the outputs through `env` in all of them.
+
+== revert-cve-2026-23744-mcpjam-bind-all
+EXTRA [client/src/stores/traffic-log-store.ts
+] Lost Reconnect
+: Any SSE error, including a brief network drop or server restart, closes the shared `EventSource`, which disables its built-in reconnection. Mounted `LoggerView` components only subscribe once on mount, so they stop receiving RPC traffic until something subscribes again. Leave transient errors to the browser and discard the connection only when it is already `CLOSED`. Note that reconnecting with `replay=3` may repeat a few entries.
+EXTRA [client/src/stores/traffic-log-store.ts
+] Subscriber Count
+: `onerror` resets `sseSubscriberCount` to 0, but the earlier subscribers still hold their unsubscribe functions. If a new subscriber then opens a fresh connection and an old one unmounts, the count drops to 0 and closes the stream the new subscriber is still using. Do not reset the count on error, so each subscribe stays paired with its own unsubscribe.
+
+== revert-cve-2023-47637-pimcore-multiselect-sqli
+EXTRA [lib/Navigation/Page.php
+] Uninitialized Property
+: `$_defaultPageType` is a typed static `string` with no default, and this PR removes `setDefaultPageType()`. Unless something else assigns it, calling `factory()` without a `type` option reads an uninitialized property and throws an `Error`. `isset()` handles the unset state safely.
+EXTRA [lib/Navigation/Page.php
+] BC Break
+: The public static methods `setDefaultPageType()` and `getDefaultPageType()` are removed outright, while only the property is marked deprecated for Pimcore 12. Any code still calling them will fail with an undefined method error, and there is no longer a public way to configure the default type. They were marked `@internal`, so this affects only code that relied on them anyway.
+
+== revert-cve-2026-102275-pyjwt-okp-keypair
+EXTRA [jwt/jwks_client.py
+] Lock Contention
+: `_client_lock` is held across the whole lookup, including the network fetches. While one thread is fetching (for example, a forced refresh for an unknown `kid` against a slow endpoint, up to `timeout`), all other `get_signing_key` calls on this client block, even those whose `kid` is already in a valid cached JWK Set. Consider serving cache hits without the lock and locking only around refreshes.
+EXTRA [jwt/jwks_client.py
+] Unthrottled Refresh
+: The cooldown starts only after a successful fetch. If the JWKS endpoint is failing or timing out and the last success is older than `cooldown_duration`, every token with an unknown `kid` triggers another forced fetch. These attempts run one after another under `_client_lock`, so attacker-supplied `kid` values can keep hammering the endpoint and stall legitimate lookups. Track the time of the last refresh attempt, including failed ones, for the cooldown.
+
+== revert-cve-2024-48908-lychee-action-version-input
+EXTRA [entrypoint.sh
+] Breaking Change
+: The exit code is no longer exported as `lychee_exit_code` to `GITHUB_ENV`; it is only written as the `exit_code` step output. Existing user workflows that check `env.lychee_exit_code` in later steps will silently get an empty value, so their conditions can stop triggering. Keep the environment export alongside the new output unless this break is intended.
+
+== revert-cve-2025-27520-bentoml-pickle
+EXTRA [src/_bentoml_impl/server/app.py
+] Behavior Change
+: The local self-proxy no longer passes `media_type="application/json"`, while the `BENTOCLOUD_DEPLOYMENT_URL` branch still does. Local `to_async`/`to_sync` and self-proxy calls now use `RemoteProxy`'s default serialization. If that default is pickle, these calls behave differently from deployed ones and depend on the server accepting pickle payloads.
+EXTRA [src/_bentoml_impl/serde.py
+] Unhandled Exception
+: An uploaded part for a non-file field is now read as `bytes` and passed to `json.loads`. If the content is not decodable text (for example, a binary file sent to such a field), `json.loads` raises `UnicodeDecodeError`, which `except json.JSONDecodeError` does not catch. The request then fails during parsing instead of passing the raw value on to validation.
+
+== revert-cve-2025-45346-bacula-web-filename-sqli
+EXTRA [application/Table/JobFileTable.php
+] SQL Injection
+: The branch for newer catalogs has the same problem: `$filename` is concatenated into the SQL instead of being bound. This allows injection through the file search, and names containing `'` break the query.
+EXTRA [application/Controller/VolumesController.php
+] Expiry Display
+: A `Full` or `Used` volume whose retention has already elapsed is not handled. The text always says "in N day(s)": with Carbon 2, `diffInDays` returns an absolute value, so an expired volume looks like it expires in the future; with Carbon 3, it shows a negative count.
+
+== clean-cve-2024-56410-phpspreadsheet-html-writer
+EXTRA [src/PhpSpreadsheet/Writer/Html.php
+] XSS Bypass
+: The scheme check strips only leading `\s` characters, but browsers also ignore leading C0 control characters in an `href`. A hyperlink such as `"\x01javascript:alert(1)"` does not match the scheme regex, so `$parseScheme` is 0 and it is written as a clickable link. `htmlspecialchars` does not remove the control character. Strip control characters as well as whitespace before checking the scheme.
+
+== revert-cve-2026-25878-frosh-adminer-no-auth
+NEAR bug 'FroshAdminer Adminer UI is accessible without admin session': authentication bypass
+ `index()` no longer checks `$_session['frosh_adminer_authenticated']`, and the login method no longer sets it. the route has `auth_required` set to `false`, so anyone who knows the administration path can request `/adminer` and run adminer without logging in to the administration. with `adminerloginpasswordless` enabled, such a visitor may be able to open database connections, for example to a server that accepts an empty password. restore both the session flag in the login method and the check in `index()` (including `session_name('adminer_sid')` and `session_start()` before it), returning 403 when the flag is missing.
+MISSED FroshAdminer Adminer UI is accessible without admin session
+SECURITY SECTION: Authentication bypass: the only visible access check on the Adminer route was removed, while the route is declared with `auth_required => false`. Unauthenticated visitors can now reach the database administration tool, which also has the `AdminerLoginPasswordLess` plugin enabled.
+
+== revert-cve-2026-114616-authlib-empty-hmac-key
+EXTRA [authlib/oauth2/rfc9101/authorization_server.py
+] Wrong Reference
+: The docstring sends users to `authlib.oidc.core.JWTAuthenticationRequest`, but the class this PR exports is `OpenIDJWTAuthenticationRequest`. This matters because the base class no longer enforces `require_request_uri_registration`. An existing server with that flag set and a permissive `validate_request_uri` override silently loses the registration check unless it switches to the correct class.

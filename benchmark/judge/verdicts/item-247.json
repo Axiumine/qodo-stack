@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The message says 'latest from {actor}', so when the newest actor has no name the fallback to 'someone' on digest.ts line 25 is the correct text; naming an older commenter would be wrong."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "format.ts line 85 formats numbers with the requested `locale` although `lookup` may return the English fallback message, so a fallback text gets foreign number formatting; every current key is translated, so the effect is only latent."}
+]

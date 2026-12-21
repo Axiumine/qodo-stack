@@ -1,0 +1,47 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_MINOR",
+  "reason": "snapshot_from_json only rejects extra keys (line 36) then reads data['shop_id']/data['created_at'] directly, so a JSON backup missing them raises KeyError instead of ValueError."
+ },
+ {
+  "id": "R02",
+  "verdict": "REAL_MINOR",
+  "reason": "snapshot_from_json only rejects extra keys (line 36) then reads data['shop_id']/data['created_at'] directly, so a JSON backup missing them raises KeyError instead of ValueError."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_MINOR",
+  "reason": "snapshot_from_json only rejects extra keys (line 36) then reads data['shop_id']/data['created_at'] directly, so a JSON backup missing them raises KeyError instead of ValueError."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_MINOR",
+  "reason": "Envelope has only a format version and one current key, so rotating the key makes all older sealed backups fail unseal; a real design gap but not a defect for the PR's current behaviour."
+ },
+ {
+  "id": "R05",
+  "verdict": "NOT_A_BUG",
+  "reason": "unseal recomputes the tag through the same _tag(purpose, data) at line 45, which includes the b'\\x00' separator, so there is no mismatch."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_MINOR",
+  "reason": "snapshot_from_json only rejects extra keys (line 36) then reads data['shop_id']/data['created_at'] directly, so a JSON backup missing them raises KeyError instead of ValueError."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_MINOR",
+  "reason": "A truthy scalar YAML (e.g. 42) skips 'or {}' and set(data) at line 28 raises TypeError instead of ValueError; real but only for a malformed config file."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_MINOR",
+  "reason": "A top-level scalar or list of mappings makes set(data) raise TypeError, an opaque error instead of the ValueError the function otherwise raises; only for malformed config."
+ },
+ {
+  "id": "R09",
+  "verdict": "NOT_A_BUG",
+  "reason": "Lines 37-46 are outside the try block (lines 33-36), so KeyError is not converted to TamperedError; the data is also sealed by this service, and views.py catches KeyError anyway."
+ }
+]

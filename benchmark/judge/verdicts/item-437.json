@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The query at repository.ts lines 64-67 reads the slug of the project being restored, which is by definition the same slug as the conflicting live project."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The old code matched the constraint name `projects_tenant_id_slug_key`, so it exists, and a migration should fail loudly if the schema differs."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "The new index covers only rows with `deleted_at IS NULL`, and the old index on (tenant_id, slug) is dropped at line 7, so the list of deleted projects loses its index support."}
+]

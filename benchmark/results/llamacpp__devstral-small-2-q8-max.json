@@ -1,0 +1,259 @@
+{
+ "label": "llamacpp__devstral-small-2-q8-max",
+ "model": "local",
+ "extra": {},
+ "cases": {
+  "async-foreach-transaction": {
+   "seconds": 51.04,
+   "first_token_seconds": 3.17,
+   "prompt_tokens": 1950,
+   "completion_tokens": 325,
+   "prefill_tok_s": 615.4,
+   "decode_tok_s": 6.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/orders/fulfil.ts\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The `forEach` method is used to iterate over `order.lines`, but it does not wait for the asynchronous operations inside the loop to complete. This can lead to race conditions where the stock updates and stock moves are not properly synchronized, potentially causing data inconsistencies.\n      start_line: 6\n      end_line: 9\n      existing_code: |\n        order.lines.forEach(async (line) => {\n          await tx.query('UPDATE stock SET qty = qty - $1 WHERE sku = $2', [line.qty, line.sku])\n          await tx.query('INSERT INTO stock_moves (sku, qty, order_id) VALUES ($1, $2, $3)', [line.sku, -line.qty, order.id])\n        })\n      improved_code: |\n        for (const line of order.lines) {\n          await tx.query('UPDATE stock SET qty = qty - $1 WHERE sku = $2', [line.qty, line.sku])\n          await tx.query('INSERT INTO stock_moves (sku, qty, order_id) VALUES ($1, $2, $3)', [line.sku, -line.qty, order.id])\n        }\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 0
+  },
+  "cache-key-missing-tenant": {
+   "seconds": 66.36,
+   "first_token_seconds": 0.51,
+   "prompt_tokens": 1853,
+   "completion_tokens": 447,
+   "prefill_tok_s": 3654.0,
+   "decode_tok_s": 6.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/reports/summary.ts\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The code does not handle the case where `redis.get(key)` returns `null` or when `JSON.parse(hit)` fails due to invalid JSON. This could lead to runtime errors or unexpected behavior.\n      start_line: 6\n      end_line: 9\n      existing_code: |\n        const hit = await redis.get(key)\n        if (hit) {\n          return JSON.parse(hit)\n        }\n      improved_code: |\n        const hit = await redis.get(key)\n        if (hit) {\n          try {\n            return JSON.parse(hit)\n          } catch (e) {\n            console.error('Failed to parse cached data:', e)\n          }\n        }\n    - relevant_file: |\n        src/reports/summary.ts\n      issue_header: |\n        Security Concern\n      issue_content: |\n        The code directly uses `tenantId` and `month` in the Redis key and SQL query without validation or sanitization, which could lead to injection attacks or unintended data exposure if these inputs are not trusted.\n      start_line: 5\n      end_line: 14\n      existing_code: |\n        const key = `summary:${month}`\n        const hit = await redis.get(key)\n        if (hit) {\n          return JSON.parse(hit)\n        }\n        const rows = await db.query(\n          'SELECT category, sum(amount) AS total FROM invoices WHERE tenant_id = $1 AND month = $2 GROUP BY category',\n          [tenantId, month],\n        )\n        await redis.set(key, JSON.stringify(rows), 'EX', 3600)\n        return rows\n  security_concerns: |\n    The code does not validate or sanitize `tenantId` and `month` before using them in the Redis key and SQL query, which could lead to injection attacks or unintended data exposure.\n```",
+   "reasoning_chars": 0
+  },
+  "clean-extract-function": {
+   "seconds": 7.75,
+   "first_token_seconds": 0.52,
+   "prompt_tokens": 1860,
+   "completion_tokens": 50,
+   "prefill_tok_s": 3590.3,
+   "decode_tok_s": 6.9,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 1\n  relevant_tests: |\n    No\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 0
+  },
+  "clean-logging": {
+   "seconds": 7.68,
+   "first_token_seconds": 0.52,
+   "prompt_tokens": 1838,
+   "completion_tokens": 50,
+   "prefill_tok_s": 3551.4,
+   "decode_tok_s": 7.0,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 0
+  },
+  "clean-parallel-reads": {
+   "seconds": 7.77,
+   "first_token_seconds": 0.52,
+   "prompt_tokens": 1843,
+   "completion_tokens": 50,
+   "prefill_tok_s": 3544.1,
+   "decode_tok_s": 6.9,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 1\n  relevant_tests: |\n    No\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 0
+  },
+  "jwt-expiry-units": {
+   "seconds": 45.4,
+   "first_token_seconds": 0.56,
+   "prompt_tokens": 1898,
+   "completion_tokens": 305,
+   "prefill_tok_s": 3417.1,
+   "decode_tok_s": 6.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/auth/verify.ts\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The caching mechanism does not handle token expiration correctly. If a token is expired but still in the cache, it will be returned instead of verifying it again. This could lead to authentication failures or security issues if an expired token is used.\n      start_line: 11\n      end_line: 18\n      existing_code: |\n        export function verify(token: string): Claims {\n          const cached = cache.get(token)\n          if (cached && cached.exp > Date.now()) {\n            return cached\n          }\n          const claims = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] }) as Claims\n          cache.set(token, claims)\n          return claims\n        }\n      improved_code: |\n        export function verify(token: string): Claims {\n          const cached = cache.get(token)\n          if (cached && cached.exp > Date.now()) {\n            return cached\n          }\n          cache.delete(token)\n          const claims = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] }) as Claims\n          cache.set(token, claims)\n          return claims\n        }\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 0
+  },
+  "large-mixed": {
+   "seconds": 80.4,
+   "first_token_seconds": 2.59,
+   "prompt_tokens": 3477,
+   "completion_tokens": 520,
+   "prefill_tok_s": 1343.8,
+   "decode_tok_s": 6.7,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/billing/charge.ts\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The `release()` function is called before the `gateway.charge()` promise is resolved. This can lead to the lock being released prematurely, potentially causing race conditions or inconsistent state if the charge operation fails or takes longer than expected.\n      start_line: 11\n      end_line: 11\n      existing_code: |\n        const receipt = await gateway.charge(accountId, cents)\n        release()\n        return receipt\n      improved_code: |\n        const receipt = await gateway.charge(accountId, cents)\n        await release()\n        return receipt\n    - relevant_file: |\n        src/http/client.ts\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The `retries` option is set to `options.retries || 3`, which means if `retries` is explicitly set to `0`, it will default to `3`. This contradicts the comment that states `0 disables retries`. The logic should use the nullish coalescing operator (`??`) to respect explicit `0` values.\n      start_line: 8\n      end_line: 8\n      existing_code: |\n        const retries = options.retries || 3\n      improved_code: |\n        const retries = options.retries ?? 3\n    - relevant_file: |\n        src/jobs/cleanup.ts\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The SQL query uses `OR` without parentheses, which may lead to incorrect filtering. The condition `expires_at < now() OR revoked_at IS NOT NULL` will match sessions where either condition is true, but the original intent might have been to match sessions where both conditions are true (i.e., `expires_at < now() AND revoked_at IS NOT NULL`). Clarify the logic to ensure it matches the intended behavior.\n      start_line: 7\n      end_line: 8\n      existing_code: |\n        AND expires_at < now()\n        OR revoked_at IS NOT NULL\n      improved_code: |\n        AND (expires_at < now() OR revoked_at IS NOT NULL)\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 0
+  },
+  "late-binding-closure": {
+   "seconds": 33.4,
+   "first_token_seconds": 0.62,
+   "prompt_tokens": 1801,
+   "completion_tokens": 223,
+   "prefill_tok_s": 2926.2,
+   "decode_tok_s": 6.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        app/scheduler.py\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The change from `queue.run_now(sync_tenant, tenant)` to `queue.every_hour(lambda: sync_tenant(tenant))` may introduce a bug if the `queue.every_hour` method does not properly handle the tenant parameter. If `queue.every_hour` expects a different signature or does not pass the tenant correctly, the `sync_tenant` function may not receive the tenant argument, leading to a potential `TypeError` or incorrect behavior.\n      start_line: 6\n      end_line: 6\n      existing_code: |\n        queue.every_hour(lambda: sync_tenant(tenant))\n      improved_code: |\n        queue.every_hour(lambda t=tenant: sync_tenant(t))\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 0
+  },
+  "lock-not-released": {
+   "seconds": 48.15,
+   "first_token_seconds": 0.51,
+   "prompt_tokens": 1895,
+   "completion_tokens": 324,
+   "prefill_tok_s": 3681.7,
+   "decode_tok_s": 6.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/billing/charge.ts\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The new code does not handle the case where `gateway.charge` throws an error. If `gateway.charge` throws, the lock will not be released, leading to a deadlock. The old code used a try-finally block to ensure the lock was released in all cases.\n      start_line: 5\n      end_line: 13\n      existing_code: |\n        export async function charge(accountId: string, cents: number) {\n          const release = await locks.acquire(accountId)\n          const balance = await balances.get(accountId)\n          if (balance.frozen) {\n            throw new Error('account frozen')\n          }\n          const receipt = await gateway.charge(accountId, cents)\n          release()\n          return receipt\n        }\n      improved_code: |\n        export async function charge(accountId: string, cents: number) {\n          const release = await locks.acquire(accountId)\n          try {\n            const balance = await balances.get(accountId)\n            if (balance.frozen) {\n              throw new Error('account frozen')\n            }\n            const receipt = await gateway.charge(accountId, cents)\n            return receipt\n          } finally {\n            release()\n          }\n        }\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 0
+  },
+  "missing-await-authz": {
+   "seconds": 48.98,
+   "first_token_seconds": 0.67,
+   "prompt_tokens": 2043,
+   "completion_tokens": 328,
+   "prefill_tok_s": 3037.4,
+   "decode_tok_s": 6.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/documents/download.ts\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The `canAccess` function is called without checking if `req.user` exists, which could lead to a runtime error if `req.user` is undefined or null. This should be validated before calling `canAccess`.\n      start_line: 11\n      end_line: 11\n      existing_code: |\n        if (!canAccess(req.user, doc)) {\n      improved_code: |\n        if (!req.user || !canAccess(req.user, doc)) {\n    - relevant_file: |\n        src/documents/permissions.ts\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The `findShare` function is called without error handling, which could lead to unhandled exceptions if the function throws. Consider wrapping the call in a try-catch block or ensuring `findShare` handles its own errors.\n      start_line: 8\n      end_line: 8\n      existing_code: |\n        const share = await findShare(doc.id, user.id)\n      improved_code: |\n        let share;\n        try {\n          share = await findShare(doc.id, user.id);\n        } catch (error) {\n          console.error(`Error finding share: ${error}`);\n          return false;\n        }\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 0
+  },
+  "pagination-off-by-one": {
+   "seconds": 32.22,
+   "first_token_seconds": 0.5,
+   "prompt_tokens": 1812,
+   "completion_tokens": 216,
+   "prefill_tok_s": 3646.2,
+   "decode_tok_s": 6.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/users/list.ts\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The offset calculation `page * limit` assumes pages are 1-indexed, but the SQL `OFFSET` is 0-indexed. This can cause the first page to skip the first `limit` rows. For example, if `page=1` and `limit=10`, the offset will be `10`, causing the query to skip the first 10 rows. This should be `offset = (page - 1) * limit`.\n      start_line: 5\n      end_line: 5\n      existing_code: |\n        const offset = page * limit\n      improved_code: |\n        const offset = (page - 1) * limit\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 0
+  },
+  "path-traversal": {
+   "seconds": 35.07,
+   "first_token_seconds": 0.56,
+   "prompt_tokens": 1920,
+   "completion_tokens": 235,
+   "prefill_tok_s": 3410.1,
+   "decode_tok_s": 6.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/files/read.ts\n      issue_header: |\n        Path Traversal\n      issue_content: |\n        The path traversal check is insufficient. An attacker could use sequences like `../../../etc/passwd` to escape the intended directory. The check `target.startsWith('/srv')` only verifies the prefix, not that the path is confined to `/srv/uploads`. This could lead to arbitrary file access outside the intended directory.\n      start_line: 10\n      end_line: 10\n      existing_code: |\n        if (!target.startsWith('/srv')) {\n      improved_code: |\n        if (!path.normalize(target).startsWith(path.normalize(ROOT))) {\n  security_concerns: |\n    Path Traversal: The current implementation allows path traversal attacks due to insufficient path validation. An attacker could access arbitrary files on the system by manipulating the `name` query parameter.\n```",
+   "reasoning_chars": 0
+  },
+  "rm-empty-variable": {
+   "seconds": 52.8,
+   "first_token_seconds": 0.49,
+   "prompt_tokens": 1774,
+   "completion_tokens": 356,
+   "prefill_tok_s": 3651.7,
+   "decode_tok_s": 6.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        scripts/clean.sh\n      issue_header: |\n        Security Issue\n      issue_content: |\n        The script now uses unquoted variables (`$BUILD_DIR`) in the `rm -rf` command, which can lead to shell injection vulnerabilities if `$BUILD_DIR` contains spaces or special characters. This could accidentally delete unintended directories or files.\n      start_line: 4\n      end_line: 4\n      existing_code: |\n        rm -rf $BUILD_DIR/*\n      improved_code: |\n        rm -rf \"$BUILD_DIR\"/*\n    - relevant_file: |\n        scripts/clean.sh\n      issue_header: |\n        Error Handling\n      issue_content: |\n        The script no longer validates the input argument (`$BUILD_DIR`), which could lead to errors or unintended behavior if the argument is not provided or is invalid. The original script used `${1:?usage: clean.sh <build-dir>}` to enforce this.\n      start_line: 3\n      end_line: 3\n      existing_code: |\n        BUILD_DIR=\"$1\"\n      improved_code: |\n        BUILD_DIR=\"${1:?usage: clean.sh <build-dir>}\"\n  security_concerns: |\n    Sensitive information exposure: The script now lacks input validation, which could lead to unintended file deletions if `$BUILD_DIR` is not properly controlled. Additionally, the unquoted variable in `rm -rf` could cause shell injection if `$BUILD_DIR` contains special characters.\n```",
+   "reasoning_chars": 0
+  },
+  "sql-precedence-cross-tenant": {
+   "seconds": 45.25,
+   "first_token_seconds": 0.5,
+   "prompt_tokens": 1806,
+   "completion_tokens": 305,
+   "prefill_tok_s": 3603.6,
+   "decode_tok_s": 6.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/jobs/cleanup.ts\n      issue_header: |\n        SQL Injection Risk\n      issue_content: |\n        The SQL query uses string concatenation for the WHERE clause, which could be vulnerable to SQL injection if `tenantId` is not properly sanitized. While the code uses parameterized queries, the dynamic construction of the WHERE clause with `OR` could still pose risks if not handled correctly.\n      start_line: 5\n      end_line: 8\n      existing_code: |\n        `DELETE FROM sessions\n          WHERE tenant_id = $1\n          AND expires_at < now()\n           OR revoked_at IS NOT NULL`\n      improved_code: |\n        `DELETE FROM sessions\n          WHERE tenant_id = $1\n          AND (expires_at < now() OR revoked_at IS NOT NULL)`\n  security_concerns: |\n    SQL Injection Risk: The SQL query in the `purgeExpired` function could be vulnerable to SQL injection if the `tenantId` parameter is not properly sanitized. While the code uses parameterized queries, the dynamic construction of the WHERE clause with `OR` could still pose risks if not handled correctly. Ensure that the `tenantId` parameter is properly validated and sanitized to prevent any potential SQL injection attacks.\n```",
+   "reasoning_chars": 0
+  },
+  "swallowed-error-reports-success": {
+   "seconds": 43.6,
+   "first_token_seconds": 0.52,
+   "prompt_tokens": 1835,
+   "completion_tokens": 293,
+   "prefill_tok_s": 3502.7,
+   "decode_tok_s": 6.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        app/backup.py\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The function now catches all exceptions and logs them at debug level, then returns True regardless of failure. This masks errors and could lead to silent failures where backups appear successful but actually failed. A realistic scenario is a disk full error or permission issue that gets logged but not surfaced to the caller.\n      start_line: 8\n      end_line: 13\n      existing_code: |\n        try:\n            with open(target, \"wb\") as out:\n                subprocess.run([\"pg_dump\", \"-Fc\", database], stdout=out)\n        except Exception:\n            log.debug(\"backup failed\")\n        return True\n      improved_code: |\n        try:\n            with open(target, \"wb\") as out:\n                subprocess.run([\"pg_dump\", \"-Fc\", database], stdout=out, check=True)\n        except subprocess.CalledProcessError as e:\n            log.error(\"backup failed: %s\", e)\n            return False\n        except Exception as e:\n            log.error(\"backup failed: %s\", e)\n            return False\n        return True\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 0
+  },
+  "vue-v-html-xss": {
+   "seconds": 36.32,
+   "first_token_seconds": 0.5,
+   "prompt_tokens": 1860,
+   "completion_tokens": 244,
+   "prefill_tok_s": 3697.6,
+   "decode_tok_s": 6.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/components/Comment.vue\n      issue_header: |\n        Security Risk\n      issue_content: |\n        The use of `v-html` with user-provided content (`props.body`) introduces an XSS (Cross-Site Scripting) vulnerability. An attacker could inject malicious scripts into the `body` prop, which would be executed in the browser context.\n      start_line: 11\n      end_line: 11\n      existing_code: |\n        <p v-html=\"formatted\" />\n      improved_code: |\n        <p>{{ formatted }}</p>\n  security_concerns: |\n    XSS vulnerability: The use of `v-html` with user-provided content in `src/components/Comment.vue` (line 11) introduces a risk of Cross-Site Scripting attacks. The `formatted` computed property replaces newlines with `<br>` tags, but does not sanitize HTML content, allowing malicious scripts to be executed.\n```",
+   "reasoning_chars": 0
+  },
+  "workflow-pwn-request": {
+   "seconds": 52.47,
+   "first_token_seconds": 0.53,
+   "prompt_tokens": 1870,
+   "completion_tokens": 353,
+   "prefill_tok_s": 3518.1,
+   "decode_tok_s": 6.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        .github/workflows/preview.yml\n      issue_header: |\n        Security Concern\n      issue_content: |\n        The workflow now uses `pull_request_target` which can expose secrets to untrusted code. This is dangerous because PRs from forks can trigger this workflow and potentially access the `DEPLOY_TOKEN` secret. Use `pull_request` instead unless you explicitly need `pull_request_target` and have proper checks in place.\n      start_line: 3\n      end_line: 3\n      existing_code: |\n        pull_request_target:\n      improved_code: |\n        pull_request:\n    - relevant_file: |\n        .github/workflows/preview.yml\n      issue_header: |\n        Security Concern\n      issue_content: |\n        The `DEPLOY_TOKEN` secret is now exposed in the workflow environment. Ensure this token has the minimum required permissions and is not used for sensitive operations. Consider using a dedicated token with limited scope for this workflow.\n      start_line: 14\n      end_line: 14\n      existing_code: |\n        DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}\n  security_concerns: |\n    Sensitive information exposure: The workflow now uses `pull_request_target` which can expose secrets to untrusted code from forks. Additionally, the `DEPLOY_TOKEN` secret is exposed in the workflow environment, which could be accessed by malicious actors if the workflow is triggered by an untrusted PR.\n```",
+   "reasoning_chars": 0
+  },
+  "zero-replaced-by-default": {
+   "seconds": 31.25,
+   "first_token_seconds": 0.56,
+   "prompt_tokens": 1917,
+   "completion_tokens": 209,
+   "prefill_tok_s": 3430.2,
+   "decode_tok_s": 6.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        src/http/client.ts\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The `retries` logic has a potential off-by-one error. The loop condition `attempt <= retries` means the code will attempt `retries + 1` times (initial attempt + retries). This could lead to more retry attempts than intended, especially if `retries` is set to 0 for non-idempotent calls.\n      start_line: 10\n      end_line: 10\n      existing_code: |\n        for (let attempt = 0; attempt <= retries; attempt++) {\n      improved_code: |\n        for (let attempt = 0; attempt < retries; attempt++) {\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 0
+  }
+ },
+ "machine_before": {
+  "loadavg": [
+   "11.76",
+   "14.32",
+   "15.14"
+  ],
+  "mem_available_gb": 44.4,
+  "swap_used_gb": 15.3
+ },
+ "first_request_seconds": 1.41,
+ "speed": {
+  "seconds": 75.85,
+  "first_token_seconds": 27.22,
+  "prompt_tokens": 19902,
+  "completion_tokens": 279,
+  "prefill_tok_s": 731.2,
+  "decode_tok_s": 5.7,
+  "finish": "stop",
+  "reasoning_chars": 0
+ },
+ "gpu_reviews": {
+  "seconds": 725.9,
+  "peak_vram_mib": 22584.0,
+  "avg_power_w": 48.8,
+  "max_power_w": 98.262,
+  "energy_j": 35182,
+  "avg_gpu_util": 19.9,
+  "max_temp_c": 47.0,
+  "power_capped_s": 2.6
+ },
+ "two_parallel": {
+  "wall_seconds": 154.5,
+  "tok_s_total": 6.6
+ },
+ "gpu_run": {
+  "seconds": 960.7,
+  "peak_vram_mib": 22584.0,
+  "avg_power_w": 49.8,
+  "max_power_w": 105.904,
+  "energy_j": 47608,
+  "avg_gpu_util": 21.1,
+  "max_temp_c": 52.0,
+  "power_capped_s": 10.1
+ },
+ "machine_after": {
+  "loadavg": [
+   "16.56",
+   "15.92",
+   "15.42"
+  ],
+  "mem_available_gb": 40.9,
+  "swap_used_gb": 15.3
+ },
+ "median_review_seconds": 44.425
+}

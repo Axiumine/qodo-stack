@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`open_log` opens the files in text mode with universal newlines, so CRLF is already turned into a single newline before `parse_line` strips it."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "A missing path or a corrupt .gz raises an OSError out of `main` (cli.py line 75), which gives a traceback and the same exit code 1 as the unreadable-lines case."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`summarize` keeps every duration in Python lists (aggregate.py line 34), so memory grows with the number of log lines, which only matters for very large logs."}
+]

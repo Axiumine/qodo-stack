@@ -1,0 +1,9 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "Dockerfile line 7 uses --extra-index-url while installing the internal acme-ledger-signer (added in requirements.txt), so pip also consults public PyPI and can pick a same-named package, a classic dependency-confusion path into the signing component."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "verify_entry delegates to a signer built for the configured key, and a stale-key signature passing depends on unshown multi-key behaviour of the signer service, so the claim is speculative hardening."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "int(entry[\"amount_cents\"]) at line 35 truncates a float or Decimal such as 1999.9 to 1999, so the altered entry still verifies, but amount_cents is meant to be integral so the input is unlikely."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "verify_entry (lines 50-54) never uses signed.key_id and the cached Signer is bound to settings.signing_key_id (line 26), so entries signed before a key change may fail verification, though the outcome depends on unshown Signer behaviour."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "Dockerfile line 7 --extra-index-url lets pip choose from public PyPI as well as the internal index, so an attacker-published acme-ledger-signer 1.4.2 could be installed, unlike CI which sets PIP_INDEX_URL as the only index."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "Line 35 int() coerces a non-integral float or Decimal like 1999.9 to 1999, so the signature covers a different amount and the altered entry still verifies, but only for unlikely non-integer input."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Dockerfile line 7 adds the internal index alongside public PyPI while CI (PIP_INDEX_URL) and the dev docs (--index-url) replace it, so the image build can resolve packages from a different source, which is a real supply-chain exposure."}
+]

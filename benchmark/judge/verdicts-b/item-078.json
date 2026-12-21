@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Dropping `dir` and making a bare `sort` ascending is the deliberate new contract (documented in sort.ts line 23 and asserted in sort.test.ts), and nothing in the diff shows callers that depend on the old one."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The `?status[toString]=x` example does not reach String() as claimed, because the default qs parser drops keys that collide with Object.prototype. Other nested shapes stringify to '[object Object]' and end as a FilterError 400, so there is no concrete TypeError path."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "Passing a JS array as a pg parameter for `= ANY($n)` is standard and supported; the remark gives no concrete failure and only worries about driver behaviour and unknown[] typing."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "Query-string values are never null, and a literal 'null' string being rejected as an invalid date with a FilterError (400) is correct behaviour."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "Same mechanism as R02: `?from[toString]=x` and `?status[toString]=x` are stripped by qs prototype-key protection, so String() does not throw a TypeError on any realistic input."},
+  {"id": "R06", "verdict": "REAL_MINOR", "reason": "If the app is on Express 4 without an async wrapper, `throw error` at line 20 in the async handler becomes an unhandled rejection, but the old handler had the same problem for listOrders failures and the PR does not worsen it. The Express version is not shown."}
+]

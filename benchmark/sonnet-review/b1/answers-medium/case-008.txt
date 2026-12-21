@@ -1,0 +1,37 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        marketplace-docker-DBs/init/rbac-probe.js
+      issue_header: |
+        Incomplete Teardown
+      issue_content: |
+        The teardown phase calls `dropUser`, `dropRole` and `dropDatabase` in sequence with no error handling, but `dropUser` and `dropRole` throw when the object is absent (the setup phase itself relies on this). If setup fails part-way, for example `createRole` succeeds and `createUser` fails, the teardown throws at `dropUser`. The role and the probe database are then left behind. This contradicts the stated guarantee that all three are dropped "whatever the result". The shell trap hides the failure with `|| true`, so nothing reports it.
+      start_line: 146
+      end_line: 148
+      existing_code: |
+        target.dropUser(CFG.probeUser)
+        target.dropRole(roleNameFor(CFG.probeUser))
+        target.dropDatabase()
+      improved_code: |
+        try {
+        	target.dropUser(CFG.probeUser)
+        } catch (e) {} // eslint-disable-line no-empty
+        try {
+        	target.dropRole(roleNameFor(CFG.probeUser))
+        } catch (e) {} // eslint-disable-line no-empty
+        target.dropDatabase()
+    - relevant_file: |
+        marketplace-docker-DBs/rbac-probe.sh
+      issue_header: |
+        Unescaped Credential
+      issue_content: |
+        `$user` and `$secret` are interpolated into a single-quoted JS string with `printf`, with no escaping. A `MONGO_ROOT_PWD` that contains a single quote or a backslash produces invalid or altered JS. The result is a syntax error, or an authentication failure that is reported as a failed login. The same happens in the teardown phase, where `|| true` hides it, so the probe user and database are left behind. It only occurs for such passwords, and the root password comes from `.env`.
+      start_line: 59
+      end_line: 59
+  security_concerns: |
+    No
+```

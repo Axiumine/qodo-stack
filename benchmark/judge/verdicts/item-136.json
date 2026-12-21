@@ -1,0 +1,18 @@
+[
+{"id":"R01","verdict":"REAL_MINOR","reason":"lineTotal floors each line (line 14) while netCents floors the float sum (line 25), so lines[] can differ from netCents by a cent; real but display-level."},
+{"id":"R02","verdict":"REAL_MINOR","reason":"sumNet accumulates raw floats (line 18) that are then floored by toCents, so float error can cost a cent; generic but true, and the float summing predates the PR."},
+{"id":"R03","verdict":"REAL_MINOR","reason":"Three 1.005 lines floor to 100 each (300) while the float sum 3.0149999999999997 floors to 301, so the example is correct and the breakdown does not reconcile with netCents."},
+{"id":"R04","verdict":"REAL_BUG","reason":"toCents floors parseFloat('19.99')*100 = 1998.9999999999998 to 1998, a one-cent undercharge on common prices, now sent to the gateway (old code used Math.round)."},
+{"id":"R05","verdict":"REAL_MINOR","reason":"netCents is floored from the float sum (line 25) and each line is floored separately (line 14), so the per-line cents can differ from netCents when sub-cent or float fractions exist."},
+{"id":"R06","verdict":"NOT_A_BUG","reason":"The stated consequence is backwards: flooring a negative amount enlarges a credit in the customer's favour, so the customer is not charged more, and no negative-amount flow is shown."},
+{"id":"R07","verdict":"REAL_MINOR","reason":"Two 19.99 lines give 1998+1998=3996 per line while 39.98*100=3997.9999999999995 floors to 3997, so the example is right and lines do not reconcile with netCents."},
+{"id":"R08","verdict":"NOT_A_BUG","reason":"It compares line totals to the gross total, but lines are net by design and taxCents is computed as grossCents - netCents, so no concrete mismatch follows from the multiplication by VAT_MULTIPLIER."},
+{"id":"R09","verdict":"REAL_BUG","reason":"toCents('1.15') floors 114.99999999999999 to 114, and chargeInvoice now sends totals.grossCents to the gateway, so such prices are under-charged by a cent."},
+{"id":"R10","verdict":"REAL_MINOR","reason":"Line-level cents and total cents can disagree because of float summing and flooring; the example value (0.10*3) is wrong but the line-versus-total inconsistency is real."},
+{"id":"R11","verdict":"NOT_A_BUG","reason":"Switching from Math.round to Math.floor is documented on lines 6-7 as intended (fractions of a cent dropped), so the behaviour change is the stated design, not a defect."},
+{"id":"R12","verdict":"REAL_BUG","reason":"Math.floor(1.15*100) gives 114 because 1.15*100 is 114.99999999999999, and chargeInvoice now bills grossCents, so such prices are silently under-charged by a cent."},
+{"id":"R13","verdict":"REAL_MINOR","reason":"SYMBOLS[currency] on a plain object returns Object.prototype members for 'constructor' or 'toString', so the ?? fallback never fires; real but only for malformed currency strings."},
+{"id":"R14","verdict":"REAL_BUG","reason":"Math.floor(19.99*100) returns 1998 because the product is 1998.9999999999998, so common prices lose a cent and the error flows through lineTotal, sumNet and the charge."},
+{"id":"R15","verdict":"REAL_BUG","reason":"parseFloat('19.99')*100 = 1998.9999999999998 floors to 1998, which affects line, net and gross cents that are charged; the tests only use exactly representable values."},
+{"id":"R16","verdict":"REAL_MINOR","reason":"Charging grossCents instead of Math.round is a documented floor change, but the float truncation in toCents it cites is real, so charges can fall a cent below the stated amount."}
+]

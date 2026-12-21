@@ -1,0 +1,438 @@
+{
+ "built": "2026-12-05",
+ "clean_old_before": "2026-06-05",
+ "trim": {},
+ "bugs": [
+  {
+   "packet": "wave1:p146",
+   "repo": "axmem",
+   "fix": "353509ae04c8db15aa8a996f2d70951708cc60cb",
+   "intro": "084b4661a3cfa4ebed0e33b6ce94a8e09e9ff921",
+   "file": "scripts/quality/testing.py",
+   "at": "from platformdirs import user_data_dir",
+   "severity": "high",
+   "words": [
+    "platformdirs",
+    "module",
+    "import",
+    "trivy",
+    "dependencies",
+    "lazy"
+   ],
+   "what": "testing.py imported platformdirs at module level, so the dependency-free trivy CI job importing scripts.quality failed with ModuleNotFoundError; the fix moves the import into models_dir.",
+   "explanation": "New top-level third-party import in a package that CI loads on a bare interpreter; the job crashes at import time on every push.",
+   "visible": "partly",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave1:p130",
+   "repo": "switchboard-evolution",
+   "fix": "5027ef4b6a92513ad09b5f6017a2598198317afe",
+   "intro": "b62316795e93b2a76275630d8383818623557b5e",
+   "file": "apps/desktop/repo-scan.js",
+   "at": "await Promise.all(batch.map(visit));",
+   "severity": "medium",
+   "words": [
+    "deadline",
+    "hangs",
+    "batch",
+    "readdir"
+   ],
+   "what": "The scan deadline was only checked between batches, so one hanging readdir (a dead mount) inside Promise.all never ended the walk; Part 2 races the batch against the deadline.",
+   "explanation": "await Promise.all(batch.map(visit)) has no timeout, so a folder that never answers blocks the scan forever despite the TIME_MS limit.",
+   "visible": "yes",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave1:p132",
+   "repo": "marketplace-db-setup",
+   "fix": "04d5bfd660266b313c93ebe919a7c1efcbe2b490",
+   "intro": "f693d64305e0448147adb61e417aabe8d922a2b9",
+   "file": "lib/keygrip.js",
+   "at": "const existing = await store.hGetAll(keygripKey(env));",
+   "severity": "medium",
+   "words": [
+    "atomic",
+    "race",
+    "hset",
+    "hgetall",
+    "concurrent",
+    "overwrite"
+   ],
+   "what": "seedKeygripRecord read the record with hGetAll then wrote with plain hSet, so two concurrent seed runs could both write; Part 2 replaces the write with an atomic Lua compare-and-set.",
+   "explanation": "Check-then-write is not atomic: two seed runs on an empty Redis both pass the no-record check and overwrite each other, splitting the fleet's keys.",
+   "visible": "yes",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave1:p035",
+   "repo": "axmem",
+   "fix": "c6d4978f7cddda97abd8a93ef8b11573a0e963af",
+   "intro": "5cb87e14ba6fdaa81cbc6c9f0e0dbea7a4a4155c",
+   "file": "app/routes/mcp/adapters/memory_arguments.py",
+   "at": "\"\"\"Reject a ``memory_ids`` / ``ids`` argument that is not a collection of 2+ items.\"\"\"",
+   "severity": "low",
+   "words": [
+    "sets",
+    "ordered",
+    "sequence",
+    "subscript",
+    "index"
+   ],
+   "what": "_require_id_pair accepted a set and then _split_id_sequence indexed ids[0], which crashes; the later fix refuses sets.",
+   "explanation": "_require_id_pair allows set but the next step indexes ids[0] and ids[1:], raising an unhandled TypeError instead of the intended clear ValueError.",
+   "visible": "yes",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave1:p155",
+   "repo": "fullstack-marketplace-blueprint",
+   "fix": "d6870f87dc5536e03f493832e51d92b3ed1cead3",
+   "intro": "08595d3cff1894094efbf6019435a2cd7861c71e",
+   "file": "docker-mongodb/docker-compose.yml",
+   "at": "container_name: marketplace-db1",
+   "severity": "high",
+   "words": [
+    "mongosh",
+    "auth",
+    "isreplicaset",
+    "pipefail",
+    "sigpipe",
+    "hello"
+   ],
+   "what": "The up.sh script read mongosh auth() as 1 instead of .ok, misread a loading node as no replica set, and polled db1 only with grep -q under pipefail.",
+   "explanation": "A rerun misdetects the existing root user and replica set (auth returns an object, hello lacks setName while loading) and the grep pipe fails intermittently, so up.sh dies.",
+   "visible": "yes",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave1:p083",
+   "repo": "marketplace-db-setup",
+   "fix": "0a95f31855eb80a44c9bd37737bef97c404ccb81",
+   "intro": "7b7de4e527f705ae2d2da13a24f7293e87bd9ff3",
+   "file": "migrations/20260829000000-account-lifecycle-fields.js",
+   "at": "await unsetLifecycle(db, target.collection);",
+   "severity": "medium",
+   "words": [
+    "rollback",
+    "validator",
+    "dependencies",
+    "unset",
+    "disabledreason",
+    "suspended"
+   ],
+   "what": "down() unset the lifecycle fields while the strict validator with the disabledReason dependency was still active, so the updateMany fails on suspended accounts and rollback aborts half done.",
+   "explanation": "down() clears fields before swapping validators; the dependency rule rejects the update for suspended documents.",
+   "visible": "yes",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave1:p119",
+   "repo": "fullstack-marketplace-blueprint",
+   "fix": "9692ab892cd3395f43a67a7cab44c54855852d3a",
+   "intro": "2f63b89a06790f8cddad8d75e0d98e39aace9047",
+   "file": "marketplace-docker-DBs/rbac-probe.sh",
+   "at": "printf \"\\tphase: '%s',\\n\" \"$phase\"",
+   "severity": "medium",
+   "words": [
+    "escape",
+    "quote",
+    "backslash",
+    "mongosh",
+    "literal",
+    "password"
+   ],
+   "what": "rbac-probe.sh interpolated root user, password and other values raw inside single-quoted JS literals, so a quote or backslash in a credential produced a malformed mongosh script; Part 2 adds jsq() escaping.",
+   "explanation": "printf '%s' inside quotes breaks or injects into the generated JS when the root credentials contain a quote or backslash, so authentication never runs.",
+   "visible": "yes",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave1:p115",
+   "repo": "axmem",
+   "fix": "38ea272f65d31da94204c2a41f76d72027b349cc",
+   "intro": "bcf23e3e0cfbca9d82aff589b54b2e07fe69d25b",
+   "file": "app/middleware/auth.py",
+   "at": "ValueError: If the user could not be provisioned, because ``get_or_create_user``",
+   "severity": "low",
+   "words": [
+    "valueerror",
+    "runtimeerror",
+    "provisioned",
+    "authentication",
+    "concurrent"
+   ],
+   "what": "_provision_user raised ValueError for a missing user, but ValueError is the authentication-failure type, so a server-side race became a 401; Part 2 switches it to RuntimeError.",
+   "explanation": "Typing guard raises ValueError when get_or_create_user returns None, so a concurrent row removal is reported as an auth failure (401) instead of a server error.",
+   "visible": "partly",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave1:p008",
+   "repo": "marketplace-dev-admin-authenticated-authorization",
+   "fix": "befda4aca20d50359a07abb51c1f0a885fefa5c7",
+   "intro": "aa364910a82af129fc94623fcaadce37ae43d45d",
+   "file": ".github/workflows/gates.yml",
+   "at": "timeout-minutes: 45",
+   "severity": "medium",
+   "words": [
+    "timeout",
+    "vitest",
+    "integration",
+    "coverage",
+    "mutation",
+    "runner"
+   ],
+   "what": "CI workflow was red on first run: coverage mode was detected by grepping vitest.config.mts (missing for db-setup), mutation gate ran unreachable for db-setup, and the 45 minute timeout cancelled Stryker jobs.",
+   "explanation": "Gates workflow picks the unit or full coverage gate by grepping vitest.config.mts, wrong for .mjs configs; a 45 minute cap cancels mutation runs, so merges to main fail.",
+   "visible": "partly",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave2:p264",
+   "repo": "qpanel-admin",
+   "fix": "3cc881ced207e0b789269ae081b9317cb7ff22a0",
+   "intro": "bb0b6658c1721e2f2e600a7a8c05e4bab25f0359",
+   "file": "src/domains/form.ts",
+   "at": "name: domain.unicodeName,",
+   "severity": "medium",
+   "words": [
+    "unicode",
+    "punycode",
+    "editable",
+    "domain",
+    "symbol"
+   ],
+   "what": "Edit form was filled with the Unicode name, which the form's own name rule rejects for a middle dot or emoji, so such a saved domain could not be saved without retyping.",
+   "explanation": "domainToFormInput prefills unicodeName, which the schema's validation refuses for some stored names, blocking saves of existing domains.",
+   "visible": "partly",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave2:p203",
+   "repo": "fullstack-marketplace-blueprint",
+   "fix": "9692ab892cd3395f43a67a7cab44c54855852d3a",
+   "intro": "03907968b18a25a6c5deee67706719ed9be73db6",
+   "file": "scripts/history-scan.sh",
+   "at": "paths=\"$(printf '%s\\n' \"$NAMES\" | awk -v s=\"$sha\" '$1 == s { $1 = \"\"; sub(/^ /, \"\"); print }')\"",
+   "severity": "high",
+   "words": [
+    "commit",
+    "message",
+    "dangling",
+    "reachable",
+    "bare",
+    "secret"
+   ],
+   "what": "rev-list --objects prints a bare sha for commits and tags, so the awk produced no path and a reachable secret in a commit message was classed dangling and never blocked.",
+   "explanation": "Empty path output is treated as unreachable, so secrets in reachable commit or tag messages only print a note and the scan exits clean.",
+   "visible": "yes",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave2:p201",
+   "repo": "marketplace-dev-public-authorization",
+   "fix": "33edafad9a1ba6fb00f19888cc52d5c0612103ff",
+   "intro": "ed77032e0b23dbed6409b3091e610b60bd751045",
+   "file": ".github/workflows/gates.yml",
+   "at": "timeout-minutes: 45",
+   "severity": "medium",
+   "words": [
+    "timeout",
+    "mutation",
+    "vitest",
+    "coverage",
+    "detection"
+   ],
+   "what": "The runner chose coverage mode by grepping vitest.config.mts, missing marketplace-db-setup, and a 45-minute cap cancelled the Stryker runs; both made the first CI run red.",
+   "explanation": "Grep keyed on one config filename misclassifies db-setup (coverage gate runs without MongoDB); the 45-minute timeout is too short for mutation testing and cancels the job.",
+   "visible": "partly",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave2:p208",
+   "repo": "qpanel-admin",
+   "fix": "12ebbe9db9a9691fd049f72efdbed192f124208b",
+   "intro": "02132913a6e6aa4fb2b599b23d82f313c094f1fc",
+   "file": "src/components/clients/ClientNotes.tsx",
+   "at": "} = useForm<NoteFormInput, unknown, NoteFormValues>({ resolver: zodResolver(noteSchema), defaultValues: { body: note.body } })",
+   "severity": "medium",
+   "words": [
+    "defaultvalues",
+    "stale",
+    "reset",
+    "mount",
+    "note"
+   ],
+   "what": "The note edit form took defaultValues once at mount, so after the page re-read a note, Edit opened with stale text and Save overwrote the newer body.",
+   "explanation": "react-hook-form defaultValues are read only at mount; later changes to note.body are ignored, so saving writes back the old text.",
+   "visible": "yes",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave2:p265",
+   "repo": "axmem",
+   "fix": "0fa73c6148d4feaf77fa84c7230705803e713f71",
+   "intro": "0b671f4ec65f3d7cebc0aa9bdc344f24a39c85c4",
+   "file": "app/repositories/qdrant/archive.py",
+   "at": "summary (``memories_at_end``, ``links_at_end``). Stop the writers for an exact copy.",
+   "severity": "low",
+   "words": [
+    "export",
+    "count",
+    "rename",
+    "partial",
+    "summary"
+   ],
+   "what": "Closing counts ran after the file was renamed into place, so a failing count raised an error about an export that was actually written.",
+   "explanation": "Counts taken after partial.replace(path): if a count raises, the caller sees a failed export while a complete file already exists.",
+   "visible": "yes",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave3:p576",
+   "repo": "koa-utils",
+   "fix": "b5f95d323d7524c7d17283be6fa59f7786e43a0d",
+   "intro": "79bd2c61b94d81bb5b35ddecc17488624a70a4c5",
+   "file": "scripts/semgrep.sh",
+   "at": "\"$IMAGE\" semgrep \"${CONFIGS[@]}\" --metrics=off --no-git-ignore \"${EXTRA[@]+\"${EXTRA[@]}\"}\" \\",
+   "severity": "medium",
+   "words": [
+    "semgrep",
+    "findings",
+    "exit",
+    "status",
+    "gateable"
+   ],
+   "what": "semgrep scan exits 0 even with blocking findings unless --error is passed, so the script could never gate and its comment about re-applying the findings status was false; later adds --error.",
+   "explanation": "The docker semgrep call omits --error, so the exit status stays 0 whatever it finds, contradicting the comment about re-applying it.",
+   "visible": "partly",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave3:p404",
+   "repo": "marketplace-db-setup",
+   "fix": "828b2c42345621ece98d4ba17445dda94edcbdf5",
+   "intro": "92708302379a79a58aefaf76c81af02cc9f420da",
+   "file": ".github/workflows/gates.yml",
+   "at": "timeout-minutes: 45",
+   "severity": "medium",
+   "words": [
+    "timeout",
+    "mutation",
+    "vitest",
+    "coverage",
+    "integration",
+    "cancelled"
+   ],
+   "what": "The CI gate workflow was red on first run: 45 minute timeout cancelled mutation runs, and a vitest.config.mts grep misdetected marketplace-db-setup so it ran the datastore coverage gate on a runner.",
+   "explanation": "Part 1 detects the hermetic coverage mode by grepping vitest.config.mts (db-setup uses .mjs) and caps the job at 45 minutes; Gate 6 and Gate 7 then fail or get cancelled.",
+   "visible": "partly",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave4:p711",
+   "repo": "marketplace-shopowner",
+   "fix": "38a58267e2b23a9f10de005644882bae614e728e",
+   "intro": "e214bdccd828ddd08762d3bd961407443076ac95",
+   "file": ".github/workflows/gates.yml",
+   "at": "timeout-minutes: 45",
+   "severity": "medium",
+   "words": [
+    "timeout",
+    "mutation",
+    "vitest",
+    "integration",
+    "coverage",
+    "datastore"
+   ],
+   "what": "Gates workflow detected hermetic coverage by grepping vitest.config.mts, which missed db-setup (mjs config) so it ran coverage without MongoDB; mutation gate also hit the 45-minute cap.",
+   "explanation": "Config grep misdetects packages without vitest.config.mts, putting a datastore-bound coverage and mutation gate on a bare runner; 45-minute limit cancels the first mutation runs.",
+   "visible": "partly",
+   "second": "confirmed"
+  },
+  {
+   "packet": "wave4:p704",
+   "repo": "qpanel",
+   "fix": "980c4a64476958752b1b39a4a3783e396de94f2a",
+   "intro": "2e26cf4e6f2802ef1684efab16e18a90b29c32c9",
+   "file": "scripts/hooks-drift-check-selftest.sh",
+   "at": "CHECK=\"$(cd \"$(dirname \"$0\")\" && pwd)/hooks-drift-check.sh\"",
+   "severity": "high",
+   "words": [
+    "git_dir",
+    "worktree",
+    "unset",
+    "fixture",
+    "index",
+    "environment"
+   ],
+   "what": "Self-test ran git init/add on fixtures without clearing inherited GIT_DIR, so from a hook in a linked worktree it wrote to the real index and set core.bare in the shared repo config.",
+   "explanation": "Selftest git commands inherit GIT_DIR when run from a pre-push hook; fixture init/add then hit the real repo's index and config instead of the temp tree.",
+   "visible": "partly",
+   "second": "confirmed"
+  }
+ ],
+ "clean": [
+  {
+   "repo": "marketplace-admin",
+   "intro": "ea36835fc1daa196dc24f65cd5a8c313245085be",
+   "date": "2026-08-31T19:03:15+02:00",
+   "title": "feat: merge feat/retirement-ends-every-session",
+   "changed": 166,
+   "total": 323,
+   "category": "feat",
+   "files": 3,
+   "all_files": 9,
+   "survival": 1.0
+  },
+  {
+   "repo": "jev-claude-code",
+   "intro": "0ca77c310fd8c715dd7bd4fb17c30decfc7affe6",
+   "date": "2026-10-04T12:24:19+02:00",
+   "title": "Add GitNexus code-graph hooks",
+   "changed": 212,
+   "total": 212,
+   "category": "feat",
+   "files": 3,
+   "all_files": 6,
+   "survival": 1.0
+  },
+  {
+   "repo": "fullstack-marketplace-blueprint",
+   "intro": "8c5a0c8fd67e05be72d543153cf1090aa96bd854",
+   "date": "2026-09-06T16:09:42+02:00",
+   "title": "Merge feat/r34-consumer-resolution-check",
+   "changed": 218,
+   "total": 218,
+   "category": "other",
+   "files": 2,
+   "all_files": 5,
+   "survival": 0.97
+  },
+  {
+   "repo": "marketplace-admin",
+   "intro": "f396acb457dfdf763c0ead5f2902ca8393ca978e",
+   "date": "2026-09-19T11:21:38+02:00",
+   "title": "chore: merge test/kill-mutation-survivors",
+   "changed": 162,
+   "total": 162,
+   "category": "chore",
+   "files": 6,
+   "all_files": 6,
+   "survival": 0.95
+  },
+  {
+   "repo": "Sankey-Studio",
+   "intro": "3921464b88e71b2705521d27a0c50c179f52ef40",
+   "date": "2026-10-13T17:20:57+02:00",
+   "title": "🤖 chore(tooling): merge web-static-cache-busting into main",
+   "changed": 206,
+   "total": 246,
+   "category": "chore",
+   "files": 6,
+   "all_files": 19,
+   "survival": 0.51
+  }
+ ]
+}

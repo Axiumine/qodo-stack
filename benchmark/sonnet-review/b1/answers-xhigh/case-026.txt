@@ -1,0 +1,23 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/action.js
+      issue_header: |
+        Secret Masking Regression
+      issue_content: |
+        The per-line masking of retrieved secrets was replaced by a single `add-mask` call on the whole `value`. For multi-line secrets (PEM keys, certificates, JSON blobs, multi-line passwords) this registers one multi-line string, but later steps print their output line by line. A single line of the secret echoed by a subsequent step (for example a `cat`, a verbose tool or an error message) may therefore not be redacted and would appear in clear text in the workflow logs. A value with a trailing newline or CRLF line endings has the same problem, because the mask then includes the newline and never matches a printed line. Empty values are now also sent to `add-mask`, which the runner rejects with a warning; the old code skipped empty lines. Keep masking each non-empty line separately.
+      start_line: 81
+      end_line: 81
+      existing_code: |
+        command.issue('add-mask', value);
+      improved_code: |
+        for (const line of value.replace(/\r/g, '').split('\n')) {
+            if (line.length > 0) {
+                command.issue('add-mask', line);
+            }
+        }
+  security_concerns: |
+    Sensitive information exposure: `src/action.js` no longer masks each line of a retrieved secret. Multi-line secret values (private keys, certificates, JSON credentials) can be printed unredacted in workflow logs by later steps that output individual lines, or whenever the value has a trailing newline or CRLF line endings.

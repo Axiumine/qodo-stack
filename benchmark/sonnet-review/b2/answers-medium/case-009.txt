@@ -1,0 +1,23 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/deploy/prune-releases.sh
+      issue_header: |
+        Unvalidated keep
+      issue_content: |
+        `keep` is used in arithmetic without validation, although `deploy.sh` validates the other numeric settings with `require_uint`. With `KEEP_RELEASES=0`, `tail -n +1` selects every release for removal, including the live one that `current` points to, right after a healthy deploy. The running service then loses its files, and the next restart or rollback has nothing to load. A non-numeric value such as `KEEP_RELEASES=abc` makes the script abort after the deploy, so `deploy.sh` exits non-zero for a deploy that succeeded. Require `keep` to be a number of at least 1, and never remove the release that `current` points to.
+      start_line: 17
+      end_line: 17
+      existing_code: |
+        keep="$1"
+      improved_code: |
+        keep="$1"
+        require_uint "$keep"
+        [ "$keep" -ge 1 ] || die "keep must be at least 1"
+  security_concerns: |
+    No
+```

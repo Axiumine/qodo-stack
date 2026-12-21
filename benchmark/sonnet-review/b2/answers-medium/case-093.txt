@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/views/SearchView.vue
+      issue_header: |
+        Stale Response Race
+      issue_content: |
+        `runSearch` has no guard against out-of-order responses, unlike `FacetPanel`, which uses a `ticket`. If the user changes filters twice more than 250ms apart and the first request is slower, its response lands last. It overwrites `result` with hits for the old filters and sets `loading` to false while the newer request is still pending. The list then no longer matches the filters shown in the UI and the URL.
+      start_line: 23
+      end_line: 34
+  security_concerns: |
+    No
+```

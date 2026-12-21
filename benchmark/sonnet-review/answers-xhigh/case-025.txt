@@ -1,0 +1,15 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/feed/repository.ts
+      issue_header: |
+        Skipped Rows
+      issue_content: |
+        The cursor holds only `createdAt` and the next page filters with `created_at < $2`, so rows that share the last returned item's timestamp but did not fit on that page are never returned. The new `importActivities` makes this easy to hit, because it stamps every row of the whole import with the same `importedAt`. After an import of more than a page of events, the page that reaches them shows at most 30, and the next cursor jumps past all the rest. Carry both `createdAt` and `id` in the cursor and filter with `(created_at, id) < (...)` to match the `ORDER BY`. This needs changes to the cursor encoding, `listActivity` and the route. If `created_at` stores microseconds, the cursor must also preserve them, since `decodeCursor` truncates to milliseconds. The paging test uses only distinct timestamps, so it does not catch this.
+      start_line: 25
+      end_line: 26
+  security_concerns: |
+    No

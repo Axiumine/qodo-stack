@@ -1,0 +1,36 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/components/DueDateBadge.vue
+      issue_header: |
+        Stale Badge
+      issue_content: |
+        Low severity. The `badge` computed reads the current date through `todayDateOnly()`, but Vue only tracks `props.due`, `props.done` and `props.locale`, so the clock is not a reactive input. In a tab left open past midnight, a row that said "Due tomorrow" keeps saying it on the day it is due. A row that said "Due today" never turns into "Overdue since ..." until the task changes or the page reloads. A shared reactive "today" ref that refreshes at local midnight would fix it.
+      start_line: 13
+      end_line: 13
+    - relevant_file: |
+        src/utils/dueDates.ts
+      issue_header: |
+        Range Check
+      issue_content: |
+        Only affects dates at the edge of the supported range. `addMonths` can return a string that `parseDateOnly` rejects, because `parseDateOnly` accepts only years 1900-9999 and `addMonths` does not check the result year. `addMonths('9999-12-31', 1)` returns `10000-01-31` and `addMonths('1900-01-15', -1)` returns `1899-12-15`. Neither is `null`, so the `due === null` guard in `snooze` does not trigger. The malformed due date is then saved, and `DueDateBadge` hides the badge for it because `daysBetween` returns `null`. A task with a far-future sentinel date such as 9999-12-31 is the realistic trigger.
+      start_line: 57
+      end_line: 59
+      existing_code: |
+        const year = Math.floor(index / 12)
+        const month = index - year * 12 + 1
+        return toDateOnly({ year, month, day: Math.min(parts.day, daysInMonth(year, month)) })
+      improved_code: |
+        const year = Math.floor(index / 12)
+        const month = index - year * 12 + 1
+        if (year < 1900 || year > 9999) {
+          return null
+        }
+        return toDateOnly({ year, month, day: Math.min(parts.day, daysInMonth(year, month)) })
+  security_concerns: |
+    No
+```

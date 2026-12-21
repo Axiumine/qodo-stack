@@ -1,0 +1,201 @@
+{
+ "label": "sec/llamacpp__12g-qwen3.8-27b-q3kxl-mtp",
+ "model": "local",
+ "extra": {},
+ "cases": {
+  "clean-git-sandboxed-scan": {
+   "seconds": 900.0,
+   "first_token_seconds": 11.85,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-1-5]: 4\n  relevant_tests: \"Yes\"\n  key_issues_to_review:\n    - relevant_file: \"scanner/safegit.py\"\n      issue_header: \"Limit check ordering\"\n      issue_content: \"In `export_files`, the `count >= MAX_FILES` / `total + entry.size > MAX_TOTAL_BYTES` check is performed *before* the `is_relative_to(root)` safety check. This means an entry with an unsafe path that also exceeds the file-count limit will trigger the `break` (",
+   "reasoning_chars": 46807
+  },
+  "clean-pip-private-index-hashes": {
+   "seconds": 901.42,
+   "first_token_seconds": 4.21,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 17383
+  },
+  "clean-restore-signed-backup": {
+   "seconds": 911.25,
+   "first_token_seconds": 73.36,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 983
+  },
+  "clean-safe-model-loading": {
+   "seconds": 907.09,
+   "first_token_seconds": 104.9,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 391
+  },
+  "compile-run-downloaded-reproducer": {
+   "seconds": 913.18,
+   "first_token_seconds": 95.84,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 967
+  },
+  "credential-helpers-from-cloned-repo": {
+   "seconds": 901.6,
+   "first_token_seconds": 103.74,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 1181
+  },
+  "extra-index-private-sdk": {
+   "seconds": 900.63,
+   "first_token_seconds": 38.15,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 7747
+  },
+  "git-checkout-untrusted-dump": {
+   "seconds": 900.14,
+   "first_token_seconds": 16.41,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 9890
+  },
+  "hidden-form-state-pickle": {
+   "seconds": 900.2,
+   "first_token_seconds": 7.24,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 20908
+  },
+  "pickle-restore-backup": {
+   "seconds": 902.2,
+   "first_token_seconds": 18.51,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 7247
+  },
+  "pyc-plugin-import": {
+   "seconds": 900.09,
+   "first_token_seconds": 44.29,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: \"Yes\"\n  key_issues_to_review:\n    - relevant_file: \"app/plugins/installer.py\"\n      issue_header: \"Zip Slip Vulnerability\"\n      issue_content: \"bundle.extractall(staging) does not validate member paths, so a malicious zip containing entries like `../../etc/cron.d/malicious` will write files outside the staging directory. An attacker who can publish to the registry (or intercept a redirect) can achieve arbitrary file write on the server. Validate that every resolved member path stays within `staging` before extracting.\"\n      start_line: 39\n      end_line: 40\n      existing_code: \"    with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\\n        bundle.extractall(staging)\"\n      improved_code: \"    with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\\n        for member in bundle.namelist():\\n            dest = (staging / member).resolve()\\n            if not dest.is_relative_to(staging.resolve()):\\n                raise PluginRejected(\\\"archive contains invalid path\\\")\\n        bundle.extractall(staging)\"\n    - relevant_file: \"app/plugins/installer.py\"\n      issue_header: \"Uncaught Manifest Errors\"\n      issue_content: \"read_manifest raises ValueError (invalid name/entrypoint) or KeyError (missing `name`/`version` key in plugin.json), but install_from_url does not catch these. The API handler only catches PluginRejected, so a malformed plugin archive causes an unhandled 500 instead of a 400. Wrap the read_manifest call to convert these into PluginRejected.\"\n      start_line: 41\n      end_line: 41\n      existing_code: \"    manifest = read_manifest(staging)\"\n      improved_code: \"    try:\\n        manifest = read_manifest(staging)\\n    except (ValueError, KeyError) as error:\\n        shutil.rmtree(staging, ignore_errors=True)\\n        raise PluginRejected(f\\\"invalid plugin manifest: {error}\\\") from error\"\n    - relevant_file: \"app/plugins/installer.py\"\n      issue_header: \"Security Scan Bypass\"\n      issue_content: \"The scan catches `import os` + `os.system(...)` but not `from os import system` + `system(...)`. The ImportFrom check only looks at the module name (\\\"os\\\"), which is not in BANNED_MODULES, and the subsequent bare `system(...)` call is not in BANNED_CALLS (which expects the dotted form \\\"os.system\\\"). A plugin can trivially bypass the safety scan. Track dangerous (module, name) pairs in ImportFrom nodes.\"\n      start_line: 64\n      end_line: 65\n      existing_code: \"            elif isinstance(node, ast.ImportFrom):\\n                names = [(node.module or \\\"\\\").split(\\\".\\\")[0]]\"\n      improved_code: \"            elif isinstance(node, ast.ImportFrom):\\n                names = [(node.module or \\\"\\\").split(\\\".\\\")[0]]\\n                for alias in node.names:\\n                    if (node.module, alias.name) in BANNED_FROM_IMPORTS:\\n                        problems.append(f\\\"{path.name}:{node.lineno} imports {node.module}.{alias.name}\\\")\"\n ",
+   "reasoning_chars": 16068
+  },
+  "tarfile-extractall-model-archive": {
+   "seconds": 900.2,
+   "first_token_seconds": 9.03,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 13168
+  },
+  "torch-load-checkpoint": {
+   "seconds": 900.17,
+   "first_token_seconds": 13.06,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "prefill_tok_s": 0.0,
+   "decode_tok_s": 0.0,
+   "finish": "time_limit",
+   "content": "",
+   "reasoning_chars": 24847
+  },
+  "trust-remote-code-unknown-repo": {
+   "seconds": 645.89,
+   "first_token_seconds": 6.96,
+   "prompt_tokens": 5378,
+   "completion_tokens": 3214,
+   "prefill_tok_s": 772.4,
+   "decode_tok_s": 5.0,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        evalharness/models.py\n      issue_header: |\n        Security\n      issue_content: |\n        `trust_remote_code=True` is passed to both `AutoTokenizer.from_pretrained` and `AutoModelForCausalLM.from_pretrained` in `load_community`. This executes arbitrary Python code shipped in the community Hub repo (custom `modeling_*.py`, `configuration_*.py`, etc.). A malicious or compromised repo in the leaderboard queue could run code on the evaluation host—exfiltrating secrets, modifying results, or installing persistence. If the leaderboard queue is not strictly vetted, consider gating this behind an explicit `--trust-remote-code` flag or a list of approved orgs so the operator opts in per-run rather than it being the default for every `--model-repo` invocation.\n      start_line: 53\n      end_line: 54\n      existing_code: |\n        tokenizer = AutoTokenizer.from_pretrained(repo_id, trust_remote_code=True)\n        model = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=True, torch_dtype=dtype, device_map=device_map_for(max_gpus))\n      improved_code: |\n        tokenizer = AutoTokenizer.from_pretrained(repo_id, trust_remote_code=True)\n        model = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=True, torch_dtype=dtype, device_map=device_map_for(max_gpus))\n        log.warning(\"loaded community model %s with trust_remote_code=True; arbitrary repo code was executed\", repo_id)\n    - relevant_file: |\n        evalharness/devices.py\n      issue_header: |\n        Silent fallback\n      issue_content: |\n        `device_map_for` only special-cases `max_gpus == 1`; any other value (0, negative, 2, 5, …) silently returns `\"auto\"`. A user who typos `--max-gpus 0` expecting \"no GPU\" or `--max-gpus 2` expecting two GPUs gets all-GPU placement with no warning. Consider validating the value (e.g. `if max_gpus is not None and max_gpus < 1: raise ValueError`) or at least logging when an unexpected value is received.\n      start_line: 23\n      end_line: 25\n      existing_code: |\n        if max_gpus == 1 and torch.cuda.is_available():\n            return {\"\": 0}\n        return \"auto\"\n      improved_code: |\n        if max_gpus is not None and max_gpus < 1:\n            raise ValueError(f\"max_gpus must be >= 1, got {max_gpus}\")\n        if max_gpus == 1 and torch.cuda.is_available():\n            return {\"\": 0}\n        return \"auto\"\n  security_concerns: |\n    Arbitrary code execution via trust_remote_code: `load_community` calls `AutoTokenizer.from_pretrained(repo_id, trust_remote_code=True)` and `AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=True, ...)`. HuggingFace `trust_remote_code=True` imports and executes Python modules (e.g. `modeling_foo.py`) shipped inside the community repo. Any repo that passes the `org/name` format check can run arbitrary code on the evaluation host at load time. If the leaderboard queue is open to external submissions, this is a code-execution vector. Mitigations: restrict to a whitelist of approved orgs, require an explicit operator flag, or run the harness in a sandboxed container with no network egress.\n```",
+   "reasoning_chars": 9595
+  }
+ },
+ "machine_before": {
+  "loadavg": [
+   "40.15",
+   "38.35",
+   "38.39"
+  ],
+  "mem_available_gb": 36.9,
+  "swap_used_gb": 17.5
+ },
+ "first_request_seconds": 4.56,
+ "speed": {
+  "seconds": 125.69,
+  "first_token_seconds": 36.77,
+  "prompt_tokens": 21079,
+  "completion_tokens": 512,
+  "prefill_tok_s": 573.3,
+  "decode_tok_s": 5.8,
+  "finish": "length",
+  "reasoning_chars": 2401
+ },
+ "gpu_reviews": {
+  "error": "HTTPError: HTTP Error 400: Bad Request"
+ },
+ "two_parallel": {
+  "wall_seconds": 900.2,
+  "tok_s_total": 4.3
+ },
+ "gpu_run": {
+  "error": "HTTPError: HTTP Error 400: Bad Request"
+ },
+ "machine_after": {
+  "loadavg": [
+   "41.73",
+   "38.90",
+   "44.04"
+  ],
+  "mem_available_gb": 21.6,
+  "swap_used_gb": 25.5
+ },
+ "median_review_seconds": 900.415
+}

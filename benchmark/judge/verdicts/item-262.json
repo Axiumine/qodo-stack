@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`stop()` only clears the timer and awaits `current`, and the loop in `runSessionCleanup` checks no stop flag, so shutdown can wait for up to 100 batches."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The chain on server.ts lines 16-19 has no catch, so a rejection of `pool.end()` ends the process through an unhandled rejection with a non-zero code; it is rare and the process still exits."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The job already bounds its load with `LIMIT` batches, SKIP LOCKED, sequential calls and `maxPerRun`, so the harm from missing pauses is speculation without a concrete failure."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "`startSessionCleanup` only uses `setInterval` (line 47), so the first run comes one interval after boot and frequent restarts delay the cleanup; `findSession` ignores expired rows, so the effect is only extra rows."}
+]

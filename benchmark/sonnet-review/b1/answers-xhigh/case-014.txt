@@ -1,0 +1,49 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/core/src/service/helpers/external-authentication/external-authentication.service.ts
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The PR removes the `config.verified` guard from `createCustomerAndUser`, along with the `UnverifiedExternalEmailError` class in `errors.ts` and its import. Any existing User with a matching email address is now reused and linked to the external identity whether or not the provider verified the email. An attacker who authenticates through an external provider that does not validate email ownership can present a victim's email address, have their external identity attached to the victim's account, and be logged in as the victim. This reintroduces the account-takeover hole that the removed check was added to close, and the change is unrelated to the dashboard redirect work in the rest of the PR. Restore the guard, the error class and the import.
+      start_line: 107
+      end_line: 108
+      existing_code: |
+        if (existingUser) {
+            user = existingUser;
+      improved_code: |
+        if (existingUser) {
+            // Link only when the external provider has verified ownership of the email address.
+            if (!config.verified) {
+                throw new UnverifiedExternalEmailError();
+            }
+            user = existingUser;
+    - relevant_file: |
+        packages/dashboard/src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        This page uses a plain `useQuery`, so a failed initial load (network error, 5xx, or a permission error after retries) leaves `productData` undefined with `isFetching` false. The hook treats that as "not found" and silently redirects to the products list, so a transient error bounces the user off the page with no error shown. A genuine not-found resolves to `{ product: null }`, so `productData` is defined and the redirect still works if the hook is skipped when `productData` is undefined.
+      start_line: 183
+      end_line: 183
+      existing_code: |
+        useRedirectToListOnNotFound(productData?.product, { isFetching });
+      improved_code: |
+        useRedirectToListOnNotFound(productData?.product, { isFetching, skip: !productData });
+    - relevant_file: |
+        packages/dashboard/src/lib/hooks/use-redirect-to-list-on-not-found.ts
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The fallback to `/` is likely never taken. `router.matchRoutes` normally returns at least the root match even when the path matches no route (that match is flagged as not found), so `.length > 0` is always true. If a detail page's first path segment has no list route, the user is redirected to a non-existent path instead of the dashboard root, which contradicts the documented behaviour. This only matters for detail routes whose first segment is not a real list route.
+      start_line: 61
+      end_line: 61
+      existing_code: |
+        const target = router.matchRoutes(listPath).length > 0 ? listPath : '/';
+      improved_code: |
+        const target = router.matchRoutes(listPath).some(match => match.routeId !== '__root__') ? listPath : '/';
+  security_concerns: |
+    Account takeover: the removed `verified` check in `createCustomerAndUser` lets an unverified external identity be linked to an existing account that has the same email address. An attacker using an external authentication provider that does not verify email ownership can sign in with a victim's email address and gain access to the victim's account. The check, the `UnverifiedExternalEmailError` class and its import should be restored.

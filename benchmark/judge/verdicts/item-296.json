@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`load()` sets `loadedId` only on success (line 26), so after a failed load the textarea stays readonly and Save disabled with no retry until the note changes or the page is reloaded."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`setText` on line 40 writes the whole text to localStorage synchronously on each input event, which has a cost only for very long notes."}
+]

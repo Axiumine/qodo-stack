@@ -1,0 +1,10 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "The docstring (line 12) says the dump has at most two decimals so no rounding occurs, and the half-even rounding is a defensible intended choice; the 'warehouse expects half-up' premise is unsupported by the diff."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "Line 32 consumes the generator that main() passes (line 56), so writerows at line 37 writes nothing and every CLI run produces a header-only CSV while logging a full count."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "export_rows iterates rows twice (lines 32 and 37) and main() passes a one-shot generator, so the CSV contains only the header; tests use lists and miss it."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "Counting at line 32 exhausts the generator from main(), so writerows at line 37 gets nothing; the run logs success and exits 0 with a header-only file."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "sum(1 for _ in rows) at line 32 exhausts the generator expression built in main() (line 56), so writerows outputs only the header while the log reports the count."},
+{"id": "R06", "verdict": "NOT_A_BUG", "reason": "Nothing in the diff shows the dump has Z-suffixed timestamps or fixes the Python version; the failure depends on an unshown input and runtime, so it is speculative."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "Lines 32 and 37 iterate the same one-shot generator from main() twice, so the output CSV is header-only while the log shows the correct count."},
+{"id": "R08", "verdict": "NOT_A_BUG", "reason": "The Z-suffix failure is speculative (no such input shown), and the truncation claim is wrong because sum() at line 32 runs the parsing before target.open('w') at line 34."}
+]

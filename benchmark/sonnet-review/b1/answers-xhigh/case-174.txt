@@ -1,0 +1,29 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/Illuminate/Validation/Rules/DatabaseRule.php
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        `queryConditions()` now treats `where()` values equal to `'NULL'` or `'NOT_NULL'`, or starting with `!`, as literal strings. Before, they meant IS NULL, IS NOT NULL and not-equal. Existing callers such as `Rule::unique('users')->where('status', '!archived')` or `->where('deleted_at', 'NULL')` silently change meaning to `status = '!archived'` / `deleted_at = 'NULL'`. These match no rows, so a `unique` check always passes (duplicates are accepted) and an `exists` check always fails. `formatWheres()` and `__toString()` still emit the old special-value encoding, so the same rule behaves differently as an object than when it is stringified into a rule string. If this is intended, it is a breaking change that should be called out and covered by tests.
+      start_line: 242
+      end_line: 248
+    - relevant_file: |
+        src/Illuminate/Validation/ValidationData.php
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        The wildcard quantifier changed from `[^\.]*` to `[^\.]+`, and `Validator::getExplicitKeys()` got the same change. `*` no longer matches an empty path segment. This is unrelated to the rest of the PR and narrows matching for empty-string keys, e.g. a JSON body `{"items":{"":{"name":"x"}}}` checked against `items.*.name`. The key `items..name` is no longer gathered, and `getExplicitKeys()` returns no keys for it. For that key, `*` placeholders in dependent-rule parameters and in messages are left unreplaced. The impact is narrow, but the change is not described by the PR.
+      start_line: 58
+      end_line: 58
+      existing_code: |
+        $pattern = str_replace('\*', '[^\.]+', preg_quote($attribute, '/'));
+      improved_code: |
+        $pattern = str_replace('\*', '[^\.]*', preg_quote($attribute, '/'));
+  security_concerns: |
+    No
+```

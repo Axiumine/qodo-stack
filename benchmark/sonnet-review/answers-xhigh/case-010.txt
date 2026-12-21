@@ -1,0 +1,47 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/oci/src/credentials.ts
+      issue_header: |
+        Credential Leak
+      issue_content: |
+        Substring matching with `key.includes(registry)` can send one registry's credentials to another host. For example, pulling from `hcr.io` matches a stored `ghcr.io` key, and `example.com` matches `registry.example.com`. It can also pick `my-registry.io` over an exact `registry.io` entry, depending on key order. Removing the Docker Hub alias handling also means `registry-1.docker.io` no longer finds credentials stored under `https://index.docker.io/v1/`.
+      start_line: 49
+      end_line: 53
+      existing_code: |
+        const credKey =
+          Object.keys(dockerConfig.auths || {}).find((key) =>
+            key.includes(registry)
+          ) || registry;
+        const creds = dockerConfig.auths?.[credKey];
+      improved_code: |
+        const canonicalize = (value: string): string => {
+          const host = value.replace(/^https?:\/\//, '').split('/')[0];
+          return /^((index|registry-1)\.)?docker\.io$/.test(host) ? 'docker.io' : host;
+        };
+        const credKey = Object.keys(dockerConfig.auths || {}).find(
+          (key) => canonicalize(key) === canonicalize(registry)
+        );
+        const creds = credKey ? dockerConfig.auths?.[credKey] : undefined;
+    - relevant_file: |
+        packages/core/src/asn1/parse.ts
+      issue_header: |
+        Denial of Service
+      issue_content: |
+        The `BigInt` accumulator in `parseOID` has no size limit. A crafted OID with a very long run of continuation bytes (high bit set) makes each shift copy an ever-growing number, so parsing time grows quadratically. If such an OID comes from untrusted DER, a large enough input can stall the process. Capping the arc size (128 bits still allows UUID-based arcs) avoids this.
+      start_line: 104
+      end_line: 104
+      existing_code: |
+        val = (val << 7n) + BigInt(n & 0x7f);
+      improved_code: |
+        val = (val << 7n) + BigInt(n & 0x7f);
+        if (val >> 128n > 0n) {
+          throw new ASN1ParseError('OID arc too large');
+        }
+  security_concerns: |
+    Credential exposure: registry credential lookup in `credentials.ts` now uses substring matching instead of exact host matching. An image reference pointing at a host whose name is a substring of a configured key (e.g. `hcr.io` against `ghcr.io`) would receive that registry's credentials, so whoever controls that host could capture them.
+
+    Denial of service: `parseOID` now accumulates arcs in an unbounded `BigInt`, so a very large crafted OID can consume excessive CPU.

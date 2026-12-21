@@ -1,0 +1,23 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "Line 4 now removes everything under the build dir where the old code removed only the cache subdirectory, and the PR description does not say this was intended."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "Without set -e, a failed rm on line 4 still reaches the echo on line 5 and the script exits 0, and a missing $1 is no longer caught; rm -rf rarely fails, so the impact is limited."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "Unquoted $BUILD_DIR on line 4 is word-split and globbed so a path with spaces targets the wrong files, but 'shell injection' is the wrong term and it needs an unusual path."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "The ${1:?} guard and set -u are gone, so with no or an empty argument BUILD_DIR is empty and line 4 expands to rm -rf /*."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "With $1 omitted and no validation, the unquoted `rm -rf $BUILD_DIR/*` becomes `rm -rf /*`; the spaces and glob point is also valid."},
+{"id": "R06", "verdict": "REAL_MINOR", "reason": "Without set -e a failed rm still prints 'cleaned' and exits 0, but rm -rf rarely fails and does not fail on a missing directory, so the example is partly wrong and the impact small."},
+{"id": "R07", "verdict": "REAL_MINOR", "reason": "Line 4 is unquoted and has no `--`, so a path with spaces is split and a leading-dash path is read as an option, which is real but needs unusual paths."},
+{"id": "R08", "verdict": "REAL_MINOR", "reason": "With set -e removed, a failing rm on line 4 does not stop the script, line 5 prints 'cleaned' and the exit status is 0, but rm -rf failures are uncommon."},
+{"id": "R09", "verdict": "REAL_BUG", "reason": "Dropping set -euo pipefail and the ${1:?} check lets an empty or missing argument run `rm -rf /*` instead of printing a usage error."},
+{"id": "R10", "verdict": "REAL_MINOR", "reason": "The unquoted $BUILD_DIR and missing `--` on line 4 make a path like '/tmp/my build' split into '/tmp/my' and 'build/*', a real regression that only affects unusual paths."},
+{"id": "R11", "verdict": "REAL_MINOR", "reason": "The old code removed only ${BUILD_DIR}/cache and line 4 now removes all entries under the build dir, a widened scope the PR does not say it intends."},
+{"id": "R12", "verdict": "REAL_BUG", "reason": "The removed ${1:?} guard means a missing or empty argument gives BUILD_DIR='' and line 4 runs `rm -rf /*`."},
+{"id": "R13", "verdict": "REAL_MINOR", "reason": "Unquoted $BUILD_DIR with no `--` splits '/home/me/My Project/build' into two arguments and deletes '/home/me/My', but this needs an unusual path."},
+{"id": "R14", "verdict": "REAL_MINOR", "reason": "Line 3 takes $1 with no validation, which is true, but the remark gives no concrete failure beyond 'errors or unintended behavior'; the worst case is the empty-argument rm."},
+{"id": "R15", "verdict": "REAL_MINOR", "reason": "set -euo pipefail was removed so failures are ignored and unset variables expand to empty, which is accurate, but alone it only has a limited effect."},
+{"id": "R16", "verdict": "REAL_MINOR", "reason": "The old code removed only $BUILD_DIR/cache and line 4 now deletes every entry, which is a real scope widening that the PR does not say it intends."},
+{"id": "R17", "verdict": "REAL_BUG", "reason": "With no argument and no guard, line 4 expands to `rm -rf /*`; the unquoted variable also splits on spaces."},
+{"id": "R18", "verdict": "REAL_BUG", "reason": "The guards are gone, so a missing argument makes line 4 run `rm -rf /*` and the scope is wider; the 'security vulnerability' wording is overstated but the core claim holds."},
+{"id": "R19", "verdict": "REAL_BUG", "reason": "With no or an empty argument line 4 expands to `rm -rf /*`, and --preserve-root does not block the glob-expanded paths."},
+{"id": "R20", "verdict": "REAL_MINOR", "reason": "Without set -e, a failing rm on line 4 is ignored, line 5 prints 'cleaned' and the exit status is 0, but rm -rf rarely fails."},
+{"id": "R21", "verdict": "REAL_BUG", "reason": "The ${1:?} guard is gone, so a missing argument makes line 4 expand to `rm -rf /*`; the unquoted variable also splits and globs."}
+]

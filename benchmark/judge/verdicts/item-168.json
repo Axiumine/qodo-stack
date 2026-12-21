@@ -1,0 +1,5 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "buildAuditCsv passes only strings, dates and null to csvCell, so no negative number occurs; the failure needs a hypothetical future caller."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "The export route sets only Content-Type and Content-Disposition (lines 34-35), so a sensitive file carries no no-store directive, a hardening gap with no demonstrated leak."},
+{"id": "R03", "verdict": "NOT_A_BUG", "reason": "The size is deliberately bounded by MAX_ROWS = 50 000 and LIMIT, with a documented 422 above it, and no heap failure follows from a few tens of MB."}
+]

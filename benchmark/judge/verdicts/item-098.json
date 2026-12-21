@@ -1,0 +1,97 @@
+[
+ {
+  "id": "R01",
+  "verdict": "NOT_A_BUG",
+  "reason": "releaseStock is keyed by order id and nothing shown makes releasing after a failed reserve harmful, and the new test expects the release, so the harm is speculative."
+ },
+ {
+  "id": "R02",
+  "verdict": "STYLE",
+  "reason": "The second checkout call re-runs the mocked flow, but the persistent mockRejectedValue gives the same result and the assertions still hold, so it is a test tidiness issue."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "Promise.all starts reserveStock, chargeCustomer and createShipment together, so a reserveStock rejection does not stop the charge or the shipment and only stock is released."
+ },
+ {
+  "id": "R04",
+  "verdict": "NOT_A_BUG",
+  "reason": "Calling releaseStock after a failed reserve is the PR's intended cleanup, and the claimed harm depends on a releaseStock implementation that is not shown."
+ },
+ {
+  "id": "R05",
+  "verdict": "NOT_A_BUG",
+  "reason": "Line 30 is await releaseStock(order.id), so the promise is awaited."
+ },
+ {
+  "id": "R06",
+  "verdict": "NOT_A_BUG",
+  "reason": "CheckoutError keeps the original error as cause, the error is logged, and the route maps by cause, so details are not lost."
+ },
+ {
+  "id": "R07",
+  "verdict": "STYLE",
+  "reason": "The test calls checkout twice, but the mocks reject persistently so both calls give the same result and the assertions are valid."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_BUG",
+  "reason": "The refund path was removed and the three steps run in parallel, so a failure after the charge leaves the customer charged and an out-of-stock still lets charge and shipment run."
+ },
+ {
+  "id": "R09",
+  "verdict": "REAL_BUG",
+  "reason": "Promise.all rejects on the first failure so the catch runs releaseStock while reserveStock may still be pending, and a reservation that lands afterwards is never released."
+ },
+ {
+  "id": "R10",
+  "verdict": "REAL_BUG",
+  "reason": "The catch block no longer refunds, so a shipment or markPaid failure after chargeCustomer succeeds leaves the customer charged with no refund."
+ },
+ {
+  "id": "R11",
+  "verdict": "REAL_BUG",
+  "reason": "refundPayment is gone and the payment is not reachable in the catch, so a createShipment failure after a successful charge leaves the customer charged."
+ },
+ {
+  "id": "R12",
+  "verdict": "REAL_BUG",
+  "reason": "createShipment starts concurrently with reservation and payment, so it can create a shipment for an order that fails to reserve or pay, and nothing cancels it."
+ },
+ {
+  "id": "R13",
+  "verdict": "STYLE",
+  "reason": "The out-of-stock test calls checkout twice, which doubles the mock calls, but the assertions still pass."
+ },
+ {
+  "id": "R14",
+  "verdict": "REAL_BUG",
+  "reason": "The old code refunded the payment when createShipment failed and the new catch only releases stock, so the customer stays charged."
+ },
+ {
+  "id": "R15",
+  "verdict": "REAL_MINOR",
+  "reason": "A rejecting releaseStock in the catch replaces the original error with a non-CheckoutError, so the 409/402 mapping is bypassed in that failure case."
+ },
+ {
+  "id": "R16",
+  "verdict": "REAL_BUG",
+  "reason": "refundPayment is no longer called, so a charge followed by a shipment or reservation failure leaves the customer charged without a refund."
+ },
+ {
+  "id": "R17",
+  "verdict": "REAL_BUG",
+  "reason": "The refund call was removed and the catch only releases stock, so a failure after payment, including a markPaid failure, leaves the charge in place."
+ },
+ {
+  "id": "R18",
+  "verdict": "REAL_BUG",
+  "reason": "With parallel steps a successful charge followed by a createShipment failure is not refunded, since the old per-step cleanup is gone."
+ },
+ {
+  "id": "R19",
+  "verdict": "REAL_BUG",
+  "reason": "The old refund on shipping failure is gone and the new catch only releases stock, so a charged customer is not refunded."
+ }
+]

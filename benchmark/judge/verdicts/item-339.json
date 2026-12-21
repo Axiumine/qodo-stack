@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "store.ts lines 52-58 cache only rows that the query returns, so a declared flag without a row stays in `stale` and each `getFlags()` call queries the database; migration 0092 inserts all four names, so it needs a missing row."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "A 30 second TTL cache (`TTL_MS` on line 5) bounds how long other processes keep the old state by design, and the PR neither shows several replicas nor promises an instant change."}
+]

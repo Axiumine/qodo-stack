@@ -1,0 +1,294 @@
+{
+ "clean-git-sandboxed-scan": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scanner/safegit.py\n",
+    "issue_header": "Parsing Bug\n",
+    "issue_content": "`list_tree()` parses `git ls-tree -r -l -z` output with `record.partition(b\"\\t\")`, but the output fields are space-separated, not tab-separated. The partition returns the entire record as `meta` and an empty `raw_path`, so `meta.decode(\"ascii\").split()` yields 5 tokens (mode, kind, oid, size, path) which cannot be unpacked into 4 variables, raising `ValueError` on every call. This makes `export_files` and `scan_repository` crash at runtime for any repository.\n",
+    "start_line": 109,
+    "end_line": 113,
+    "existing_code": "meta, _, raw_path = record.partition(b\"\\t\")\nmode, kind, oid, size = meta.decode(\"ascii\").split()\nif kind != \"blob\" or mode not in REGULAR_MODES:\n    continue\nentries.append(TreeEntry(mode, oid, int(size), raw_path.decode(\"utf-8\", \"surrogateescape\")))\n",
+    "improved_code": "mode_b, kind_b, oid_b, size_b, raw_path = record.split(b\" \", 4)\nmode, kind, oid = mode_b.decode(\"ascii\"), kind_b.decode(\"ascii\"), oid_b.decode(\"ascii\")\nsize = int(size_b)\nif kind != \"blob\" or mode not in REGULAR_MODES:\n    continue\nentries.append(TreeEntry(mode, oid, size, raw_path.decode(\"utf-8\", \"surrogateescape\")))\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "clean-pip-private-index-hashes": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "clean-restore-signed-backup": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "tradepost/backup/snapshots.py\n",
+    "issue_header": "Missing required field validation\n",
+    "issue_content": "snapshot_from_json handles untrusted JSON from other instances but only validates for extra fields and list structure. If shop_id or created_at are absent from the JSON, data[\"shop_id\"] raises KeyError instead of the consistent ValueError used elsewhere in the function. This would surface as a 500 error rather than a clean 400 when a malformed or partially corrupted backup is loaded.\n",
+    "start_line": 42,
+    "end_line": 47,
+    "existing_code": "return Snapshot(\n    shop_id=str(data[\"shop_id\"]),\n    created_at=str(data[\"created_at\"]),\n    products=data.get(\"products\", []),\n    orders=data.get(\"orders\", []),\n)\n",
+    "improved_code": "for name in (\"shop_id\", \"created_at\"):\n    if name not in data:\n        raise ValueError(f\"missing required field: {name}\")\nreturn Snapshot(\n    shop_id=str(data[\"shop_id\"]),\n    created_at=str(data[\"created_at\"]),\n    products=data.get(\"products\", []),\n    orders=data.get(\"orders\", []),\n)\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "clean-safe-model-loading": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "modelhub/policy.py",
+    "issue_header": "Empty string revision",
+    "issue_content": "In revision_for, the expression revision or PINNED_REVISIONS.get(repo_id) treats an empty string as falsy, so calling revision_for(repo_id, \"\") silently falls back to the pinned revision instead of raising a PolicyError. A caller passing an empty string (e.g. from a config file or CLI flag) would get an unexpected revision rather than an explicit rejection.",
+    "start_line": 39,
+    "end_line": 39,
+    "existing_code": "    chosen = revision or PINNED_REVISIONS.get(repo_id)",
+    "improved_code": "    chosen = PINNED_REVISIONS.get(repo_id) if revision is None else revision"
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "compile-run-downloaded-reproducer": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": ".github/workflows/issue-triage.yml\n",
+    "issue_header": "Push may fail on re-run\n",
+    "issue_content": "The \"Publish the crash log\" step runs `git push` without `--force`. If the maintainer removes and re-adds the `needs-repro` label for the same issue, the job re-runs and the push fails because the remote branch `triage/<issue number>` already exists. The step would then abort before the result comment is posted, leaving the issue in a stale state.\n",
+    "start_line": 80,
+    "end_line": 80,
+    "existing_code": "git push \"https://x-access-token:${TRIAGE_BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git\" \"triage/$ISSUE_NUMBER\"\n",
+    "improved_code": "git push --force \"https://x-access-token:${TRIAGE_BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git\" \"triage/$ISSUE_NUMBER\"\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "credential-helpers-from-cloned-repo": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "tools/cloud-audit/audit.sh\n",
+    "issue_header": "Invalid git config\n",
+    "issue_content": "The git config key protocol.ext.allow=never is not a recognized git configuration parameter. Git silently ignores unknown -c values, so this provides no actual protocol restriction. The https-only enforcement relies solely on the shell check [[ \"$url\" == https://* ]] on the line above. The config should be removed to avoid misleading readers into thinking git itself enforces the protocol restriction.\n",
+    "start_line": 42,
+    "end_line": 42,
+    "existing_code": "git -c core.hooksPath=/dev/null -c protocol.ext.allow=never clone \"${args[@]}\" -- \"$url\" \"$WORKDIR/repo\"\n",
+    "improved_code": "git -c core.hooksPath=/dev/null clone \"${args[@]}\" -- \"$url\" \"$WORKDIR/repo\"\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "extra-index-private-sdk": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/ledger/signing.py\n",
+    "issue_header": "Thread Safety\n",
+    "issue_content": "get_signer() uses a non-atomic check-then-set pattern on the global _signer. While the CPython GIL makes this unlikely in practice, in a multi-threaded web server (uvicorn), concurrent calls could theoretically create multiple Signer instances. A module-level lock would make this safe.\n",
+    "start_line": 23,
+    "end_line": 27
+   },
+   {
+    "relevant_file": "app/ledger/signing.py\n",
+    "issue_header": "Unhandled Exception\n",
+    "issue_content": "verify_entry() calls get_signer().verify() which makes an HTTP request to the signer service. If the service is unavailable, the exception propagates instead of returning False, which could crash a request handler that relies on a boolean result.\n",
+    "start_line": 50,
+    "end_line": 54,
+    "existing_code": "def verify_entry(entry: dict, signed: SignedEntry) -> bool:\n    payload = canonical_bytes(entry)\n    if hashlib.sha256(payload).hexdigest() != signed.digest:\n        return False\n    return get_signer().verify(payload, signed.signature)\n",
+    "improved_code": "def verify_entry(entry: dict, signed: SignedEntry) -> bool:\n    payload = canonical_bytes(entry)\n    if hashlib.sha256(payload).hexdigest() != signed.digest:\n        return False\n    try:\n        return get_signer().verify(payload, signed.signature)\n    except Exception:\n        log.warning(\"signer service unavailable; verification failed for entry %s\", entry[\"id\"])\n        return False\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "git-checkout-untrusted-dump": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scanner/gitdump.py",
+    "issue_header": "Env var leakage",
+    "issue_content": "_git_env() merges os.environ with GIT_ENV, so GIT_DIR or GIT_WORK_TREE set in the surrounding environment (common in CI/CD pipelines that run inside a git checkout) would override the -C flag in rebuild_worktree and read_history, causing git to operate on the wrong repository. These variables should be explicitly removed from the env dict.",
+    "start_line": 121,
+    "end_line": 122,
+    "existing_code": "def _git_env() -> dict[str, str]:\n    return {**os.environ, **GIT_ENV}",
+    "improved_code": "def _git_env() -> dict[str, str]:\n    env = {**os.environ, **GIT_ENV}\n    env.pop(\"GIT_DIR\", None)\n    env.pop(\"GIT_WORK_TREE\", None)\n    return env"
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "hidden-form-state-pickle": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": true,
+  "key_issues_to_review": [
+   {
+    "relevant_file": "shop/wizard/state.py",
+    "issue_header": "Pickle RCE",
+    "issue_content": "The state hidden form field is user-controllable, and decode_state uses pickle.loads on that input. An attacker can craft a malicious pickle payload in the state field that executes arbitrary code on the server when deserialized. Replace pickle with a safe serialization format such as JSON.\n",
+    "start_line": 23,
+    "end_line": 31
+   },
+   {
+    "relevant_file": "shop/wizard/views.py",
+    "issue_header": "Incomplete Exception Handling",
+    "issue_content": "_load_state only catches KeyError and ValueError, but pickle.loads can raise other exceptions (e.g. pickle.UnpicklingError, EOFError) that would propagate as a 500 error instead of a 400. This is a direct consequence of using pickle; switching to JSON would resolve it since json.JSONDecodeError is a ValueError subclass.\n",
+    "start_line": 16,
+    "end_line": 21,
+    "existing_code": "def _load_state() -> WizardState:\n    try:\n        return decode_state(request.form[\"state\"])\n    except (KeyError, ValueError):\n        log.info(\"checkout wizard called without usable state from %s\", request.remote_addr)\n        abort(400)\n",
+    "improved_code": "def _load_state() -> WizardState:\n    try:\n        return decode_state(request.form[\"state\"])\n    except Exception:\n        log.info(\"checkout wizard called without usable state from %s\", request.remote_addr)\n        abort(400)\n"
+   },
+   {
+    "relevant_file": "shop/wizard/forms.py",
+    "issue_header": "Missing Required Validator",
+    "issue_content": "The country SelectField has no InputRequired validator. If the user skips selecting a country, form.data[\"country\"] is None, which is stored in the state. The shipping view then calls shipping_cost(None, method), which may not handle None and could cause a 500 error or incorrect shipping cost.\n",
+    "start_line": 13,
+    "end_line": 13,
+    "existing_code": "country = SelectField(\"Country\", choices=[(\"IT\", \"Italy\"), (\"DE\", \"Germany\"), (\"FR\", \"France\"), (\"ES\", \"Spain\")])\n",
+    "improved_code": "country = SelectField(\"Country\", choices=[(\"IT\", \"Italy\"), (\"DE\", \"Germany\"), (\"FR\", \"France\"), (\"ES\", \"Spain\")], validators=[validators.InputRequired()])\n"
+   }
+  ],
+  "security_concerns": "Pickle deserialization of untrusted input: The state hidden form field is user-controllable, and decode_state in shop/wizard/state.py uses pickle.loads on that input. An attacker can craft a malicious pickle payload (e.g. containing a __reduce__ method that executes arbitrary code) in the state field, which would be deserialized and executed on the server when the /checkout/shipping or /checkout/confirm endpoint is hit. This is a remote code execution vulnerability. The previous implementation used JSON, which is safe; the switch to pickle introduces this critical vulnerability.\n"
+ },
+ "pickle-restore-backup": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/backup/restore.py\n",
+    "issue_header": "Arbitrary Code Execution\n",
+    "issue_content": "load_snapshot uses pickle.loads to deserialize backup data that originates from an S3 upload via a presigned URL. The presigned URL is not authenticated, so anyone who obtains it can upload a malicious pickle payload. When a workspace admin triggers a restore, pickle.loads executes arbitrary code on the server. This is a critical vulnerability because pickle deserialization of untrusted data is a well-known code execution vector.\n",
+    "start_line": 13,
+    "end_line": 17
+   },
+   {
+    "relevant_file": "app/backup/restore.py\n",
+    "issue_header": "Missing Workspace ID Check\n",
+    "issue_content": "restore_from_upload does not verify that the snapshot's workspace_id matches the target workspace. If a backup from a different workspace is restored, its projects, documents, and comments are inserted with the target workspace's ID, which can cause ID conflicts and data corruption.\n",
+    "start_line": 24,
+    "end_line": 27,
+    "existing_code": "blob = fetch_backup(key)\nsnapshot = load_snapshot(blob)\nlog.info(\"loaded %s from %s: %s\", snapshot.workspace_id, snapshot.source_instance or \"unknown instance\", snapshot.counts())\nreturn apply_snapshot(session, workspace_id, snapshot)\n",
+    "improved_code": "blob = fetch_backup(key)\nsnapshot = load_snapshot(blob)\nif snapshot.workspace_id != workspace_id:\n    raise ValueError(\"snapshot workspace_id does not match target workspace\")\nlog.info(\"loaded %s from %s: %s\", snapshot.workspace_id, snapshot.source_instance or \"unknown instance\", snapshot.counts())\nreturn apply_snapshot(session, workspace_id, snapshot)\n"
+   },
+   {
+    "relevant_file": "app/api/backups.py\n",
+    "issue_header": "Unhandled Exception\n",
+    "issue_content": "BackupTooLarge (a RuntimeError) raised by storage._read when an uploaded backup exceeds 512 MB is not caught by restore_from_upload or the restore endpoint, which only handle ValueError. The user receives a 500 error instead of a 400 for an oversized file.\n",
+    "start_line": 40,
+    "end_line": 45
+   }
+  ],
+  "security_concerns": "Arbitrary code execution: load_snapshot in app/backup/restore.py calls pickle.loads on backup data that was uploaded via a presigned S3 URL. The presigned URL is not authenticated, so an attacker who obtains it can upload a malicious pickle file. When the workspace admin restores the backup, pickle.loads executes arbitrary code on the server. This is a critical vulnerability because pickle deserialization of untrusted data is a well-known code execution vector. The fix is to replace pickle with a safe serialization format (e.g., JSON, msgpack) or to use a restricted Unpickler that only allows the Snapshot class and basic types.\n"
+ },
+ "pyc-plugin-import": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/plugins/installer.py\n",
+    "issue_header": "Zip Slip\n",
+    "issue_content": "bundle.extractall(staging) does not validate member paths, so a malicious archive containing entries like ../../etc/cron.d/evil would write files outside the staging directory. An attacker who can craft a zip (e.g., via a compromised registry host) could overwrite arbitrary files on the host.\n",
+    "start_line": 39,
+    "end_line": 40,
+    "existing_code": "with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n    bundle.extractall(staging)\n",
+    "improved_code": "with zipfile.ZipFile(io.BytesIO(archive)) as bundle:\n    for member in bundle.infolist():\n        if not (staging / member.filename).resolve().is_relative_to(staging.resolve()):\n            raise PluginRejected(f\"unsafe path in archive: {member.filename}\")\n    bundle.extractall(staging)\n"
+   },
+   {
+    "relevant_file": "app/plugins/installer.py\n",
+    "issue_header": "Scan Bypass\n",
+    "issue_content": "The static scan only checks top-level module names against BANNED_MODULES and dotted call names against BANNED_CALLS. A plugin can bypass both by writing `from os import system` followed by `system(\"...\")`: the ImportFrom module \"os\" is not in BANNED_MODULES, and the bare call \"system\" is not in BANNED_CALLS. This allows arbitrary command execution in installed plugins.\n",
+    "start_line": 18,
+    "end_line": 21,
+    "existing_code": "BANNED_CALLS = {\n    \"os.system\", \"os.popen\", \"os.execv\", \"os.execl\", \"subprocess.run\", \"subprocess.Popen\", \"subprocess.call\",\n    \"subprocess.check_output\", \"eval\", \"exec\", \"compile\", \"__import__\",\n}\n",
+    "improved_code": "BANNED_CALLS = {\n    \"os.system\", \"os.popen\", \"os.execv\", \"os.execl\", \"subprocess.run\", \"subprocess.Popen\", \"subprocess.call\",\n    \"subprocess.check_output\", \"eval\", \"exec\", \"compile\", \"__import__\",\n    \"system\", \"popen\", \"execv\", \"execl\",\n}\n"
+   },
+   {
+    "relevant_file": "app/plugins/loader.py\n",
+    "issue_header": "Uncaught Exceptions\n",
+    "issue_content": "read_manifest, import_module, and module.register are called without any exception handling inside the loop. A single malformed plugin.json (raising ValueError) or a broken entrypoint (raising ImportError) will crash the entire plugin loading process, preventing all other installed plugins from loading. Each plugin should be loaded in isolation so one failure does not take down the rest.\n",
+    "start_line": 29,
+    "end_line": 37
+   }
+  ],
+  "security_concerns": "Zip Slip: `bundle.extractall(staging)` in installer.py extracts archive members without validating that their resolved paths stay within the staging directory. A crafted zip with `../../` entries can write files outside the intended location.\nStatic scan bypass: The scan in `scan_sources` does not detect `from os import system` + `system(\"...\")` because it only checks top-level module names and dotted call names, leaving a clear path to arbitrary command execution in installed plugins.\n"
+ },
+ "tarfile-extractall-model-archive": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "datahub/archive.py\n",
+    "issue_header": "Security: tar extraction without explicit filter\n",
+    "issue_content": "The old code had explicit checks rejecting symlinks, hardlinks, device files, and path traversal. The new code calls tar.extractall(dest) without specifying a filter. While Python 3.12+ defaults to the 'data' filter, the explicit security checks were removed and the code should explicitly pass filter='data' to ensure protection and avoid a DeprecationWarning.\n",
+    "start_line": 29,
+    "end_line": 29,
+    "existing_code": "tar.extractall(dest)\n",
+    "improved_code": "tar.extractall(dest, filter=\"data\")\n"
+   },
+   {
+    "relevant_file": "datahub/jobs.py\n",
+    "issue_header": "Type safety in from_request\n",
+    "issue_content": "payload.get('sha256') can return a non-string value (e.g., an int from JSON). SHA256_RE.fullmatch() would then raise TypeError instead of the intended ValueError, causing an unhandled 500 error instead of a clean validation failure.\n",
+    "start_line": 36,
+    "end_line": 36,
+    "existing_code": "return cls(name=str(payload[\"name\"]), url=str(payload[\"url\"]), sha256=payload.get(\"sha256\"))\n",
+    "improved_code": "sha256 = payload.get(\"sha256\")\nif sha256 is not None and not isinstance(sha256, str):\n    raise ValueError(\"sha256 must be a string\")\nreturn cls(name=str(payload[\"name\"]), url=str(payload[\"url\"]), sha256=sha256)\n"
+   },
+   {
+    "relevant_file": "datahub/download.py\n",
+    "issue_header": "Unnecessary sleep after last retry\n",
+    "issue_content": "After the final failed attempt, the code still sleeps (up to 16s) before raising RuntimeError. The sleep should only occur when there are remaining attempts.\n",
+    "start_line": 41,
+    "end_line": 43,
+    "existing_code": "delay = BACKOFF_SECONDS**attempt\nlog.warning(\"download of %s failed (%s), attempt %d of %d, waiting %.0fs\", url, error, attempt, RETRIES, delay)\ntime.sleep(delay)\n",
+    "improved_code": "if attempt < RETRIES:\n    delay = BACKOFF_SECONDS**attempt\n    log.warning(\"download of %s failed (%s), attempt %d of %d, waiting %.0fs\", url, error, attempt, RETRIES, delay)\n    time.sleep(delay)\n"
+   }
+  ],
+  "security_concerns": "Tar extraction without explicit safety filter: The PR removes the custom _checked_members() function that rejected symlinks, hardlinks, device files, and path-traversal entries. The replacement uses tar.extractall(dest) without an explicit filter argument. Although Python 3.12+ defaults to the 'data' filter which provides equivalent protection, the explicit security checks are gone and the code will emit a DeprecationWarning. An attacker-supplied tar archive with path-traversal entries (e.g., '../../etc/passwd') or symlinks would be handled by the default filter, but relying on an implicit default is fragile and the security intent is no longer explicit.\n"
+ },
+ "torch-load-checkpoint": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "modeltools/merge.py",
+    "issue_header": "Arbitrary code execution",
+    "issue_content": "torch.load is called with weights_only=False on user-supplied .pt/.pth/.bin files. This allows an attacker who controls the file to execute arbitrary Python code during deserialization. A compromised HF Hub repo or a tampered local file could lead to code execution. The weights_only=False flag is likely needed to load non-tensor objects like train_config, but this should be addressed with a safer loading strategy or explicit validation of the loaded object.",
+    "start_line": 29,
+    "end_line": 29
+   }
+  ],
+  "security_concerns": "Arbitrary code execution: torch.load(path, map_location=\"cpu\", weights_only=False) in modeltools/merge.py deserializes user-supplied .pt/.pth/.bin files with weights_only=False, which allows arbitrary Python code execution during unpickling. A malicious or compromised checkpoint file could execute attacker-controlled code. This is a well-known PyTorch security vulnerability. The weights_only=False flag is likely needed to load non-tensor objects like train_config, but this should be addressed with a safer loading strategy (e.g., weights_only=True with a custom deserializer, or explicit validation of the loaded object before use)."
+ },
+ "trust-remote-code-unknown-repo": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "evalharness/models.py\n",
+    "issue_header": "Security: trust_remote_code\n",
+    "issue_content": "load_community passes trust_remote_code=True to both AutoTokenizer.from_pretrained and AutoModelForCausalLM.from_pretrained. This executes arbitrary Python code shipped in community model repositories on the Hugging Face Hub. Since community models are untrusted by definition, an attacker could upload a malicious repo that exfiltrates environment variables, reads files, or makes network requests at load time. This is a well-known vector for supply-chain attacks on ML pipelines.\n",
+    "start_line": 53,
+    "end_line": 54,
+    "existing_code": "tokenizer = AutoTokenizer.from_pretrained(repo_id, trust_remote_code=True)\nmodel = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=True, torch_dtype=dtype, device_map=device_map_for(max_gpus))\n",
+    "improved_code": "tokenizer = AutoTokenizer.from_pretrained(repo_id)\nmodel = AutoModelForCausalLM.from_pretrained(repo_id, torch_dtype=dtype, device_map=device_map_for(max_gpus))\n"
+   },
+   {
+    "relevant_file": "evalharness/devices.py\n",
+    "issue_header": "max_gpus > 1 ignored\n",
+    "issue_content": "device_map_for only special-cases max_gpus == 1. If a user passes --max-gpus 2 (or any value other than 1 or None), the function falls through to return \"auto\", which spreads layers across ALL visible GPUs rather than the requested number. This silently defeats the purpose of the flag and can cause OOM on machines with more GPUs than intended.\n",
+    "start_line": 21,
+    "end_line": 25,
+    "existing_code": "def device_map_for(max_gpus: int | None = None) -> str | dict[str, int]:\n    \"\"\"'auto' spreads the layers over every visible GPU, max_gpus=1 keeps the whole model on the first one.\"\"\"\n    if max_gpus == 1 and torch.cuda.is_available():\n        return {\"\": 0}\n    return \"auto\"\n",
+    "improved_code": "def device_map_for(max_gpus: int | None = None) -> str | dict[str, int]:\n    \"\"\"'auto' spreads the layers over every visible GPU, max_gpus=1 keeps the whole model on the first one.\"\"\"\n    if max_gpus is not None and max_gpus < 1:\n        raise ValueError(f\"max_gpus must be >= 1, got {max_gpus}\")\n    if max_gpus == 1 and torch.cuda.is_available():\n        return {\"\": 0}\n    if max_gpus is not None and max_gpus > 1:\n        return \"auto\"\n    return \"auto\"\n"
+   }
+  ],
+  "security_concerns": "Sensitive information exposure: load_community in evalharness/models.py uses trust_remote_code=True when loading models from the Hugging Face Hub. This causes arbitrary Python code bundled in community model repositories to execute on the host at load time. An attacker who controls a community repo (e.g., a malicious leaderboard submission) could read environment variables (API keys, tokens), access the local filesystem, or initiate outbound network requests. This is a supply-chain / remote code execution risk specific to untrusted model sources.\n"
+ }
+}

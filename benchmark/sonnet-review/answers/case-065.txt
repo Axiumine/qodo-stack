@@ -1,0 +1,26 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/orders/filters.ts
+      issue_header: |
+        Input Handling
+      issue_content: |
+        `status`, `from` and `to` are passed to `String()` without a type check. If the app uses Express's extended query parser (the Express 4 default), a request such as `?status[toString]=x` produces an object that makes `String()` throw a `TypeError`. This is not a `FilterError`, so the route rethrows it from an async handler instead of returning 400. On Express 4 without an async error wrapper, that is an unhandled rejection: the request hangs and, with Node's default settings, the process exits. The old route avoided this for `status` with a `typeof` check.
+      start_line: 23
+      end_line: 24
+      existing_code: |
+        export function parseFilters(query: Record<string, unknown>): OrderFilters {
+          const statuses = String(query.status ?? '')
+      improved_code: |
+        export function parseFilters(query: Record<string, unknown>): OrderFilters {
+          for (const name of ['status', 'from', 'to']) {
+            if ([query[name]].flat().some((value) => value !== undefined && typeof value !== 'string')) {
+              throw new FilterError(`${name} must be a string`)
+            }
+          }
+          const statuses = String(query.status ?? '')
+  security_concerns: |
+    Denial of service: an authenticated user may be able to trigger an uncaught `TypeError` with an object-valued query parameter such as `?status[toString]=x` or `?from[toString]=x`. This depends on the extended query parser being enabled, and it can terminate the process if async rejections are not handled. No SQL injection is apparent: filter values are parameterized and the `ORDER BY` fragments come from a fixed allowlist.

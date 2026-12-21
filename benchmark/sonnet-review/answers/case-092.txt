@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        src/reports/summary.ts
+      issue_header: |
+        Cross-tenant Leak
+      issue_content: |
+        The cache key contains only `month`, while the query is filtered by `tenant_id`. After one tenant requests a month's summary, any other tenant asking for the same month within the one-hour TTL gets the first tenant's invoice totals from Redis. Include `tenantId` in the key.
+      start_line: 5
+      end_line: 5
+      existing_code: |
+        const key = `summary:${month}`
+      improved_code: |
+        const key = `summary:${tenantId}:${month}`
+  security_concerns: |
+    Sensitive information exposure: the Redis key `summary:${month}` is shared by all tenants, so one tenant can receive another tenant's per-category invoice totals. For example, if tenant A requests a given month first, tenant B requesting that month within the next hour is served A's cached data. The key must be scoped by `tenantId`.
+```

@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/scheduler/leader.ts
+      issue_header: |
+        Lock Never Expires
+      issue_content: |
+        The `leader:digest` key is set with `NX` but no expiry. If the leader process dies while holding it (crash, OOM kill, redeploy mid-run) or `releaseLeadership` fails because of a transient Redis error, the key stays forever. Every later `claimLeadership` call from every instance then returns false, so `runDigest` returns `'not-leader'` on each tick and no digest is sent again. The failure is silent: `index.ts` only logs the result at info level and `digest:last-success` just stops advancing. Give the lock a TTL longer than the longest expected run, and keep the compare-and-delete release as is.
+      start_line: 11
+      end_line: 11
+      existing_code: |
+        const reply = await redis.set(`leader:${name}`, instanceId, 'NX')
+      improved_code: |
+        const reply = await redis.set(`leader:${name}`, instanceId, 'EX', 30 * 60, 'NX')
+  security_concerns: |
+    No
+```

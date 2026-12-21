@@ -1,0 +1,36 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        cairosvg/defs.py
+      issue_header: |
+        Security Regression
+      issue_content: |
+        This PR removes the `reference_count` guard from `use()`, along with its `self.reference_count = 0` initialization in `Surface.__init__` (`cairosvg/surface.py`). That guard aborted rendering after 100 000 referenced elements for non-`unsafe` trees. Without it, nothing limits nested `<use>` expansion. A small untrusted SVG where each group holds ten `<use>` elements pointing at the next group, nested six or seven levels deep, forces millions of renders. This is the classic "billion laughs" case. It exhausts CPU and memory in any service that renders user-supplied SVGs. The PR description ("Update service code") does not explain why a safeguard is being dropped. If the removal is not intentional, restore the check and the counter initialization.
+      start_line: 336
+      end_line: 337
+      existing_code: |
+        """Draw the content of another SVG node."""
+        surface.context.save()
+      improved_code: |
+        """Draw the content of another SVG node."""
+        surface.reference_count += 1
+        if not node.unsafe and surface.reference_count > 100_000:
+            raise ValueError('Abort rendering: more than 100 000 referenced elements')
+        surface.context.save()
+    - relevant_file: |
+        cairosvg/path.py
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        The rewrite is not equivalent when the segment length is exactly zero. The old code gave `-pi / 2` for `size(...) > 0` being false, which includes zero. `copysign(pi / 2, 0.0)` now gives `+pi / 2`. A zero-length vertical segment such as `v 0`, or `V` to the current y, therefore gets a vertex angle flipped by 180 degrees. This changes `marker-start`, `marker-mid` and `marker-end` orientation with `orient="auto"` on such degenerate segments. The same pattern is in the `V` branch (`copysign(pi / 2, size(surface, y, 'y') - old_y)`). The impact is minor, but a refactor should not alter output.
+      start_line: 426
+      end_line: 426
+      existing_code: |
+        angle = copysign(pi / 2, size(surface, y, 'y'))
+      improved_code: |
+        angle = pi / 2 if size(surface, y, 'y') > 0 else -pi / 2
+  security_concerns: |
+    Denial of service: the removed `reference_count` check in `use()` was the only limit on nested `<use>` expansion for untrusted (non-`unsafe`) SVG input. A crafted SVG with exponentially nested `<use>` references (billion-laughs style) can now consume unbounded CPU and memory during rendering, so a service that renders user-supplied SVGs could be taken down.

@@ -1,0 +1,47 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        packages/happy-dom/src/module/ECMAScriptModuleCompiler.ts
+      issue_header: |
+        Invalid Output
+      issue_content: |
+        With the identifier check removed, any non-empty part of an `export { ... }` list is emitted as code. If the list contains a `//` line comment (and `removeMultilineComments` strips only block comments, as its name suggests), the comment stays attached to the next name. For `a, // note` followed by `b` on the next line, the generated `exports['...']` key contains a raw newline, which is a syntax error for the whole module. Previously that entry was only skipped. Stripping line comments before splitting fixes this without restoring the ASCII-only check.
+      start_line: 374
+      end_line: 374
+      existing_code: |
+        				const parts = this.removeMultilineComments(match[16]).split(/\s*,\s*/);
+      improved_code: |
+        				const parts = this.removeMultilineComments(match[16])
+        					.replace(/\/\/.*$/gm, '')
+        					.split(/\s*,\s*/);
+    - relevant_file: |
+        packages/happy-dom/src/nodes/html-element/HTMLElementUtility.ts
+      issue_header: |
+        Shadow DOM
+      issue_content: |
+        `isInert` stops at a shadow root, because the root has no `getAttribute` and no parent node. An element inside the shadow tree of an `inert` host, or of a host with an `inert` ancestor, can therefore still be focused. The walk should continue from the shadow root to its `host`.
+      start_line: 111
+      end_line: 116
+      existing_code: |
+        		while (current && typeof current.getAttribute === 'function') {
+        			if (current.getAttribute('inert') !== null) {
+        				return true;
+        			}
+        			current = <HTMLElement | SVGElement | null>current[PropertySymbol.parentNode];
+        		}
+      improved_code: |
+        		while (current) {
+        			if (typeof current.getAttribute === 'function' && current.getAttribute('inert') !== null) {
+        				return true;
+        			}
+        			current = <HTMLElement | SVGElement | null>(
+        				(current[PropertySymbol.parentNode] || (<any>current).host || null)
+        			);
+        		}
+  security_concerns: |
+    No
+```

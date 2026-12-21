@@ -1,0 +1,8 @@
+[
+  {"id": "R01", "verdict": "STYLE", "reason": "It only asks to update the module docstring at gitdump.py line 1 and names no wrong behaviour of the code itself."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`rebuild_worktree` runs `git checkout` at gitdump.py lines 127-130 with the `.git/config` downloaded from the scanned site, so settings such as core.fsmonitor run commands on the scanner host."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "`text=True` at line 138 decodes foreign commit data strictly, and the UnicodeDecodeError is not caught in `scan_target`, so one commit with a Latin-1 name aborts the whole run."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "Running `git checkout` on an untrusted downloaded repository at lines 127-130 does allow code execution, because its config can set a hooks path or a file system monitor command."},
+  {"id": "R05", "verdict": "REAL_BUG", "reason": "`f.result()` at worker.py line 42 rethrows any exception that `scan_target` does not catch, such as a decode error from `read_history`, and all other reports are lost."},
+  {"id": "R06", "verdict": "NOT_A_BUG", "reason": "A stray GIT_DIR or a dangerous global git config on the scanner's own host is an assumed condition that the PR does not show."}
+]

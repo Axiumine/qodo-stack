@@ -1,0 +1,9 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "The retry test at client.test.ts lines 93-103 never checks the Authorization header of the third call, so it cannot catch the stale token that apiFetch really resends."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "client.ts line 21 retries with the same request object whose header still holds the rejected token, so the retry gets 401 again and the user is signed out."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "The token returned by refreshTokens() at line 20 is discarded and the old Authorization header is sent again, which ends in clearTokens()."},
+{"id": "R04", "verdict": "REAL_BUG", "reason": "headers is built once before the first fetch and never updated after the refresh, so the retry carries the old token."},
+{"id": "R05", "verdict": "NOT_A_BUG", "reason": "apiFetch already rejects with raw fetch errors when the network fails, and keeping the session on a non-401 refresh failure by throwing is the correct outcome."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "fetch(url, request) at line 21 reuses the rejected bearer token, so the refresh-and-retry path signs the user out."},
+{"id": "R07", "verdict": "REAL_BUG", "reason": "The retry after a 401 is sent with the old Authorization header, so a revoked or skewed access token always leads to an unnecessary sign-out."}
+]

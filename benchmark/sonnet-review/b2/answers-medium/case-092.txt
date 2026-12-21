@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/scheduler/leader.ts
+      issue_header: |
+        Lock Without Expiry
+      issue_content: |
+        The leader key is set with `NX` but no TTL. If the leading instance crashes, is OOM-killed or loses its connection between `claimLeadership` and `releaseLeadership`, the `finally` block never runs and `leader:digest` stays in Redis forever. Every instance then gets `not-leader` on every tick, so digests stop being sent until someone deletes the key by hand. The scheduler logs this only as a normal 'digest tick' with result `not-leader`, so nothing flags it. Set an expiry longer than the longest expected run, for example with `'PX', ttlMs`.
+      start_line: 11
+      end_line: 11
+      existing_code: |
+        const reply = await redis.set(`leader:${name}`, instanceId, 'NX')
+      improved_code: |
+        const reply = await redis.set(`leader:${name}`, instanceId, 'PX', LEADER_TTL_MS, 'NX')
+  security_concerns: |
+    No
+```

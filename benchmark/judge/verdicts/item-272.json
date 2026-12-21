@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "App.vue line 17 puts the theme class on the inner `.app` div, so `color-scheme` does not reach the root, and the page canvas and scrollbars around it stay in the default scheme."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "`Canvas` and `CanvasText` are valid CSS system colors that follow `color-scheme`, so the declarations on lines 42-43 work."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "`AbortSignal.timeout` has been in all major browsers since 2022, and nothing in the PR says that older ones are supported."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "`writeStored` catches the error on purpose so that the app works when storage is blocked; the setting still applies to the session, and losing it on reload is the intended fallback."}
+]

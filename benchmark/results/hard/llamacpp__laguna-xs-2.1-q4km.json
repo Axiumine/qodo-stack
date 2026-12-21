@@ -1,0 +1,325 @@
+{
+ "label": "hard/llamacpp__laguna-xs-2.1-q4km",
+ "model": "local",
+ "extra": {},
+ "cases": {
+  "cache-invalidation-bulk-path": {
+   "seconds": 61.52,
+   "first_token_seconds": 1.32,
+   "prompt_tokens": 4870,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 3694.9,
+   "decode_tok_s": 136.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 44363
+  },
+  "clean-ci-quoted-shell": {
+   "seconds": 32.44,
+   "first_token_seconds": 0.71,
+   "prompt_tokens": 3852,
+   "completion_tokens": 4448,
+   "prefill_tok_s": 5417.0,
+   "decode_tok_s": 140.2,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 16313
+  },
+  "clean-cors-url-parse": {
+   "seconds": 60.17,
+   "first_token_seconds": 0.78,
+   "prompt_tokens": 4455,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5727.9,
+   "decode_tok_s": 137.9,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 30115
+  },
+  "clean-money-integer-cents": {
+   "seconds": 55.63,
+   "first_token_seconds": 1.23,
+   "prompt_tokens": 6147,
+   "completion_tokens": 7404,
+   "prefill_tok_s": 4980.7,
+   "decode_tok_s": 136.1,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/billing/money.ts\n      issue_header: |\n        Inconsistent Validation\n      issue_content: |\n        The `sumCents` function only validates the total sum, not individual values. If you pass `[-1, 2]`, it returns 1 without throwing, even though -1 is an invalid cents value. This allows invalid data to silently pass through.\n      start_line: 29\n      end_line: 33\n      existing_code: |\n        export function sumCents(values: number[]): number {\n          const total = values.reduce((sum, value) => sum + value, 0)\n          assertCents(total)\n          return total\n        }\n      improved_code: |\n        export function sumCents(values: number[]): number {\n          const total = values.reduce((sum, value) => {\n            assertCents(value)\n            return sum + value\n          }, 0)\n          assertCents(total)\n          return total\n        }\n    - relevant_file: |\n        src/billing/money.ts\n      issue_header: |\n        Regex Too Restrictive\n      issue_content: |\n        The `DECIMAL_AMOUNT` regex `/^(\\d{1,9})(?:\\.(\\d{1,2}))?$/` only allows 1-9 digits before the decimal, limiting parseable amounts to ~99 billion cents. But `MAX_CENTS` is 1 trillion cents (10 billion dollars). This means `toCents` cannot parse valid amounts like '10000000000.00' (10 billion dollars), creating an inconsistency between the parser and validator.\n      start_line: 6\n      end_line: 6\n      existing_code: |\n        const DECIMAL_AMOUNT = /^(\\d{1,9})(?:\\.(\\d{1,2}))?$/\n      improved_code: |\n        const DECIMAL_AMOUNT = /^(\\d{1,12})(?:\\.(\\d{1,2}))?$/\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 21498
+  },
+  "clean-python-list-materialised": {
+   "seconds": 43.69,
+   "first_token_seconds": 0.72,
+   "prompt_tokens": 4098,
+   "completion_tokens": 5952,
+   "prefill_tok_s": 5706.5,
+   "decode_tok_s": 138.5,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        reports/export_invoices.py\n      issue_header: |\n        Indentation Bug\n      issue_content: |\n        The `writer.writeheader()` and `writer.writerows(rows)` calls in `write_chunk` have incorrect indentation (9 spaces instead of 8), placing them outside the `with` block. This will cause an IndentationError when the code runs.\n      start_line: 33\n      end_line: 34\n      existing_code: |\n         writer.writeheader()\n         writer.writerows(rows)\n      improved_code: |\n        writer.writeheader()\n        writer.writerows(rows)\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 21947
+  },
+  "clean-rn-hooks-refactor": {
+   "seconds": 38.21,
+   "first_token_seconds": 1.12,
+   "prompt_tokens": 5850,
+   "completion_tokens": 5048,
+   "prefill_tok_s": 5200.5,
+   "decode_tok_s": 136.1,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 20853
+  },
+  "clean-sort-whitelist": {
+   "seconds": 60.05,
+   "first_token_seconds": 0.85,
+   "prompt_tokens": 4697,
+   "completion_tokens": 8114,
+   "prefill_tok_s": 5510.8,
+   "decode_tok_s": 137.1,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/orders/repository.ts\n      issue_header: |\n        SQL Parameter Type Issue\n      issue_content: |\n        The buildWhere function pushes an array (filters.statuses) directly as a parameter for use with ANY() in PostgreSQL. While the pg driver can handle array parameters, the params array is typed as unknown[], which loses type safety. More critically, the query construction relies on the database driver properly serializing the array parameter. If the driver doesn't handle this correctly, the query will fail or return incorrect results.\n      start_line: 6\n      end_line: 22\n      existing_code: |\n        function buildWhere(orgId: string, filters: OrderFilters) {\n          const params: unknown[] = [orgId]\n          const clauses = ['o.org_id = $1']\n          if (filters.statuses.length > 0) {\n            params.push(filters.statuses)\n            clauses.push(`o.status = ANY($${params.length})`)\n          }\n          if (filters.from) {\n            params.push(filters.from)\n            clauses.push(`o.created_at >= $${params.length}`)\n          }\n          if (filters.to) {\n            params.push(filters.to)\n            clauses.push(`o.created_at < $${params.length}`)\n          }\n          return { where: clauses.join(' AND '), params }\n        }\n      improved_code: |\n        function buildWhere(orgId: string, filters: OrderFilters) {\n          const params: (string | Date)[] = [orgId]\n          const clauses = ['o.org_id = $1']\n          if (filters.statuses.length > 0) {\n            params.push(filters.statuses.join(','))\n            clauses.push(`o.status = ANY(string_to_array($${params.length}, ','))`\n          }\n          if (filters.from) {\n            params.push(filters.from)\n            clauses.push(`o.created_at >= $${params.length}`)\n          }\n          if (filters.to) {\n            params.push(filters.to)\n            clauses.push(`o.created_at < $${params.length}`)\n          }\n          return { where: clauses.join(' AND '), params }\n        }\n    - relevant_file: |\n        src/orders/filters.ts\n      issue_header: |\n        Null Handling in parseDate\n      issue_content: |\n        The parseDate function only checks for undefined and empty string, but does not handle null values. If a query parameter is explicitly set to null, the function will attempt to create a Date from the string \"null\", resulting in an invalid date that throws a FilterError. This could cause unexpected validation failures for legitimate requests.\n      start_line: 12\n      end_line: 21\n      existing_code: |\n        function parseDate(raw: unknown, name: string): Date | undefined {\n          if (raw === undefined || raw === '') {\n            return undefined\n          }\n          const date = new Date(String(raw))\n          if (Number.isNaN(date.getTime())) {\n            throw new FilterError(`${name} is not a valid date`)\n          }\n          return date\n        }\n      improved_code: |\n        function parseDate(raw: unknown, name: string): Date | undefined {\n          if (raw === undefined || raw === null || raw === '') {\n            return undefined\n          }\n          const date = new Date(String(raw))\n          if (Number.isNaN(date.getTime())) {\n            throw new FilterError(`${name} is not a valid date`)\n          }\n          return date\n        }\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 28750
+  },
+  "clean-ssrf-guarded-webhook": {
+   "seconds": 63.05,
+   "first_token_seconds": 1.65,
+   "prompt_tokens": 7913,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 4804.2,
+   "decode_tok_s": 133.4,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 25445
+  },
+  "clean-upsert-membership": {
+   "seconds": 60.83,
+   "first_token_seconds": 0.85,
+   "prompt_tokens": 4649,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5462.9,
+   "decode_tok_s": 136.6,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 49819
+  },
+  "cors-regex-unanchored": {
+   "seconds": 60.6,
+   "first_token_seconds": 0.75,
+   "prompt_tokens": 4215,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5608.3,
+   "decode_tok_s": 136.9,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 32849
+  },
+  "cursor-equal-timestamps": {
+   "seconds": 60.03,
+   "first_token_seconds": 0.75,
+   "prompt_tokens": 4387,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5842.9,
+   "decode_tok_s": 138.2,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 31110
+  },
+  "dst-day-boundary": {
+   "seconds": 29.53,
+   "first_token_seconds": 1.06,
+   "prompt_tokens": 5350,
+   "completion_tokens": 3967,
+   "prefill_tok_s": 5058.5,
+   "decode_tok_s": 139.3,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/reports/queries.ts\n      issue_header: |\n        Logic Bug\n      issue_content: |\n        Both `meter` and `meters` filters can be applied simultaneously when both are provided, leading to a query with conflicting WHERE conditions. The code uses two independent `if` statements instead of `if-else if`, so if a caller provides both `filter.meter` and `filter.meters`, both conditions get added to the query, which is likely unintended behavior.\n      start_line: 17\n      end_line: 24\n      existing_code: |\n        if (filter.meter) {\n          params.push(filter.meter)\n          where.push(`meter = $${params.length}`)\n        }\n        if (filter.meters && filter.meters.length > 0) {\n          params.push(filter.meters)\n          where.push(`meter = ANY($${params.length})`)\n        }\n      improved_code: |\n        if (filter.meter) {\n          params.push(filter.meter)\n          where.push(`meter = $${params.length}`)\n        } else if (filter.meters && filter.meters.length > 0) {\n          params.push(filter.meters)\n          where.push(`meter = ANY($${params.length})`)\n        }\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 12353
+  },
+  "email-case-uniqueness": {
+   "seconds": 36.89,
+   "first_token_seconds": 0.92,
+   "prompt_tokens": 5132,
+   "completion_tokens": 5027,
+   "prefill_tok_s": 5605.7,
+   "decode_tok_s": 139.7,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/auth/users.ts\n      issue_header: |\n        Inconsistent Email Normalization\n      issue_content: |\n        The registerUser function only trims the email (input.email.trim()) but does not lowercase it, while normalizeEmail performs both trim and lowercase. This inconsistency means emails like 'Ann@example.com' and 'ann@example.com' would be treated as different addresses, potentially allowing duplicate registrations. The unique database index won't prevent this since it's case-sensitive.\n      start_line: 43\n      end_line: 44\n      existing_code: |\n        const email = input.email.trim()\n        const existing = await findByEmail(email)\n      improved_code: |\n        const email = normalizeEmail(input.email)\n        const existing = await findByEmail(email)\n    - relevant_file: |\n        src/auth/users.ts\n      issue_header: |\n        Missing Null Check\n      issue_content: |\n        The changeEmail function returns rows[0] without verifying it exists. If the user ID doesn't exist in the database, the UPDATE query returns an empty array, causing rows[0] to be undefined. This violates the function's return type Promise<User> and could cause runtime errors for callers.\n      start_line: 66\n      end_line: 71\n      existing_code: |\n        const { rows } = await db.query(\n          `UPDATE users SET email = $2, email_verified = false, updated_at = now() WHERE id = $1 RETURNING ${USER_COLUMNS}`,\n          [userId, email],\n        )\n        log.info({ userId }, 'email address changed')\n        return rows[0]\n      improved_code: |\n        const { rows } = await db.query(\n          `UPDATE users SET email = $2, email_verified = false, updated_at = now() WHERE id = $1 RETURNING ${USER_COLUMNS}`,\n          [userId, email],\n        )\n        if (!rows[0]) {\n          throw new Error('User not found')\n        }\n        log.info({ userId }, 'email address changed')\n        return rows[0]\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 18602
+  },
+  "gha-github-script-injection": {
+   "seconds": 27.76,
+   "first_token_seconds": 0.58,
+   "prompt_tokens": 3609,
+   "completion_tokens": 3854,
+   "prefill_tok_s": 6233.2,
+   "decode_tok_s": 141.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        .github/workflows/pr-triage.yml\n      issue_header: |\n        Inconsistent Type Validation\n      issue_content: |\n        The branch name validation regex only allows types 'feat|fix|chore|docs|refactor', but the PR title classification in triage.js allows 'feat|fix|docs|chore|refactor|test|ci|perf'. This inconsistency means a branch like 'ci/setup-ci' would trigger a warning even though the PR title could be validly classified as 'ci'. The branch name validation should include all types that are valid for PR title classification.\n      start_line: 26\n      end_line: 28\n      existing_code: |\n        if [[ ! \"$HEAD_REF\" =~ ^(feat|fix|chore|docs|refactor)/[a-z0-9._-]+$ ]]; then\n          echo \"::warning title=Branch name::'$HEAD_REF' does not follow type/slug\"\n        fi\n      improved_code: |\n        if [[ ! \"$HEAD_REF\" =~ ^(feat|fix|chore|docs|refactor|test|ci|perf)/[a-z0-9._-]+$ ]]; then\n          echo \"::warning title=Branch name::'$HEAD_REF' does not follow type/slug\"\n        fi\n    - relevant_file: |\n        .github/scripts/triage.js\n      issue_header: |\n        Missing Null/Undefined Handling\n      issue_content: |\n        The classify function uses String(title).trim() which converts null/undefined to the strings 'null'/'undefined' instead of returning 'unknown'. While this doesn't cause a crash, it's semantically incorrect - null/undefined titles should return 'unknown' rather than being processed as strings.\n      start_line: 5\n      end_line: 7\n      existing_code: |\n        function classify(title) {\n          const match = CONVENTIONAL.exec(String(title).trim())\n          return match ? match[1] : 'unknown'\n        }\n      improved_code: |\n        function classify(title) {\n          if (title == null) return 'unknown'\n          const match = CONVENTIONAL.exec(String(title).trim())\n          return match ? match[1] : 'unknown'\n        }\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 13329
+  },
+  "jwt-aud-includes-substring": {
+   "seconds": 49.39,
+   "first_token_seconds": 0.75,
+   "prompt_tokens": 4268,
+   "completion_tokens": 6719,
+   "prefill_tok_s": 5722.5,
+   "decode_tok_s": 138.1,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/auth/middleware.ts\n      issue_header: |\n        Missing Return Statement\n      issue_content: |\n        In the catch block, when an unexpected error occurs (not a TokenError), the code sends a 500 response but does not return. This could cause the function to continue executing after the response has been sent, potentially leading to unexpected behavior or errors in more complex scenarios.\n      start_line: 28\n      end_line: 28\n      existing_code: |\n        res.status(500).json({ error: 'internal_error' })\n      improved_code: |\n        return res.status(500).json({ error: 'internal_error' })\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 24144
+  },
+  "money-cents-float": {
+   "seconds": 60.27,
+   "first_token_seconds": 0.78,
+   "prompt_tokens": 4335,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5538.4,
+   "decode_tok_s": 137.7,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 27279
+  },
+  "non-idempotent-payment-retry": {
+   "seconds": 60.4,
+   "first_token_seconds": 0.96,
+   "prompt_tokens": 5001,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5188.5,
+   "decode_tok_s": 137.8,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 31069
+  },
+  "order-by-injection": {
+   "seconds": 19.04,
+   "first_token_seconds": 0.92,
+   "prompt_tokens": 4794,
+   "completion_tokens": 2540,
+   "prefill_tok_s": 5201.8,
+   "decode_tok_s": 140.2,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/customers/repository.ts\n      issue_header: |\n        SQL Injection\n      issue_content: |\n        The `sort` and `dir` parameters in `listCustomers` are directly interpolated into the SQL query without validation. An attacker can inject malicious SQL through the `sort` parameter (e.g., `sort=created_at; DROP TABLE customers;--`). The `dir` parameter is also vulnerable.\n      start_line: 62\n      end_line: 62\n      existing_code: |\n        ORDER BY ${sort} ${dir}\n      improved_code: |\n        ORDER BY ${validateSort(sort, CUSTOMER_SORT_COLUMNS)} ${validateDir(dir)}\n    - relevant_file: |\n        src/customers/repository.ts\n      issue_header: |\n        SQL Injection\n      issue_content: |\n        The `dir` parameter in `listContacts` is directly interpolated into the SQL query without validation. An attacker can inject malicious SQL through the `dir` parameter.\n      start_line: 22\n      end_line: 22\n      existing_code: |\n        ORDER BY ${column} ${dir}\n      improved_code: |\n        ORDER BY ${column} ${dir === 'ASC' ? 'ASC' : 'DESC'}\n    - relevant_file: |\n        src/customers/repository.ts\n      issue_header: |\n        Missing Sort Column Validation\n      issue_content: |\n        The `listCustomers` function lacks a sort column mapping like `listContacts` has. This allows arbitrary column names to be injected into the ORDER BY clause, enabling SQL injection attacks.\n      start_line:48\n      end_line:68\n      existing_code: |\n        export async function listCustomers(\n          orgId: string,\n          filters: CustomerFilters,\n          sort: string,\n          dir: 'ASC' | 'DESC',\n          limit: number,\n          offset: number,\n        ): Promise<Page<Customer>> {\n          const { where, params } = customerWhere(orgId, filters)\n          const { rows } = await db.query(\n            `SELECT c.id, c.org_id AS \"orgId\", c.name, c.segment, c.country,\n                    c.lifetime_value_cents AS \"lifetimeValueCents\", c.created_at AS \"createdAt\"\n           FROM customers c\n          WHERE ${where}\n          ORDER BY ${sort} ${dir}\n          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,\n            [...params, limit, offset],\n          )\n          const { rows: totals } = await db.query(`SELECT count(*)::int AS n FROM customers c WHERE ${where}`, params)\n          return { items: rows, total: totals[0].n }\n        }\n      improved_code: |\n        const CUSTOMER_SORT_COLUMNS: Record<string, string> = {\n          name: 'c.name',\n          segment: 'c.segment',\n          country: 'c.country',\n          created: 'c.created_at',\n        }\n        \n        function validateSort(sort: string, columns: Record<string, string>): string {\n          return columns[sort] ?? columns.created\n        }\n        \n        function validateDir(dir: 'ASC' | 'DESC'): 'ASC' | 'DESC' {\n          return dir === 'ASC' ? 'ASC' : 'DESC'\n        }\n        \n        export async function listCustomers(\n          orgId: string,\n          filters: CustomerFilters,\n          sort: string,\n          dir: 'ASC' | 'DESC',\n          limit: number,\n          offset: number,\n        ): Promise<Page<Customer>> {\n          const column = validateSort(sort, CUSTOMER_SORT_COLUMNS)\n          const direction = validateDir(dir)\n          const { where, params } = customerWhere(orgId, filters)\n          const { rows } = await db.query(\n            `SELECT c.id, c.org_id AS \"orgId\", c.name, c.segment, c.country,\n                    c.lifetime_value_cents AS \"lifetimeValueCents\", c.created_at AS \"createdAt\"\n           FROM customers c\n          WHERE ${where}\n          ORDER BY ${column} ${direction}\n          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,\n            [...params, limit, offset],\n          )\n          const { rows: totals } = await db.query(`SELECT count(*)::int AS n FROM customers c WHERE ${where}`, params)\n          return { items: rows, total: totals[0].n }\n        }\n  security_concerns: |\n    SQL injection vulnerabilities exist in both `listContacts` and `listCustomers` functions. The `sort` and `dir` parameters are directly interpolated into SQL queries without validation or sanitization. An attacker can exploit this by passing malicious SQL through query parameters like `?sort=created_at; DROP TABLE customers;--` or `?dir=ASC; SELECT * FROM users`. The `listContacts` function has a partial mitigation with `CONTACT_SORT_COLUMNS` lookup, but the `dir` parameter remains vulnerable. The `listCustomers` function has no such protection for either parameter.\n```",
+   "reasoning_chars": 5356
+  },
+  "promise-all-partial-failure": {
+   "seconds": 32.49,
+   "first_token_seconds": 0.79,
+   "prompt_tokens": 4522,
+   "completion_tokens": 4436,
+   "prefill_tok_s": 5692.6,
+   "decode_tok_s": 139.9,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/checkout/checkout.ts\n      issue_header: |\n        Missing Refund Logic\n      issue_content: |\n        When createShipment fails after chargeCustomer succeeds, the payment is not refunded. The old code had explicit refundPayment logic in the shipment failure case, but the new code removed this. This could lead to customers being charged for orders that fail to ship.\n      start_line: 19\n      end_line: 26\n      existing_code: |\n        const [, payment, shipment] = await Promise.all([\n          reserveStock(order.id, order.lines),\n          chargeCustomer(order),\n          createShipment(order),\n        ])\n        await orders.markPaid(order.id, payment.id, shipment.trackingCode)\n        timer.stop('ok')\n        return { orderId: order.id, paymentId: payment.id, trackingCode: shipment.trackingCode }\n      improved_code: |\n        const [, payment, shipment] = await Promise.all([\n          reserveStock(order.id, order.lines),\n          chargeCustomer(order),\n          createShipment(order),\n        ])\n        await orders.markPaid(order.id, payment.id, shipment.trackingCode)\n        timer.stop('ok')\n        return { orderId: order.id, paymentId: payment.id, trackingCode: shipment.trackingCode }\n    - relevant_file: |\n        src/checkout/checkout.ts\n      issue_header: |\n        Race Condition in Parallel Execution\n      issue_content: |\n        Using Promise.all for reserveStock, chargeCustomer, and createShipment creates a race condition. If reserveStock fails, chargeCustomer and createShipment may still execute, potentially charging the customer without reserving stock or creating a shipment. The old sequential approach prevented this.\n      start_line: 19\n      end_line: 23\n      existing_code: |\n        const [, payment, shipment] = await Promise.all([\n          reserveStock(order.id, order.lines),\n          chargeCustomer(order),\n          createShipment(order),\n        ])\n      improved_code: |\n        const [, payment, shipment] = await Promise.all([\n          reserveStock(order.id, order.lines),\n          chargeCustomer(order),\n          createShipment(order),\n        ])\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 15712
+  },
+  "python-generator-twice": {
+   "seconds": 60.11,
+   "first_token_seconds": 0.79,
+   "prompt_tokens": 4374,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5507.7,
+   "decode_tok_s": 138.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 29039
+  },
+  "rn-stale-effect-deps": {
+   "seconds": 61.25,
+   "first_token_seconds": 1.07,
+   "prompt_tokens": 5488,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5152.3,
+   "decode_tok_s": 136.1,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 31623
+  },
+  "shell-rsync-quoted-flags": {
+   "seconds": 17.36,
+   "first_token_seconds": 0.61,
+   "prompt_tokens": 3351,
+   "completion_tokens": 2411,
+   "prefill_tok_s": 5521.7,
+   "decode_tok_s": 143.9,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    No\n  key_issues_to_review:\n    - relevant_file: |\n        scripts/deploy.sh\n      issue_header: |\n        Command Injection Vulnerability\n      issue_content: |\n        The DEPLOY_PATH variable is interpolated into an SSH command without proper escaping. If DEPLOY_PATH contains a single quote character, an attacker could break out of the quoting and execute arbitrary commands on the remote host. For example, a DEPLOY_PATH value of `foo'bar` would result in malformed shell syntax.\n      start_line: 35\n      end_line: 35\n      existing_code: |\n        ssh \"$DEPLOY_HOST\" \"cd '$DEPLOY_PATH' && npm ci --omit=dev && pm2 reload app\"\n      improved_code: |\n        ssh \"$DEPLOY_HOST\" \"cd $(printf '%q' \"$DEPLOY_PATH\") && npm ci --omit=dev && pm2 reload app\"\n    - relevant_file: |\n        scripts/healthcheck.sh\n      issue_header: |\n        URL Injection Risk\n      issue_content: |\n        The HOST variable is used directly in a curl URL without validation or sanitization. If HOST contains special characters or is malformed, it could lead to unexpected behavior or SSRF-like issues. The script should validate that HOST is a valid hostname or IP address before using it.\n      start_line: 14\n      end_line: 14\n      existing_code: |\n        if curl --silent --fail --max-time 5 \"http://$HOST/health\" >/dev/null; then\n      improved_code: |\n        if [[ \"$HOST\" =~ ^[a-zA-Z0-9._-]+$ ]] && curl --silent --fail --max-time 5 \"http://$HOST/health\" >/dev/null; then\n  security_concerns: |\n    Command Injection: The DEPLOY_PATH variable in deploy.sh (line 35) is interpolated into an SSH command with insufficient escaping. A malicious DEPLOY_PATH value containing shell metacharacters (especially single quotes) could allow arbitrary command execution on the remote host. Additionally, the HOST parameter in both scripts lacks input validation, potentially allowing injection of unexpected values into network operations.\n```",
+   "reasoning_chars": 7825
+  },
+  "ssrf-webhook-test": {
+   "seconds": 61.72,
+   "first_token_seconds": 1.31,
+   "prompt_tokens": 6691,
+   "completion_tokens": 8192,
+   "prefill_tok_s": 5104.8,
+   "decode_tok_s": 135.6,
+   "finish": "length",
+   "content": "",
+   "reasoning_chars": 29175
+  },
+  "toctou-seat-limit": {
+   "seconds": 21.78,
+   "first_token_seconds": 0.96,
+   "prompt_tokens": 4720,
+   "completion_tokens": 2925,
+   "prefill_tok_s": 4922.1,
+   "decode_tok_s": 140.5,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 2\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        src/invitations/accept.ts\n      issue_header: |\n        Missing Null Check\n      issue_content: |\n        The code queries for an organization's plan and directly accesses orgs[0].plan without checking if the query returned any results. If the organization doesn't exist (e.g., deleted after invitation creation), orgs[0] will be undefined, causing a runtime TypeError when accessing .plan property.\n      start_line: 28\n      end_line: 29\n      existing_code: |\n        const { rows: orgs } = await db.query('SELECT plan FROM organizations WHERE id = $1', [invite.orgId])\n        const seatLimit = seatLimitFor(orgs[0].plan)\n      improved_code: |\n        const { rows: orgs } = await db.query('SELECT plan FROM organizations WHERE id = $1', [invite.orgId])\n        if (!orgs[0]) {\n          throw new InvitationError('invalid')\n        }\n        const seatLimit = seatLimitFor(orgs[0].plan)\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 10196
+  }
+ },
+ "machine_before": {
+  "loadavg": [
+   "4.15",
+   "3.91",
+   "4.95"
+  ],
+  "mem_available_gb": 38.9,
+  "swap_used_gb": 16.7
+ },
+ "first_request_seconds": 0.74,
+ "speed": {
+  "seconds": 9.95,
+  "first_token_seconds": 5.65,
+  "prompt_tokens": 21066,
+  "completion_tokens": 512,
+  "prefill_tok_s": 3725.8,
+  "decode_tok_s": 119.3,
+  "finish": "length",
+  "reasoning_chars": 2245
+ },
+ "gpu_reviews": {
+  "seconds": 1134.2,
+  "peak_vram_mib": 22539.0,
+  "avg_power_w": 144.9,
+  "max_power_w": 148.368,
+  "energy_j": 162796,
+  "avg_gpu_util": 97.9,
+  "max_temp_c": 67.0,
+  "power_capped_s": 9.8
+ },
+ "two_parallel": {
+  "wall_seconds": 102.3,
+  "tok_s_total": 139.3
+ },
+ "gpu_run": {
+  "seconds": 1250.3,
+  "peak_vram_mib": 22556.0,
+  "avg_power_w": 144.5,
+  "max_power_w": 148.368,
+  "energy_j": 179143,
+  "avg_gpu_util": 97.6,
+  "max_temp_c": 67.0,
+  "power_capped_s": 14.7
+ },
+ "machine_after": {
+  "loadavg": [
+   "2.41",
+   "3.74",
+   "4.22"
+  ],
+  "mem_available_gb": 38.1,
+  "swap_used_gb": 20.2
+ },
+ "median_review_seconds": 57.83
+}

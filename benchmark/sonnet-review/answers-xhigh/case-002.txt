@@ -1,0 +1,58 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        scripts/sync_fork.sh
+      issue_header: |
+        Remote Deletion
+      issue_content: |
+        If the repository already has a remote named `fork`, the script silently repoints it to `FORK_URL` and later removes it. The user loses their configured remote, along with its remote-tracking refs and the upstream settings of branches that track it. Fail instead of reusing an existing remote.
+      start_line: 18
+      end_line: 18
+      existing_code: |
+        git remote add fork "$FORK_URL" 2>/dev/null || git remote set-url fork "$FORK_URL"
+      improved_code: |
+        git remote add fork "$FORK_URL" || { echo "Remove or rename the existing 'fork' remote first." >&2; exit 1; }
+    - relevant_file: |
+        scripts/sync_fork.sh
+      issue_header: |
+        Missing Cleanup
+      issue_content: |
+        Because of `set -e`, a failed `git fetch` or `git checkout -b` exits before `git remote remove fork` runs, leaving the temporary remote behind. This happens with a mistyped branch name, or when a local branch with that name (such as `main`) already exists. An `EXIT` trap covers these paths.
+      start_line: 20
+      end_line: 27
+      existing_code: |
+        echo "Fetching fork..."
+        git fetch fork
+
+        echo "Creating new branch '$FORK_BRANCH' with fork's changes..."
+        git checkout -b "$FORK_BRANCH" "fork/$FORK_BRANCH"
+
+        echo "Removing fork remote..."
+        git remote remove fork
+      improved_code: |
+        trap 'echo "Removing fork remote..."; git remote remove fork' EXIT
+
+        echo "Fetching fork..."
+        git fetch fork
+
+        echo "Creating new branch '$FORK_BRANCH' with fork's changes..."
+        git checkout -b "$FORK_BRANCH" "fork/$FORK_BRANCH"
+    - relevant_file: |
+        unstructured/partition/msg.py
+      issue_header: |
+        Incomplete Sanitization
+      issue_content: |
+        The comment says null bytes and other control characters are removed, but only `\0` is stripped. An attachment name containing newlines, carriage returns or escape sequences passes through unchanged, so it can still reach file names, metadata or logs.
+      start_line: 289
+      end_line: 290
+      existing_code: |2
+                # Remove null bytes and other control characters
+                safe_filename = safe_filename.replace("\0", "")
+      improved_code: |2
+                # Remove null bytes and other control characters
+                safe_filename = "".join(c for c in safe_filename if ord(c) >= 32 and ord(c) != 127)
+  security_concerns: |
+    No

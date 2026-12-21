@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "Lines 68-78 now expand ${{ inputs.lycheeVersion }} straight into the bash source (the env: LYCHEE_VERSION block was removed in the old hunk), so a quote or $(...) in the input runs as shell code, which is a script-injection regression."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "entrypoint.sh line 71 replaces the GITHUB_ENV export of lychee_exit_code with a step output, so workflows reading env.lychee_exit_code get an empty value (which coerces to 0); real, but moving to outputs is the PR's purpose and the impact is limited to downstream consumers."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "Same as R02: the old lychee_exit_code GITHUB_ENV export is removed and only exit_code step output remains, which silently breaks env-based conditions in existing workflows, though the move is likely intended."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "Lines 68-78 interpolate ${{ inputs.lycheeVersion }} directly into the script after the env: LYCHEE_VERSION mapping was dropped, so a ' or $(...) in the input breaks out of the quoting and executes commands."}
+]

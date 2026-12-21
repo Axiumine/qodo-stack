@@ -1,0 +1,37 @@
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        models/DataObject/ClassDefinition/Data/Multiselect.php
+      issue_header: |
+        SQL Injection
+      issue_content: |
+        `$value` is now concatenated into the SQL string between literal single quotes, without `$db->quote()`. A filter value containing `'` (e.g. `O'Brien`) breaks the query, and a crafted value can inject arbitrary SQL. The non-`=` branch also drops `Helper::escapeLike()`, so `%` and `_` in the input now act as wildcards.
+      start_line: 304
+      end_line: 306
+      existing_code: |2
+                    $value = $operator === '='
+                        ? "'%,".$value.",%'"
+                        : "'%,%".$value."%,%'";
+      improved_code: |2
+                    $value = $operator === '='
+                        ? $db->quote('%,' . $value . ',%')
+                        : $db->quote('%,%' . Helper::escapeLike($value) . '%,%');
+    - relevant_file: |
+        lib/Navigation/Page.php
+      issue_header: |
+        Uninitialized Property
+      issue_content: |
+        `$_defaultPageType` is a typed static property with no default, so reading it before assignment throws an `Error`, and `!= null` does not guard against that. With `setDefaultPageType()` removed, unless a subclass assigns it, any `factory()` call without a `type` option will crash here instead of continuing to the rest of the type resolution. `isset()` is safe on uninitialized typed properties.
+      start_line: 172
+      end_line: 173
+      existing_code: |2
+                } elseif (self::$_defaultPageType != null) {
+                    $type = self::$_defaultPageType;
+      improved_code: |2
+                } elseif (isset(self::$_defaultPageType)) {
+                    $type = self::$_defaultPageType;
+  security_concerns: |
+    SQL injection: in `Multiselect.php`, the `=` and non-`=` filter branches now place `$value` directly inside a quoted SQL literal, removing the previous `$db->quote()` call. If the filter value comes from user input (such as a search or grid filter), something like `x' OR 1=1 -- ` escapes the string and alters the query. The non-`=` branch also no longer escapes LIKE wildcards.

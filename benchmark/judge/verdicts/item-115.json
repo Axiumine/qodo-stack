@@ -1,0 +1,62 @@
+[
+ {
+  "id": "R01",
+  "verdict": "REAL_MINOR",
+  "reason": "Old orders and count stay visible until the new response arrives (setOrders only on resolve), a transient UX mismatch with the selected chip."
+ },
+ {
+  "id": "R02",
+  "verdict": "NOT_A_BUG",
+  "reason": "hasMore is recomputed by setHasMore(next.length === PAGE_SIZE) after every load (line 30), and loading blocks onEndReached meanwhile, so it does not stay stale after the first page loads."
+ },
+ {
+  "id": "R03",
+  "verdict": "REAL_BUG",
+  "reason": "Effect deps at line 40 are [customerId, page] but the effect reads status; tapping a chip on page 1 makes setPage(1) a no-op, so the effect never re-runs and the old filter's list stays."
+ },
+ {
+  "id": "R04",
+  "verdict": "REAL_BUG",
+  "reason": "Effect deps at line 40 are [customerId, page] but the effect reads status; tapping a chip on page 1 makes setPage(1) a no-op, so the effect never re-runs and the old filter's list stays."
+ },
+ {
+  "id": "R05",
+  "verdict": "REAL_BUG",
+  "reason": "Effect deps at line 40 are [customerId, page] but the effect reads status; tapping a chip on page 1 makes setPage(1) a no-op, so the effect never re-runs and the old filter's list stays."
+ },
+ {
+  "id": "R06",
+  "verdict": "REAL_BUG",
+  "reason": "Effect deps at line 40 are [customerId, page] but the effect reads status; tapping a chip on page 1 makes setPage(1) a no-op, so the effect never re-runs and the old filter's list stays."
+ },
+ {
+  "id": "R07",
+  "verdict": "REAL_BUG",
+  "reason": "Effect deps at line 40 are [customerId, page] but the effect reads status; tapping a chip on page 1 makes setPage(1) a no-op, so the effect never re-runs and the old filter's list stays."
+ },
+ {
+  "id": "R08",
+  "verdict": "REAL_BUG",
+  "reason": "Effect deps at line 40 are [customerId, page] but the effect reads status; tapping a chip on page 1 makes setPage(1) a no-op, so the effect never re-runs and the old filter's list stays."
+ },
+ {
+  "id": "R09",
+  "verdict": "NOT_A_BUG",
+  "reason": "Line 14 'return response.data.orders' is unchanged pre-existing code and the missing-field case is speculation with no failing case shown."
+ },
+ {
+  "id": "R10",
+  "verdict": "REAL_BUG",
+  "reason": "Effect deps at line 40 are [customerId, page] but the effect reads status; tapping a chip on page 1 makes setPage(1) a no-op, so the effect never re-runs and the old filter's list stays."
+ },
+ {
+  "id": "R11",
+  "verdict": "NOT_A_BUG",
+  "reason": "hasMore is overwritten at line 30 whenever a page loads, so a stale false is replaced once the new first page resolves; the claimed permanent block does not happen."
+ },
+ {
+  "id": "R12",
+  "verdict": "REAL_BUG",
+  "reason": "Effect deps at line 40 are [customerId, page] but the effect reads status; tapping a chip on page 1 makes setPage(1) a no-op, so the effect never re-runs and the old filter's list stays."
+ }
+]

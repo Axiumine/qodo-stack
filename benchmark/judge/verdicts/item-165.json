@@ -1,0 +1,4 @@
+[
+{"id": "R01", "verdict": "NOT_A_BUG", "reason": "Rejecting the response on an unknown status or bad timestamp is the intended contract, covered by the tests in orders.test.ts, and a new backend status is hypothetical."},
+{"id": "R02", "verdict": "NOT_A_BUG", "reason": "Two events with the same status and the same timestamp are not shown to occur, and the new key `${status}-${at}` is already stricter than the old status-only key."}
+]

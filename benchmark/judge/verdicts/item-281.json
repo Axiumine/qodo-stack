@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "Android needs no runtime permission dialog for fingerprint use, and the expo-local-authentication plugin has only `faceIDPermission`, so the `fingerprintPermission` option does not exist."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The only subscriber is the one in App.tsx, which sets a ref and React state and cannot throw, so the failing listener is imagined."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "The lock screen only offers `authenticateAsync`, so if the user removes the device screen lock after turning the app lock on, every unlock fails with a generic message until device security is set up again."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "`authenticateAsync` is called without `disableDeviceFallback`, so it falls back to the device passcode when biometrics were removed, and asking for authentication before turning the lock off is intended."}
+]

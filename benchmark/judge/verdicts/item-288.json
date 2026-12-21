@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "The Pressable on line 93 is disabled only by `!canSubmit`, and `submit()` has no check on `submitting`, so a second tap during the request posts a second order."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Cart lines are only created from the rendered `products` rows, and the list is loaded once, so a SKU without a price cannot occur in the shown code."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The repo-era React treats a state set after unmount as a no-op, as the remark admits, and an `onPlaced` that throws is speculation because no caller is shown."}
+]

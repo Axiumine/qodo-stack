@@ -1,0 +1,27 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        apps/desktop/repo-scan.js
+      issue_header: |
+        Time Limit Not Enforced
+      issue_content: |
+        `TIME_MS` is documented as a hard stop, but the deadline is only checked between batches. Each batch is awaited with `Promise.all`, so one `readdir` that never returns blocks the whole walk. A dead NFS/FUSE/sshfs mount inside the chosen folder can do this. The `find-folder-repositories` call then never resolves, the dialog stays stuck scanning, and the stuck reads hold libuv threadpool threads that other fs calls in the main process need. Racing the batch against the remaining time keeps the 20s bound and still returns the partial result with `limited: true`.
+      start_line: 138
+      end_line: 138
+      existing_code: |
+        await Promise.all(batch.map(visit));
+      improved_code: |
+        let timer;
+        const timedOut = await Promise.race([
+          Promise.all(batch.map(visit)).then(() => false),
+          new Promise(resolve => { timer = setTimeout(() => resolve(true), Math.max(0, deadline - Date.now())); }),
+        ]);
+        clearTimeout(timer);
+        if (timedOut) { limited = true; break; }
+  security_concerns: |
+    No
+```

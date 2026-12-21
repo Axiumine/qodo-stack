@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`slice(-MAX_NAME_LENGTH)` on line 34 keeps the end on purpose so the extension survives, as the test 'keeps the extension of long names' states."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "`tenantId` comes from `req.tenant.id` set by `requireTenant`, not from user input, and nothing in the PR shows an id with `/` or `..`."}
+]

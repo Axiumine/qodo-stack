@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The cost claim assumes a very large customers table that the PR does not show, and an INSERT ... SELECT with a read-only check does not block ordinary writes to customers."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "It needs the address row to be deleted between the insert and the read in `ensureAddress` (lines 32-40), and nothing in the PR deletes address rows."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The INVALID index case is a known limit of CREATE INDEX CONCURRENTLY, and the comment at lines 1-2 of migration 0061 documents it together with the recovery step."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "Migration 0062 ships in the same PR, copies every complete legacy address and raises an exception if one is missing, so the fallback is removed on purpose; a deploy without migrations is speculation."},
+  {"id": "R05", "verdict": "REAL_MINOR", "reason": "migrate.ts lines 12-13 run the SQL and the bookkeeping insert separately, so a crash between them leaves an applied but unrecorded migration whose retry fails, in a very small window."}
+]

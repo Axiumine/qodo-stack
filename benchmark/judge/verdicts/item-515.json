@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The `migrate` script with node-pg-migrate existed before and the old CI already ran it, and the package.json diff ends before the full list of dependencies."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`execFileSync('npm', ...)` at globalSetup.ts line 23 cannot start `npm.cmd` on Windows without a shell, so the tests do not run there, while CI and Linux or macOS are not affected."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "docs/testing.md gives a container whose user `app` owns the database, and a shared server with another owner is an assumed setup that still fails with a clear error."}
+]

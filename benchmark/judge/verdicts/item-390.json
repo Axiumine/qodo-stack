@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "WTForms `InputRequired` checks `raw_data`, which is empty for an unchecked box, so it raises and the form at forms.py line 21 does not validate; there is no BooleanField exemption."},
+  {"id": "R02", "verdict": "REAL_BUG", "reason": "`pickle.loads` at state.py line 28 runs on the unsigned hidden form field `state`, so a crafted value executes code on the server."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "`confirm` compares only the subtotal (views.py line 51) and passes the client-held `state.shipping_cost` to `place_order`, so an edited unsigned state changes the shipping price."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "state.py line 28 unpickles attacker-controlled form data before the isinstance check, which replaces the former safe JSON parsing with remote code execution."}
+]

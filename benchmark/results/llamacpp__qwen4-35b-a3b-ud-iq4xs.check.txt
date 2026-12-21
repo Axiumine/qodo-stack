@@ -1,0 +1,54 @@
+== async-foreach-transaction
+EXTRA [src/orders/fulfil.ts
+] Ledger Inconsistency
+: The new `stock_moves` insert runs unconditionally after the stock `UPDATE`, without checking whether that update matched any row. If a line's `sku` has no row in `stock` (bad data, or a SKU that was never stocked), the update affects 0 rows but a negative movement is still recorded, so the ledger drifts from actual stock. Consider checking the affected row count (or using a conditional update such as `WHERE sku = $2 AND qty >= $1`) and throwing so the transaction rolls back.
+
+== cache-key-missing-tenant
+EXTRA [src/reports/summary.ts
+] Unguarded JSON.parse
+: The cached value is parsed without error handling. If the Redis entry is truncated, written by another writer, or otherwise not valid JSON, `JSON.parse` throws and the whole request fails instead of falling back to the database. Wrapping the parse (and treating a failure as a cache miss) avoids turning a cache problem into an outage.
+
+== jwt-expiry-units
+EXTRA [src/auth/verify.ts
+] Unbounded Cache
+: `cache` is a plain `Map` with no size limit and no eviction. Every distinct token that ever verifies successfully is retained for the lifetime of the process. Under sustained traffic with many distinct tokens (or a client that mints a new token per request), this grows without bound and eventually exhausts memory. Bound the cache (LRU or a max size with periodic purge) and/or delete entries once they expire.
+EXTRA [src/auth/verify.ts
+] Revocation Bypass
+: A cache hit returns the stored claims without re-running `jwt.verify`, so any revocation signal that is not encoded in `exp` is ignored until the token expires: rotating `config.jwtSecret`, adding a token to a denylist, or disabling the subject will not take effect for cached tokens. If revocation or key rotation must be honoured, drop the cache or key/validate it against the current secret and a revocation check.
+
+== large-mixed
+EXTRA [src/documents/permissions.ts
+] Possible Bug
+: `share !== null` only guards against a literal `null`. If `findShare` resolves to `undefined` when no share row exists (the common result of `rows[0]` on an empty result set), the comparison is true and access is granted to non-owners.
+
+== path-traversal
+EXTRA [src/files/read.ts
+] Unhandled Rejection
+: The allowlist previously guaranteed only known filenames reached `readFile`. Now any caller-supplied name is passed straight through, so a missing file (`?name=undefined`, which is what `String(req.query.name)` yields when the parameter is absent) or a directory (`?name=..`) makes `readFile` reject. Since this async handler has no try/catch and Express 4 does not handle rejected promises, the request hangs and the rejection surfaces as an unhandled promise rejection instead of a 404.
+
+== rm-empty-variable
+EXTRA [scripts/clean.sh
+] Unquoted Expansion
+: `$BUILD_DIR` is unquoted and the `--` end-of-options separator was removed. A build directory containing spaces is split into multiple arguments, so the glob only matches part of the intended path and the leftover word is passed to `rm` as a separate target (or triggers an error). A path beginning with `-` is likewise parsed as an option rather than a directory.
+EXTRA [scripts/clean.sh
+] Silent Failure
+: Removing `set -euo pipefail` means a failed `rm -rf` (for example a permission error or a non-existent directory) no longer aborts the script; it still prints "cleaned <dir>" and exits 0, so callers and CI treat a failed cleanup as a success.
+
+== swallowed-error-reports-success
+EXTRA [app/backup.py
+] Corrupt Backup
+: The target file is opened with `"wb"` before `pg_dump` runs, so it is truncated immediately. If `pg_dump` fails partway through (or the disk fills up), `target` is left holding a truncated, unusable dump and any previously good backup at that path is already destroyed. Write to a temporary path and rename it into place only after a successful dump (this requires importing `os`).
+EXTRA [app/backup.py
+] Lost Error Detail
+: `except Exception: log.debug("backup failed")` discards the exception object and the `pg_dump` stderr, so when a backup does fail there is no way to tell whether it was an auth problem, a missing binary, or a connection timeout. Use `log.exception` (or at least `log.error` with the exception) so the cause is recorded.
+
+== workflow-pwn-request
+EXTRA [.github/workflows/preview.yml
+] Secret Exposure
+: `DEPLOY_TOKEN` is injected into the environment of the step that runs `npm run build` on PR-controlled code. Even without a malicious PR, any dependency postinstall script or build script can read and print/upload this token. Secrets should not be available to steps that execute untrusted PR content; pass it only to a separate, trusted deploy step (or use an OIDC/short-lived credential).
+EXTRA [.github/workflows/preview.yml
+] Supply Chain
+: `npm ci` executes lifecycle scripts (`preinstall`/`postinstall`) from the PR's `package.json` and from every installed dependency. Combined with `pull_request_target` and a write token, a crafted PR can run arbitrary code with repository write access. If untrusted builds must run, use `npm ci --ignore-scripts` (and avoid caching/installing untrusted packages).
+EXTRA [.github/workflows/preview.yml
+] Over-scoped Token
+: `contents: write` is granted at the workflow level, so every job and step (including the build step that runs PR code) gets a write-capable `GITHUB_TOKEN`. Grant write only to the specific job that needs to publish the preview, and keep the build job read-only, to limit the blast radius if the build step is compromised.

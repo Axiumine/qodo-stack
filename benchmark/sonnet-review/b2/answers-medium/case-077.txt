@@ -1,0 +1,29 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        db/migrations/0042_contacts_tenant_email_unique.sql
+      issue_header: |
+        Blocking Migration
+      issue_content: |
+        The `ALTER COLUMN ... TYPE varchar(...)` statements and the plain `CREATE UNIQUE INDEX` (not `CONCURRENTLY`) each take locks that block writes to `contacts`, and the column type changes can rewrite the table. On a large production `contacts` table, this stalls inserts and updates, and with them the new import endpoint, for the whole migration. Building the index concurrently in a separate migration, outside a transaction, avoids the write block.
+      start_line: 10
+      end_line: 10
+      existing_code: |
+        CREATE UNIQUE INDEX IF NOT EXISTS contacts_tenant_lower_email_key ON contacts (tenant_id, lower(email));
+      improved_code: |
+        CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS contacts_tenant_lower_email_key ON contacts (tenant_id, lower(email));
+    - relevant_file: |
+        app/contacts/routes.py
+      issue_header: |
+        Upload Limit Ineffective
+      issue_content: |
+        The 5 MB limit is enforced only after FastAPI/Starlette has already parsed and buffered the entire multipart body into `UploadFile`. A client can still send a very large file, and the server will receive and store all of it (memory or disk) before the 413 is returned. The limit does not protect against large-upload resource exhaustion. Enforce it earlier, for example by rejecting on `Content-Length` or with a size-limiting middleware or reverse-proxy setting.
+      start_line: 30
+      end_line: 37
+  security_concerns: |
+    No
+```

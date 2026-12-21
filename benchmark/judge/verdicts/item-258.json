@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "The task catches only `render.RenderError` (tasks.py line 44), while `mkdir`, `mkdtemp`, `os.replace` or a missing binary raise OSError, so such a failure is not retried; the Dockerfile makes the cases unlikely."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The `.render-*` folder is created inside the archive year folder (render.py line 69) and removed only in `finally`, so a SIGKILL leaves it behind with no later cleanup."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The test `test_file_name_keeps_plain_characters_only` asserts `81-2026-0042-M-ller-S-hne.pdf`, so the reduction to ASCII is intended, and the id and invoice number keep the name unique."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "`html_to_pdf` converts only CalledProcessError and TimeoutExpired, so a FileNotFoundError for wkhtmltopdf skips the RenderError retry path; the Dockerfile installs the binary, so it is unlikely."}
+]

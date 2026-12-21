@@ -1,0 +1,8 @@
+[
+{"id": "R01", "verdict": "REAL_BUG", "reason": "The UPDATE at repository.ts lines 103-106 filters only on id = ANY($1) and never on tenant_id, so a tenant can archive another tenant's notes."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "archiveNotes uses tenantId only in the log call, so the WHERE clause lets any tenant archive notes by id."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "The archive statement has no tenant predicate, which is a cross-tenant write through POST /notes/archive."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "listNotes does not select archived_at while toNote defaults it to null (line 23), so archived notes look active, but no shown caller uses listNotes any more."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "The UPDATE matches ids across all tenants because tenantId is not in its parameters, and parseIds checks only the uuid format."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "archiveNotes receives tenantId but its SQL filters only by note id, an IDOR on other tenants' notes."}
+]

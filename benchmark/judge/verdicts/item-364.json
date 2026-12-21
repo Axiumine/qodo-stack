@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`ADD CONSTRAINT ... UNIQUE` on lines 5-6 of migration 0007 builds its index on the existing `labels` table under an exclusive lock, so label requests wait while it is built."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "A 200 answer with a body that is not JSON from some proxy is an assumption; the label service shown returns a JSON dict for 200 and 201."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "`get_label` on line 59 does not catch requests' ConnectionError and Timeout, while `create_label` turns the same failures into LabelServiceError, so a caller that handles only that type misses them."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "No code in the PR deletes rows from `labels`, so a row that vanishes between the conflict and the SELECT on lines 50-53 is speculation."}
+]

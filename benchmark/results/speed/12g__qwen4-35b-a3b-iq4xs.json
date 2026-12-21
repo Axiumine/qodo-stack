@@ -1,0 +1,49 @@
+{
+ "label": "speed/12g__qwen4-35b-a3b-iq4xs",
+ "model": "local",
+ "extra": {},
+ "cases": {},
+ "machine_before": {
+  "loadavg": [
+   "11.63",
+   "6.49",
+   "4.32"
+  ],
+  "mem_available_gb": 44.7,
+  "swap_used_gb": 11.4
+ },
+ "first_request_seconds": 0.5,
+ "speed": {
+  "seconds": 27.93,
+  "first_token_seconds": 20.57,
+  "prompt_tokens": 21048,
+  "completion_tokens": 459,
+  "prefill_tok_s": 1023.4,
+  "decode_tok_s": 62.4,
+  "finish": "stop",
+  "reasoning_chars": 724
+ },
+ "two_parallel": {
+  "wall_seconds": 0.0,
+  "tok_s_total": 0.0
+ },
+ "gpu_run": {
+  "seconds": 28.4,
+  "peak_vram_mib": 23628.0,
+  "avg_power_w": 85.5,
+  "max_power_w": 111.079,
+  "energy_j": 2432,
+  "avg_gpu_util": 69.3,
+  "max_temp_c": 51.0,
+  "power_capped_s": 0.2
+ },
+ "machine_after": {
+  "loadavg": [
+   "9.36",
+   "6.40",
+   "4.36"
+  ],
+  "mem_available_gb": 43.0,
+  "swap_used_gb": 11.4
+ }
+}

@@ -1,0 +1,41 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 4
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        index.js
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The guard that stopped an IPv6 subnet from matching IPv4 addresses was removed. When the subnet is IPv6 and the candidate is IPv4, the candidate is now always converted with `toIPv4MappedAddress()` and matched against the subnet. A non-mapped IPv6 subnet that covers the `::ffff:0:0/96` range (for example `::/0`, `::/8`, `::/64`, or a narrow range like `::/1`) will therefore trust arbitrary IPv4 clients. A config such as `trust proxy` set to an IPv6 loopback or a short IPv6 prefix could unexpectedly trust any IPv4 remote address, so a client could spoof `X-Forwarded-For`. This is a trust-boundary change in `trustMulti`.
+      start_line: 269
+      end_line: 283
+    - relevant_file: |
+        index.js
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The same IPv6-subnet-spanning-IPv4 check was removed from `trustSingle`. An IPv4 candidate now gets converted to an IPv4-mapped IPv6 address and matched against any IPv6 subnet. With a non-mapped subnet whose prefix is shorter than /96 (e.g. `::/0` or `::/64`), an IPv4 address can be treated as trusted even though the subnet was never meant to cover IPv4.
+      start_line: 313
+      end_line: 323
+    - relevant_file: |
+        index.js
+      issue_header: |
+        Security Regression
+      issue_content: |
+        The `else if (kind === 'ipv6' && subnetip.isIPv4MappedAddress())` branch was removed in both `trustMulti` and `trustSingle`. A native IPv6 candidate is now matched directly against an IPv4-mapped subnet (e.g. `::ffff:10.0.0.0/104`). Because the range check is done on the raw 128-bit value, a native IPv6 address that shares the leading bits of the mapped prefix, or a range shorter than /96, can match a subnet that was meant to cover only IPv4 hosts. This allows trust to extend to addresses outside the intended IPv4 range.
+      start_line: 282
+      end_line: 285
+    - relevant_file: |
+        index.js
+      issue_header: |
+        Security Regression
+      issue_content: |
+        Canonicalization of IPv4-mapped candidates (`::ffff:a.b.c.d` to IPv4) was removed from both trust functions. A mapped address now takes the same-family path against a mapped IPv6 subnet, or against an IPv6 subnet, instead of being normalized first. Different notations of the same client IP can then produce different trust results. For example, `::ffff:1.2.3.4` may be accepted or rejected differently from `1.2.3.4`, and an attacker can pick the form that bypasses an IPv4 allow or deny rule. The explicit comment in the removed code described exactly this bypass.
+      start_line: 258
+      end_line: 260
+  security_concerns: |
+    Trust-boundary bypass: removing the IPv4/IPv6 cross-family guards and the IPv4-mapped canonicalization in `trustMulti` and `trustSingle` weakens the "trust proxy" check. Non-mapped IPv6 subnets (such as `::/0` or `::/64`) can now match IPv4 clients, and native IPv6 addresses can match IPv4-mapped subnets. A remote client could then be treated as a trusted proxy and spoof `X-Forwarded-For` to forge its IP address. There are no tests covering these cases.
+```

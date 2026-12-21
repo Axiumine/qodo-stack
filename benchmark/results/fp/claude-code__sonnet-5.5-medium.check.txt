@@ -1,0 +1,83 @@
+== fp-clean-billing-period
+DECOY HIT [src/billing/charge.ts:33] `psp.post<Charge>('/charges', body` (correct because: every attempt sends the same Idempotency-Key, built once before the loop, so the PSP replays the first result instead of charging again)
+    issue: Ineffective Retry: Per `docs/billing.md`, the PSP stores the response to the first request for a given idempotency key for 24 hours and replays it for later requests with that key. If the first attempt gets a 5xx answer, the retries reuse the same key, so the PSP can replay the 
+
+== fp-clean-notification-retry
+ISSUE ON CLEAN PR [tasks/schedule.py:19] Uncaught Zone Error: `recipient_zone` is meant to fall back to UTC for any bad zone name, but it only catches `ZoneInfoNotFoundError` and `ValueError`. `ZoneInfo` can also raise `OSError` subclasses for names that resolve to a directory or an unreadable file, for example `"America
+
+== fp-clean-gha-docker-publish
+DECOY HIT [.github/workflows/docker-publish.yml:27] `fetch-depth: 0` (correct because: the next steps need origin/main for merge-base and every release tag for image-tags.sh, which a shallow clone would not have)
+    issue: Possible Bug: The workflow rejects any tag whose commit is not an ancestor of `origin/main`. The docs and `image-tags.sh` both promise releases for older lines (`v1.3.9`, a fix for an older line, publishing `1.3.9` and `1.3`). Such a fix normally lives on a maintenance bran
+
+== fp-mixed-sql-backfill-loop
+EXTRA ON MIXED PR [tests/test_backfill_email_normalized.py:28] Tests Miss Bug: `FakeConn` returns scripted row counts and never evaluates the SQL. The tests therefore pass even though `BATCH_SQL` re-selects already-updated rows and the real run never terminates. Nothing checks that the query only targets rows with `email_normalized IS NU
+
+== fp-mixed-sh-env-render
+DECOY HIT [scripts/render-env.sh:25] `trap 'rm -rf "$work"' EXIT` (correct because: work is set by mktemp -d on the line above (set -e stops the script if mktemp fails), so the trap only ever removes that private folder)
+    issue: Leftover secrets file: If any `fetch` fails partway (missing parameter, multi-line value, throttling), the script exits and leaves the partial `$target.new` on disk. It holds already-decrypted secrets and may not be mode 600. The `EXIT` trap removes only `$work`. The failure test ch
+
+== fp-clean-celery-email-batch
+DECOY HIT [mailing/tasks.py:101] `raise self.retry(exc=error, countdown=60 * 2 ** self.request.retries)` (correct because: every message is claimed in campaign_deliveries first, so a retried chunk skips every subscriber already claimed, including one whose send ended with an unknown outcome)
+    issue: Possible Bug: A permanent `SMTPSenderRefused` (for example a 5xx for a rejected `FROM_ADDRESS` or a policy block) is handled by releasing the row and re-raising. The outer handler then retries the whole chunk with backoff (up to 5 times). Every retry hits the same refusal o
+DECOY HIT [mailing/tasks.py:101] `raise self.retry(exc=error, countdown=60 * 2 ** self.request.retries)` (correct because: every message is claimed in campaign_deliveries first, so a retried chunk skips every subscriber already claimed, including one whose send ended with an unknown outcome)
+    issue: Lost Deferrals: Deferred subscribers have their claim rows deleted by `release`, and the follow-up is only queued after the loop with a bare `apply_async`. If that call raises (broker unavailable), or the worker dies after the loop and before the call, the task fails with no 
+DECOY HIT [mailing/tasks.py:85] `deliveries.mark(campaign_id, subscriber.id, "refused")` (correct because: only a permanent 5xx refusal is recorded as refused and counted; a 4xx refusal releases the claim and is retried)
+    issue: Poisoned Chunk: The claim is committed before `build_message` and `send_message` run. Any exception that is not an `SMTPException` or `OSError` (for example a `ValueError` or `UnicodeError` from building the message, or a DB error from `mark`) escapes the inner handlers and t
+
+== fp-mixed-vue-task-board
+DECOY HIT [src/stores/tasks.ts:42] `Object.assign({}, previous, { status })` (correct because: The target is a fresh object literal, so previous is not changed and can be restored if the request fails)
+    issue: Possible Bug: After a successful `moveTask`, the server response is discarded and the store keeps only the optimistic copy. Server-side changes such as a new `position` are never applied, and nothing reloads. `ordered` sorts by `position`, so a moved task can show in the wr
+DECOY HIT [src/stores/tasks.ts:42] `Object.assign({}, previous, { status })` (correct because: The target is a fresh object literal, so previous is not changed and can be restored if the request fails)
+    issue: Unneeded Request: `moveTask` does not check whether `previous.status` already equals `status`. Dropping a card back onto its own column, which is easy to do in drag and drop, sends a PUT request and flips the moving state for no change. Return early when the status is unchanged
+EXTRA ON MIXED PR [src/components/TaskColumn.vue:27] Lost Reactivity: The drop handler emits the destructured `status`, a non-reactive copy made at setup. It is only correct while the prop never changes. Use `props.status` so the emitted value follows the prop.
+EXTRA ON MIXED PR [src/stores/tasks.ts:26] Silent Failure: `load()` now swallows errors, but `setStatus` still does `await this.load()` after its PUT. When the reload fails, `setStatus` resolves normally and the caller sees success while the list stays stale. Only `loadError` signals the failure. Callers that rely on 
+
+== fp-mixed-rn-auth-refresh
+EXTRA ON MIXED PR [src/api/client.test.ts:101] Test Misses Header: The "refreshes and retries once when the server answers 401" test only checks the call count and the status. It does not check that the retried request carries the newly issued access token. This is why the stale-`Authorization`-header bug in `apiFetch` passes
+
+== fp-clean-ts-ws-presence
+DECOY HIT [src/presence/socket.ts:50] `const heartbeat = setInterval(` (correct because: the interval is cleared in the close handler, which ws emits for every connection, including terminated ones)
+    issue: Session Never Rechecked: The session is validated once during the upgrade and never again. The `sessions` query filters on `expires_at > now()`, but an open presence socket stays authorized for as long as it is connected. The heartbeat only checks liveness. A user who logs out, has th
+
+== fp-mixed-ts-login-session
+EXTRA ON MIXED PR [src/http/session.ts:23] Missing Absolute Timeout: The old JWT expired 8 hours after login. With `rolling: true`, every request re-issues the cookie and extends the store `expire`, so a session that is used at least once every 8 hours never expires. `loginAt` is stored at login but never checked in `requireAut
+
+== fp-clean-vue-csv-download
+DECOY HIT [src/components/OrdersExportButton.vue:13] `(order.totalCents / 100).toFixed(2)` (correct because: totalCents is an integer and the currencies are all two-decimal ones, so toFixed(2) of cents/100 is the exact decimal amount)
+    issue: Possible Bug: The `Total` column returns a string from `toFixed(2)`. `csvField` only skips formula neutralisation for `number` values, so a negative total (for example a credit or refund order) is exported as `'-5.00`. The leading apostrophe turns the cell into text, which 
+
+== fp-mixed-api-deploy-workflow
+NEAR bug 'a production deploy that runs migrations and a rollout is cancelled in the middle when a newer push to main starts': Production deploy cancellation
+MISSED bug: a production deploy that runs migrations and a rollout is cancelled in the middle when a newer push to main starts
+
+== fp-mixed-py-permission-cache
+DECOY HIT [app/api/admin_users.py:64] `except IntegrityError:` (correct because: the partial unique index rejects a second active grant of the same role; the request is idempotent and answers with the current roles)
+    issue: Swallowed IntegrityError: When `commit` raises `IntegrityError`, the handler rolls back and carries on. The endpoint then returns 201 and logs "role granted", although nothing was written. This covers a duplicate active role, but also any other integrity failure, such as a foreign-key 
+
+== fp-mixed-ts-sso-callback
+EXTRA ON MIXED PR [src/auth/sso/routes.ts:93] Account Linking: The IdP identity is mapped to a local account only by e-mail address. The stable `sub` claim is logged but never stored or checked. If the IdP lets a user change their e-mail, or reassigns an address to a different person, that person is signed in as the exist
+
+== fp-clean-search-reindex-scheduler
+DECOY HIT [src/cache/swr.ts:55] `void refresh(redis, key, ttlSec, staleSec, load)` (correct because: stale-while-revalidate returns the stale value at once on purpose; the refresh has a catch that logs and only one caller wins the NX claim)
+    issue: Short Refresh Claim: The refresh claim `${key}:refresh` expires after 5 seconds, but the claim holder runs `load()` for as long as the loader takes. If `load` takes longer than `REFRESH_CLAIM_MS` (a slow DB query, for example), the claim expires while the first refresh is still ru
+DECOY HIT [src/search/schedule.ts:42] `Promise.allSettled(indexes.map(` (correct because: failed index names are collected, logged, returned, and tick() throws when any failed)
+    issue: Lock Release Failure: `releaseLock` is awaited inside `finally`. If the Redis call fails (for example a connection blip) after `queue.add` has already succeeded, the exception replaces the `'queued'` return value. The index is then reported as failed even though its job was queued,
+
+== fp-clean-csv-import-fastapi
+ISSUE ON CLEAN PR [db/migrations/0042_contacts_tenant_email_unique.sql:10] Blocking Migration: The `ALTER COLUMN ... TYPE varchar(...)` statements and the plain `CREATE UNIQUE INDEX` (not `CONCURRENTLY`) each take locks that block writes to `contacts`, and the column type changes can rewrite the table. On a large production `contacts` table, this stalls
+ISSUE ON CLEAN PR [app/contacts/routes.py:30] Upload Limit Ineffective: The 5 MB limit is enforced only after FastAPI/Starlette has already parsed and buffered the entire multipart body into `UploadFile`. A client can still send a very large file, and the server will receive and store all of it (memory or disk) before the 413 is r
+
+== fp-clean-rates-sync
+ISSUE ON CLEAN PR [jobs/rates_store.py:21] Stale Rates: `store` only upserts the rates in the given file and never removes or checks the age of the rows already in `fx_rates`. `load` then reads every row regardless of `updated_at`. Before this PR, a currency missing from the day's file was skipped. Now, if a curren
+
+== fp-clean-sh-cert-renew-hook
+DECOY HIT [deploy/certbot/deploy-hook.sh:48] `cat -- "$cert" "$key" > "$copy_tmp"` (correct because: copy_tmp was just created by mktemp, which makes the file with mode 0600, so the key is never readable by others before chown and the rename)
+    issue: Copy failure blocks reload: `copy_for_services` runs before `nginx -t` and the nginx reload, and under `set -e` any failure in it (for example `mktemp` when the target directory does not exist or is not writable, or a failing `chown` or `mv`) aborts the whole hook. A typo in one `/etc/sh
+
+== fp-mixed-webhook-intake
+DECOY HIT [app/intake.py:30] `except KeyError:` (correct because: the delivery id header is optional and the handler falls back to a body hash; it is only used for the log line)
+    issue: Unsanitized Log Input: `delivery_id` comes straight from the client-supplied `x-delivery-id` header and is written to the log. A sender with a valid signature can embed newlines or control characters in it and forge log entries. It is also unbounded in length. Low severity, because 
+
+== fp-mixed-tracking-crm-sync
+EXTRA ON MIXED PR [tracking/cache.py:10] File Permissions: `tempfile.mkstemp` creates the temp file with mode 0600, and `os.replace` moves it over the target. The snapshot therefore ends up readable only by the writing user, whatever the previous file's mode was. If another process or user (for example a separate read
+EXTRA ON MIXED PR [tracking/tasks.py:32] Possible Bug: `push_status_to_crm` sends `shipment.status` without checking it. The `status` column is nullable (`all_statuses` filters `status IS NOT NULL`), so a shipment that was never refreshed is pushed to the CRM as `{"status": null}`. This can overwrite a valid CRM s

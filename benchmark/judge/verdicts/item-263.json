@@ -1,0 +1,4 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`execFileSync('npm', ...)` on globalSetup.ts line 23 uses no shell, and npm is `npm.cmd` on Windows, so the setup fails there; CI and the docs only use Linux-style environments."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "The pg client also takes the path after the first slash as the database name, so `.../orders_test/` names the database `orders_test/`, which does not exist, and refusing it is correct."}
+]

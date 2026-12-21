@@ -1,0 +1,7 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "The PR moves attachments to disk on purpose: `download` reads the file first, `storage.save` refuses duplicates through `os.link`, and the db lookups only serve old rows."},
+  {"id": "R02", "verdict": "NOT_A_BUG", "reason": "Dropping `insert_attachment` is the purpose of the change, new files are found on disk by `download` lines 36-41, and the consumers that would need a row are not shown."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "storage.py is documented as storage on local disk and the spool is in the same folder as the destination, so a file system without hard links is speculation."},
+  {"id": "R04", "verdict": "NOT_A_BUG", "reason": "The stored files are only read by the same service through `FileResponse`, and no other reader that mode 0600 would block appears in the PR."},
+  {"id": "R05", "verdict": "NOT_A_BUG", "reason": "Refusing a broken limits file by raising is intended: the tests expect ValueError and YAMLError from `load_limits`, and the server traceback names the cause."}
+]

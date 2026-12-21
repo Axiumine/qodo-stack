@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "REAL_BUG", "reason": "`decode_state` on state.py line 28 calls `pickle.loads` on the unsigned hidden form field `state`, so any visitor can run code on the server."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`_load_state` catches only KeyError and ValueError, but `pickle.UnpicklingError` and EOFError are not ValueErrors, so a garbage state gives a 500 instead of the intended 400."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "A WTForms SelectField rejects a missing value as 'Not a valid choice' in its own validation, so `form.validate()` fails and `shipping_cost(None, ...)` is never reached."}
+]

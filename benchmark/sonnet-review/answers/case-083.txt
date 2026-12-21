@@ -1,0 +1,45 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/screens/OrdersScreen.tsx
+      issue_header: |
+        Skipped Page
+      issue_content: |
+        When a later page request fails, `loading` becomes false while `hasMore` stays true, and the screen ignores `error`. The next `onEndReached` increments `page` again instead of retrying the failed one. For example, if page 2 fails and page 3 succeeds, the orders of page 2 are silently missing from the list until a refresh.
+      start_line: 26
+      end_line: 30
+    - relevant_file: |
+        src/screens/OrdersScreen.tsx
+      issue_header: |
+        Double Increment
+      issue_content: |
+        `loading` only turns true once the effect in `useOrders` has run and the screen has re-rendered. If `FlatList` fires `onEndReached` twice before that, the functional updater advances `page` by two. The request for the intermediate page is then never made or is aborted, leaving a gap in the list. The previous `page + 1` form was idempotent within one render.
+      start_line: 26
+      end_line: 30
+      existing_code: |
+        const onEndReached = useCallback(() => {
+          if (!loading && hasMore) {
+            setPage((current) => current + 1)
+          }
+        }, [loading, hasMore])
+      improved_code: |
+        const onEndReached = useCallback(() => {
+          if (!loading && hasMore) {
+            setPage(page + 1)
+          }
+        }, [loading, hasMore, page])
+    - relevant_file: |
+        src/hooks/useOrders.ts
+      issue_header: |
+        Stale List
+      issue_content: |
+        `orders` and `hasMore` are kept when `status` or `customerId` changes. If page 1 of the new filter fails, the previous filter's orders stay on screen under the new chip (the screen does not show `error`). If the old `hasMore` was true, scrolling then requests page 2 of the new filter and `mergeById` appends it to the old filter's orders, mixing the two result sets. The list should be cleared, or tagged with the query it belongs to, when the customer or status changes (but not on a reload or page change).
+      start_line: 34
+      end_line: 45
+  security_concerns: |
+    No
+```

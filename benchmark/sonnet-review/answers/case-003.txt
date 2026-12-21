@@ -1,0 +1,41 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        Dockerfile
+      issue_header: |
+        Dependency Confusion
+      issue_content: |
+        `--extra-index-url` makes pip consider both public PyPI and the internal index, choosing the best version regardless of source. If someone publishes `acme-ledger-signer` 1.4.2 on public PyPI (or the name is unclaimed there and a matching release is uploaded), the image build can install that package, which then handles ledger signing. CI and the dev docs already use the internal index as the only index.
+      start_line: 6
+      end_line: 7
+      existing_code: |
+        RUN --mount=type=cache,target=/root/.cache/pip \
+            pip install --extra-index-url https://pypi.example.internal/simple -r requirements.txt
+      improved_code: |
+        RUN --mount=type=cache,target=/root/.cache/pip \
+            pip install --index-url https://pypi.example.internal/simple -r requirements.txt
+    - relevant_file: |
+        app/ledger/signing.py
+      issue_header: |
+        Amount Truncation
+      issue_content: |
+        `int()` silently truncates non-integer numbers, so an `amount_cents` of `1999.9` (float or `Decimal`) is signed as `1999`. An entry altered from `1999` to `1999.9` would also still pass `verify_entry`. Non-integral values should be rejected, not coerced.
+      start_line: 35
+      end_line: 35
+    - relevant_file: |
+        app/ledger/signing.py
+      issue_header: |
+        Key Rotation
+      issue_content: |
+        `verify_entry` ignores `signed.key_id` and always uses the signer built for the currently configured key. Unless the signer service resolves the key from the signature itself, entries signed before a change of `signing_key_id` will fail verification and look tampered with.
+      start_line: 50
+      end_line: 54
+  security_concerns: |
+    Dependency confusion: the Docker build uses `--extra-index-url`, so a package on public PyPI with the same name as the internal `acme-ledger-signer` could be installed into the production image.
+
+    Self-hosted runner exposure: the CI job now runs on `[self-hosted, linux]` for `pull_request` events and executes PR-controlled code (dependency installs, tests, `docker build`). If the repository is public or accepts pull requests from untrusted forks, this allows arbitrary code execution on the runner host.
+```

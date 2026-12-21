@@ -1,0 +1,10 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "`list_installed` at installer.py line 99 iterates `plugin_dir` without the `is_dir()` guard that the loader has, so the list endpoint returns 500 before the first installation."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "`min_app_version` is read and returned but never compared with the running version anywhere in the install or load path, so incompatible plugins are accepted."},
+  {"id": "R03", "verdict": "REAL_BUG", "reason": "`scan_sources` only matches literal names, so for example `importlib.import_module('subprocess')` passes, and the loader then runs the plugin with the full rights of the app."},
+  {"id": "R04", "verdict": "REAL_BUG", "reason": "loader.py lines 32-35 have no error handling per plugin, so one installed plugin with a bad entrypoint or an import error aborts loading and application startup."},
+  {"id": "R05", "verdict": "REAL_BUG", "reason": "loader.py lines 33-34 add each plugin directory to `sys.path` and import by bare name, so two plugins with the same module name share one `sys.modules` entry and the second registers the wrong code."},
+  {"id": "R06", "verdict": "REAL_MINOR", "reason": "MAX_ARCHIVE limits only the download and `extractall` at installer.py line 40 has no limit on the unpacked size, but only admins can install and only from the registry hosts."},
+  {"id": "R07", "verdict": "REAL_BUG", "reason": "When `read_manifest` or the scan raises, `.staging` stays inside `plugin_dir` with its plugin.json, and both `list_installed` and `load_installed` then treat it as an installed plugin."},
+  {"id": "R08", "verdict": "REAL_MINOR", "reason": "installer.py line 58 catches only SyntaxError, so a source file that is not UTF-8 raises UnicodeDecodeError and gives a 500 instead of a PluginRejected message."}
+]

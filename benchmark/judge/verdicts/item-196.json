@@ -1,0 +1,8 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "gh label list is capped at --limit 500 at line 30, so labels beyond that would be dropped silently, but only in a repository with more than 500 labels."},
+{"id": "R02", "verdict": "REAL_BUG", "reason": "issue-triage.yml line 36 expands the attacker-controlled issue title into the shell script, which allows command execution with GH_TOKEN in the environment."},
+{"id": "R03", "verdict": "REAL_BUG", "reason": "title=\"${{ github.event.issue.title }}\" is substituted before bash parses the script, so a crafted title runs commands on the runner."},
+{"id": "R04", "verdict": "NOT_A_BUG", "reason": "It describes a step of a proposed fix and not a defect in the PR; the current code does not reference ISSUE_TITLE."},
+{"id": "R05", "verdict": "REAL_BUG", "reason": "The issue title is interpolated directly into the run script at line 36, so $(...) or backticks in it are executed."},
+{"id": "R06", "verdict": "REAL_BUG", "reason": "Anyone who can open an issue controls the text placed in the script at line 36, which is a script injection with issues: write."}
+]

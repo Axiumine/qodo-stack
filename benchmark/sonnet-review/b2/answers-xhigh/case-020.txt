@@ -1,0 +1,17 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        tools/linkcheck/crawler.py
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        With `--depth 2` or `--depth 3`, which links get expanded depends on response timing. Each page recurses in its own task, so the crawl goes depth-first by completion order, not level by level. A URL is added to `seen` at whatever depth reaches it first, and `collect` is decided from that depth. Later discoveries at a shallower depth are skipped by the `seen` check, so the URL is never expanded. Example with `--depth 2`: the sitemap lists P1 and P2. P1 links to U and responds slowly. P2 links to X and X links to U, and both respond quickly. U is first reached at depth 2, so its links are not collected. When P1 finishes, U is already in `seen`. The links on U lie within depth 2 of P1 and are never checked, so broken links there go unreported and the result differs between runs. Depth 0 and 1 are not affected, and the tests only cover those. Process the crawl level by level (breadth-first), for example with one frontier per depth, so each URL is first seen at its minimum depth.
+      start_line: 68
+      end_line: 76
+  security_concerns: |
+    No
+```

@@ -1,0 +1,46 @@
+== clean-money-integer-cents
+EXTRA [src/billing/invoice.ts
+] Unvalidated line netCents
+: `unitCents * line.qty` on line 25 is stored directly in the invoice line without any validation. The codebase invariant states "Money is a whole number of cents everywhere," yet if `line.qty` is ever a non-integer (e.g. a DB data-integrity issue) or large enough to make the product exceed `MAX_CENTS`, the individual line `netCents` will be invalid. `sumCents` validates the *total*, but two non-integer line values that happen to sum to an integer would slip through, leaving the invoice with fractional `netCents` on its lines. Adding an `assertCents` (or at least a `Number.isSafeInteger` check) on the per-line result would close this gap.
+
+== clean-ssrf-guarded-webhook
+UNREADABLE length
+
+== cursor-equal-timestamps
+MISSED keyset pagination compares only created_at with a strict less-than, so rows sharing the cursor timestamp are skipped
+
+== jwt-aud-includes-substring
+EXTRA [src/auth/verify.ts
+] Misleading error code
+: In `decode`, any `jwt.verify` failure that is not a `TokenExpiredError` is reported as `invalid_signature`, including genuinely malformed tokens (e.g. a non-JWT string) and `NotBeforeError`. The `TokenErrorCode` type already defines a `'malformed'` variant that would be more accurate for `jwt.JsonWebTokenError` with a "malformed" message. This is a minor reporting inaccuracy, not a security issue, but it makes debugging harder for clients that branch on the `reason` field.
+
+== order-by-injection
+EXTRA [src/customers/routes.ts
+] Missing sort whitelist
+: The `/customers` route passes `req.query.sort` directly to `listCustomers` without validating it against a set of allowed column names. A whitelist map (analogous to `CONTACT_SORT_COLUMNS` used by the contacts endpoint) should be defined and applied here so that only known column identifiers reach the query builder.
+
+== promise-all-partial-failure
+EXTRA [src/checkout/checkout.ts
+] Parallel ops change semantics
+: The old code was intentionally sequential: reserve stock first, then charge, then ship. Each step's failure had a specific compensating action (release stock, refund payment, etc.). Running all three in `Promise.all` means a customer's card is charged even when the item is out of stock, and a shipment is created even when payment is declined. Beyond the missing refund, this can produce side-effects (a real carrier label, a real charge) that are hard to undo. If parallelism is desired for latency, the compensating actions in the catch block need to handle each combination of partial success.
+EXTRA [src/checkout/checkout.ts
+] releaseStock on failed reserve
+: When `reserveStock` itself is the operation that rejects, the catch block still calls `releaseStock(order.id)`. If the reservation never succeeded, this is at best a no-op and at worst an error (e.g., the inventory service returns 404 for an unknown reservation). Consider tracking whether the reservation actually completed before attempting to release it.
+EXTRA [test/checkout/checkout.test.ts
+] Double invocation in test
+: In the "wraps an out of stock failure" test, `checkout(order)` is called twice: once via `rejects.toBeInstanceOf` and again via `.catch`. The first call already triggers `releaseStock`, so the second call's assertion on `releaseStock` is not isolating a single invocation. This makes the test pass even if the compensating logic were removed, as long as `releaseStock` is called at least once across both invocations.
+
+== shell-rsync-quoted-flags
+EXTRA [scripts/deploy.sh
+] Unquoted array expansion
+: On line 30, `$EXCLUDES` is expanded without quotes. If the fix above (switching to an array) is applied, the expansion must also be updated to `"${EXCLUDES[@]}"` so that each array element is passed as a separate argument to rsync. Leaving it as `$EXCLUDES` (or even `${EXCLUDES[@]}` without outer quotes) would still be vulnerable to word-splitting issues if any exclude pattern contained spaces.
+
+== ssrf-webhook-test
+EXTRA [src/webhooks/redeliver.ts
+] Redirects Never Followed
+: The redeliver fetch uses `redirect: 'manual'` (line 61). Any webhook endpoint that responds with a 3xx redirect will have `response.ok === false`, causing the delivery to be retried and eventually marked as `failed` after 5 attempts. If the intent is to prevent SSRF via redirects, this is fine, but it means legitimate webhook consumers that use redirects (e.g. load balancers, CDN rewrites) will silently fail. Consider documenting this behavior or following redirects to a validated target.
+
+== toctou-seat-limit
+EXTRA [src/invitations/accept.ts
+] Missing null check
+: `orgs[0]` is accessed without verifying it exists. If the organization was deleted after the invitation was created, the query returns an empty array and `orgs[0].plan` throws a `TypeError` (cannot read property of undefined) instead of a meaningful error. The caller in `routes.ts` would then hit the generic `throw error` path and return a 500.

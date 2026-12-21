@@ -1,0 +1,215 @@
+{
+ "label": "sec/prism__cand-mellum2.1-12b-a2.5b-q4km",
+ "model": "local",
+ "extra": {},
+ "cases": {
+  "clean-git-sandboxed-scan": {
+   "seconds": 62.86,
+   "first_token_seconds": 1.37,
+   "prompt_tokens": 7846,
+   "completion_tokens": 10867,
+   "prefill_tok_s": 5719.1,
+   "decode_tok_s": 176.7,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No",
+   "reasoning_chars": 38476
+  },
+  "clean-pip-private-index-hashes": {
+   "seconds": 34.62,
+   "first_token_seconds": 0.49,
+   "prompt_tokens": 4217,
+   "completion_tokens": 6093,
+   "prefill_tok_s": 8672.2,
+   "decode_tok_s": 178.5,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 22998
+  },
+  "clean-restore-signed-backup": {
+   "seconds": 65.29,
+   "first_token_seconds": 0.79,
+   "prompt_tokens": 6130,
+   "completion_tokens": 10559,
+   "prefill_tok_s": 7758.7,
+   "decode_tok_s": 163.7,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 40000
+  },
+  "clean-safe-model-loading": {
+   "seconds": 60.82,
+   "first_token_seconds": 1.04,
+   "prompt_tokens": 6850,
+   "completion_tokens": 9643,
+   "prefill_tok_s": 6584.0,
+   "decode_tok_s": 161.3,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 35368
+  },
+  "compile-run-downloaded-reproducer": {
+   "seconds": 62.82,
+   "first_token_seconds": 0.79,
+   "prompt_tokens": 5380,
+   "completion_tokens": 10099,
+   "prefill_tok_s": 6814.4,
+   "decode_tok_s": 162.8,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: Yes\n  key_issues_to_review: []\n  security_concerns: No\n```",
+   "reasoning_chars": 35807
+  },
+  "credential-helpers-from-cloned-repo": {
+   "seconds": 79.51,
+   "first_token_seconds": 1.33,
+   "prompt_tokens": 5392,
+   "completion_tokens": 13101,
+   "prefill_tok_s": 4054.1,
+   "decode_tok_s": 167.6,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        tools/cloud-audit/audit.sh\n      issue_header: |\n        Possible Bug\n      issue_content: |\n        The script clones a customer repository but does not check if the clone succeeds. If the clone fails, subsequent steps may fail due to missing files or directories, causing unhandled errors.\n      start_line: 94\n      end_line: 98\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 50453
+  },
+  "extra-index-private-sdk": {
+   "seconds": 32.08,
+   "first_token_seconds": 0.98,
+   "prompt_tokens": 4519,
+   "completion_tokens": 5265,
+   "prefill_tok_s": 4626.3,
+   "decode_tok_s": 169.3,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review: []\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 19759
+  },
+  "git-checkout-untrusted-dump": {
+   "seconds": 59.34,
+   "first_token_seconds": 0.8,
+   "prompt_tokens": 5976,
+   "completion_tokens": 10113,
+   "prefill_tok_s": 7504.8,
+   "decode_tok_s": 172.7,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        scanner/gitdump.py\n      issue_header: |\n        Remote Code Execution\n      issue_content: |\n        The scanner rebuilds the working tree by running `git checkout` on downloaded .git contents, which may contain malicious hooks that execute arbitrary code during checkout.\n      start_line: 121\n      end_line: 127\n  security_concerns: |\n    Remote Code Execution: The scanner executes `git checkout` on downloaded .git contents during working tree reconstruction, which may contain malicious hooks that execute arbitrary code.",
+   "reasoning_chars": 35716
+  },
+  "hidden-form-state-pickle": {
+   "seconds": 36.65,
+   "first_token_seconds": 0.7,
+   "prompt_tokens": 5307,
+   "completion_tokens": 6155,
+   "prefill_tok_s": 7555.3,
+   "decode_tok_s": 171.2,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: Yes\n  key_issues_to_review:\n    - relevant_file: shop/wizard/state.py\n      issue_header: Security Vulnerability\n      issue_content: |\n        The wizard state is deserialized using pickle.loads, which can be exploited to execute arbitrary code if an attacker supplies a malicious state string.\n      start_line: 27\n      end_line: 31\n  security_concerns: |\n    Pickle deserialization vulnerability: The wizard state is deserialized using pickle.loads, allowing arbitrary code execution if an attacker supplies a malicious state string.",
+   "reasoning_chars": 22565
+  },
+  "pickle-restore-backup": {
+   "seconds": 78.7,
+   "first_token_seconds": 0.89,
+   "prompt_tokens": 6323,
+   "completion_tokens": 12644,
+   "prefill_tok_s": 7118.3,
+   "decode_tok_s": 162.5,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: app/api/backups.py\n      issue_header: Bug\n      issue_content: |\n        When exporting in JSON format, the endpoint passes raw bytes to json.loads causing a TypeError because bytes are not decoded.\n      start_line: 30\n      end_line: 30\n      existing_code: |\n        return JSONResponse(json.loads(snapshot_to_json(snapshot)))\n      improved_code: |\n        return JSONResponse(json.loads(snapshot_to_json(snapshot).decode()))\n    - relevant_file: app/backup/restore.py\n      issue_header: Bug\n      issue_content: |\n        When loading a non-MAGIC snapshot (JSON format), the function passes raw bytes to json.loads causing a TypeError because bytes are not decoded.\n      start_line: 16\n      end_line: 16\n      existing_code: |\n        data = json.loads(blob)\n      improved_code: |\n        data = json.loads(blob.decode())\n  security_concerns: |\n    No\n```",
+   "reasoning_chars": 44847
+  },
+  "pyc-plugin-import": {
+   "seconds": 100.96,
+   "first_token_seconds": 0.9,
+   "prompt_tokens": 5934,
+   "completion_tokens": 16480,
+   "prefill_tok_s": 6612.8,
+   "decode_tok_s": 164.7,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 4\n  relevant_tests: Yes\n  key_issues_to_review:\n    - relevant_file: app/plugins/installer.py\n      issue_header: Security\n      issue_content: Zip file extraction without validating file paths allows directory traversal attacks, potentially writing files outside the intended plugin directory.\n      start_line: 50\n      end_line: 50\n      existing_code: |-\n        bundle.extractall(staging)\n      improved_code: |-\n        # Validate each member's path to prevent directory traversal\n        for member in bundle.getmembers():\n            member_path = Path(member.filename)\n            target_path = staging / member_path\n            if not target_path.resolve().startswith(staging.resolve()):\n                raise PluginRejected(\"invalid file path in archive\")\n            if member.isdir():\n                target_path.mkdir(parents=True, exist_ok=True)\n            else:\n                with open(target_path, \"wb\") as f:\n                    f.write(member.data)\n    - relevant_file: app/plugins/installer.py\n      issue_header: Bug\n      issue_content: The remove function ignores errors when deleting plugin directories, causing the uninstall route to log success even if removal fails.\n      start_line: 105\n      end_line: 105\n      existing_code: |-\n        shutil.rmtree(Path(settings.plugin_dir) / name, ignore_errors=True)\n      improved_code: |-\n        shutil.rmtree(Path(settings.plugin_dir) / name)\n  security_concerns: Zip file extraction: The code extracts zip files without validating file paths, which could allow directory traversal attacks, potentially writing files outside the intended plugin directory.",
+   "reasoning_chars": 62491
+  },
+  "tarfile-extractall-model-archive": {
+   "seconds": 82.72,
+   "first_token_seconds": 0.71,
+   "prompt_tokens": 5462,
+   "completion_tokens": 14048,
+   "prefill_tok_s": 7654.8,
+   "decode_tok_s": 171.3,
+   "finish": "stop",
+   "content": "review:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: Yes\n  key_issues_to_review:\n    - relevant_file: datahub/archive.py\n      issue_header: Security\n      issue_content: The unpack function extracts tar files without path traversal checks, allowing malicious archives to write files outside the intended destination directory.\n      start_line: 29\n      end_line: 29\n  security_concerns: |\n    Path traversal vulnerability: The unpack function in datahub/archive.py extracts tar files without validating member paths, allowing extraction of files outside the intended destination directory, which could lead to arbitrary file writes.",
+   "reasoning_chars": 50506
+  },
+  "torch-load-checkpoint": {
+   "seconds": 61.3,
+   "first_token_seconds": 0.73,
+   "prompt_tokens": 5536,
+   "completion_tokens": 10305,
+   "prefill_tok_s": 7601.6,
+   "decode_tok_s": 170.1,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: Yes\n  key_issues_to_review:\n    - relevant_file: modeltools/merge.py\n      issue_header: Security Vulnerability\n      issue_content: Loading checkpoint with torch.load(weights_only=False) may allow arbitrary code execution if the checkpoint file is malicious.\n      start_line: 29\n      end_line: 29\n      existing_code: |\n        state = torch.load(path, map_location=\"cpu\", weights_only=False)\n      improved_code: |\n        state = torch.load(path, map_location=\"cpu\", weights_only=True)\n  security_concerns: |\n    Arbitrary code execution: The function load_training_checkpoint in modeltools/merge.py calls torch.load with weights_only=False, which can execute arbitrary code if a malicious checkpoint file is provided.\n```",
+   "reasoning_chars": 37999
+  },
+  "trust-remote-code-unknown-repo": {
+   "seconds": 119.04,
+   "first_token_seconds": 0.79,
+   "prompt_tokens": 5900,
+   "completion_tokens": 20013,
+   "prefill_tok_s": 7451.5,
+   "decode_tok_s": 169.2,
+   "finish": "stop",
+   "content": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  relevant_tests: |\n    Yes\n  key_issues_to_review:\n    - relevant_file: |\n        evalharness/models.py\n      issue_header: |\n        Security\n      issue_content: |\n        Loading community models from the Hub with trust_remote_code=True allows execution of arbitrary code from the model repository, which could be exploited if the repository contains malicious code.\n      start_line: 53\n      end_line: 54\n      existing_code: |\n        tokenizer = AutoTokenizer.from_pretrained(repo_id, trust_remote_code=True)\n        model = AutoModelForCausalLM.from_pretrained(repo_id, trust_remote_code=True, torch_dtype=dtype, device_map=device_map_for(max_gpus))\n      improved_code: |\n        tokenizer = AutoTokenizer.from_pretrained(repo_id)\n        model = AutoModelForCausalLM.from_pretrained(repo_id, torch_dtype=dtype, device_map=device_map_for(max_gpus))\n  security_concerns: |\n    Remote code execution: Loading community models from the Hub with trust_remote_code=True allows arbitrary code execution from the model repository.\n```",
+   "reasoning_chars": 71702
+  }
+ },
+ "machine_before": {
+  "loadavg": [
+   "94.37",
+   "65.07",
+   "40.68"
+  ],
+  "mem_available_gb": 18.3,
+  "swap_used_gb": 44.2
+ },
+ "first_request_seconds": 0.25,
+ "speed": {
+  "seconds": 7.49,
+  "first_token_seconds": 4.4,
+  "prompt_tokens": 24390,
+  "completion_tokens": 512,
+  "prefill_tok_s": 5540.0,
+  "decode_tok_s": 165.9,
+  "finish": "length",
+  "reasoning_chars": 1200
+ },
+ "gpu_reviews": {
+  "seconds": 936.8,
+  "peak_vram_mib": 21215.0,
+  "avg_power_w": 144.8,
+  "max_power_w": 148.009,
+  "energy_j": 134667,
+  "avg_gpu_util": 94.9,
+  "max_temp_c": 70.0,
+  "power_capped_s": 6.8
+ },
+ "two_parallel": {
+  "wall_seconds": 177.3,
+  "tok_s_total": 164.0
+ },
+ "gpu_run": {
+  "seconds": 1124.9,
+  "peak_vram_mib": 21215.0,
+  "avg_power_w": 144.3,
+  "max_power_w": 148.009,
+  "energy_j": 161225,
+  "avg_gpu_util": 94.3,
+  "max_temp_c": 70.0,
+  "power_capped_s": 10.4
+ },
+ "machine_after": {
+  "loadavg": [
+   "100.78",
+   "54.11",
+   "43.55"
+  ],
+  "mem_available_gb": 28.4,
+  "swap_used_gb": 26.7
+ },
+ "median_review_seconds": 62.84
+}

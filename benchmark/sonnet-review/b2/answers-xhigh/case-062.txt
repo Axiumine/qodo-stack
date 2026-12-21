@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/deploy-api.yml
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        `cancel-in-progress: true` on the production deploy group lets a newer push to `main` kill a deploy that is already running. The cancel can land in the middle of `knex migrate:latest` or `npm run deploy`. That can leave the schema half-migrated, leave `knex_migrations_lock` locked so every later migration fails until someone runs `knex migrate:unlock`, or leave the rollout half-applied. Two merges to `main` in quick succession is enough to trigger it. The docs only promise that at most one deploy runs at a time, not that a running deploy can be cancelled. Cancelling is fine for the PR CI workflow, but a production deploy should run to completion. With `false`, a newer run still waits in the queue and replaces any older queued run.
+      start_line: 10
+      end_line: 10
+      existing_code: |
+        cancel-in-progress: true
+      improved_code: |
+        cancel-in-progress: false
+  security_concerns: |
+    No
+```

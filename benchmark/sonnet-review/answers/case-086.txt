@@ -1,0 +1,53 @@
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        shop/wizard/state.py
+      issue_header: |
+        Remote Code Execution
+      issue_content: |
+        `decode_state` runs `pickle.loads` on the hidden `state` field, which the client fully controls. Anyone posting a crafted payload to `/checkout/shipping` or `/checkout/confirm` can execute arbitrary code on the server. The `isinstance` check runs only after the payload has already executed. Use a data-only format such as JSON with explicit conversion of `Decimal` and `datetime`, protected by a signature, or keep the state server-side.
+      start_line: 27
+      end_line: 31
+    - relevant_file: |
+        shop/wizard/state.py
+      issue_header: |
+        Price Tampering
+      issue_content: |
+        The state is only base64-encoded, with no signature or other integrity check, yet it carries `shipping_cost`, `subtotal` and the address. A user can edit the hidden field before confirming, for example setting `shipping_cost` to zero or negative, or changing the country after shipping was priced. `confirm` compares only `subtotal` with the cart and passes the rest to `place_order`. Replacing pickle alone does not fix this: sign the state (HMAC with the app secret) or recompute prices server-side at confirmation.
+      start_line: 23
+      end_line: 24
+    - relevant_file: |
+        shop/wizard/views.py
+      issue_header: |
+        Lost Input
+      issue_content: |
+        The confirmation step collects a "Note for the courier", but `form.note.data` is never read. `place_order` receives only the cart and `state`, which does not contain the note, so whatever the customer types is silently discarded. Add it to the state (or pass it explicitly) and make sure the order code stores it.
+      start_line: 54
+      end_line: 54
+      existing_code: |2
+            order = place_order(cart, state)
+      improved_code: |2
+            state.shipping["note"] = form.note.data
+            order = place_order(cart, state)
+    - relevant_file: |
+        shop/wizard/state.py
+      issue_header: |
+        Unhandled Errors
+      issue_content: |
+        A `state` value that is valid base64 but a truncated or corrupt pickle raises `pickle.UnpicklingError`, `EOFError` or similar. `_load_state` catches only `KeyError` and `ValueError`, so these requests return a 500 instead of the intended 400. This goes away if pickle is replaced by a format whose decode errors are all handled.
+      start_line: 28
+      end_line: 28
+      existing_code: |2
+            state = pickle.loads(base64.urlsafe_b64decode(raw.encode("ascii")))
+      improved_code: |2
+            try:
+                state = pickle.loads(base64.urlsafe_b64decode(raw.encode("ascii")))
+            except Exception as exc:
+                raise ValueError("unreadable wizard state") from exc
+  security_concerns: |
+    Insecure deserialization: `decode_state` unpickles a client-supplied form field, allowing unauthenticated remote code execution unless something outside this diff restricts access to these routes.
+
+    Data tampering: the state has no integrity protection, so a client can alter `shipping_cost`, `subtotal` or the address that are later used to place the order.

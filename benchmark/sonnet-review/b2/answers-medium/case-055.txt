@@ -1,0 +1,21 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/components/OrdersExportButton.vue
+      issue_header: |
+        Possible Bug
+      issue_content: |
+        The `Total` column returns a string from `toFixed(2)`. `csvField` only skips formula neutralisation for `number` values, so a negative total (for example a credit or refund order) is exported as `'-5.00`. The leading apostrophe turns the cell into text, which defeats the "keeps negative numbers as numbers" behaviour the new tests cover. This only matters if `totalCents` can be negative. Returning the number keeps the cell numeric.
+      start_line: 13
+      end_line: 13
+      existing_code: |
+        { header: 'Total', value: (order) => (order.totalCents / 100).toFixed(2) },
+      improved_code: |
+        { header: 'Total', value: (order) => order.totalCents / 100 },
+  security_concerns: |
+    No
+```

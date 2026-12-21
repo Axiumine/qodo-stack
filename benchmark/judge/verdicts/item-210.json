@@ -1,0 +1,6 @@
+[
+{"id": "R01", "verdict": "REAL_MINOR", "reason": "prune-releases.sh line 40 uses keep unchecked, so KEEP_RELEASES=0 deletes the live release and a non-number fails after the deploy, but only with a wrong setting."},
+{"id": "R02", "verdict": "REAL_MINOR", "reason": "keep at line 17 is never passed to require_uint, so a value of 0 makes tail list every release including the live one, which needs a misconfigured KEEP_RELEASES."},
+{"id": "R03", "verdict": "REAL_MINOR", "reason": "deploy.sh line 76 passes KEEP_RELEASES on without the check that the other numbers get, so 0 removes the live release, an unlikely but destructive setting."},
+{"id": "R04", "verdict": "REAL_MINOR", "reason": "tail -n +$((keep + 1)) with keep 0 or negative selects all releases, and a non-number aborts after a good deploy, only when the setting is wrong."}
+]

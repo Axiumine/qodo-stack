@@ -1,0 +1,5 @@
+[
+  {"id": "R01", "verdict": "NOT_A_BUG", "reason": "`created_at` is a server-generated timestamp typed as a string, and nothing in the PR shows the API returning an unparseable value, so the RangeError on line 23 is speculation."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "The check in CommentThread.vue lines 26-31 compares only the thread id, so after a fast A, B, A switch the older request for A clears `loading` and its response may overwrite the newer one."},
+  {"id": "R03", "verdict": "NOT_A_BUG", "reason": "The failing inputs, a malformed `created_at` or an undefined `author`, contradict the `RawComment` type, and nothing in the diff indicates that the API sends them."}
+]

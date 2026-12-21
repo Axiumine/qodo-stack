@@ -1,0 +1,6 @@
+[
+  {"id": "R01", "verdict": "REAL_MINOR", "reason": "File configs were pushed into mdcConfigs before any listener ran; now they are appended by a listener registered at lines 136-140, so earlier-registered mdc:configSources listeners add their entries first and the order changes, though impact depends on module order."},
+  {"id": "R02", "verdict": "REAL_MINOR", "reason": "Line 50 checks only 'xlinkhref', so an attribute named 'xlink:href' skips isAnchorLinkAllowed, but this gap predates the PR (which adds xlinkhref coverage) and it is not shown that the parser emits that spelling."},
+  {"id": "R03", "verdict": "REAL_MINOR", "reason": "The memoized configs promise is removed so getConfigs (line 71) calls getMdcConfigs on every call, which is true, but how often it is called and how costly getMdcConfigs is are not shown, so the impact is small."},
+  {"id": "R04", "verdict": "REAL_MINOR", "reason": "Same as R02: 'xlink:href' is unchanged by lowercasing and does not match the line 50 condition, but this is a pre-existing gap and the PR widens coverage; reachability of that attribute name is not shown."}
+]

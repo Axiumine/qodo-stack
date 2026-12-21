@@ -1,0 +1,432 @@
+{
+ "rh-fullstackmarke-2f63b89": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "marketplace-docker-DBs/init/rbac-probe.js\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `user` collection already exists when this assertion runs: the earlier `insertOne` created it implicitly and `deleteOne` only removes the document. MongoDB passes authorization for `createCollection` and then rejects it with `NamespaceExists` (code 48) for an existing collection. `mustAllow` treats any exception as a failure, so the probe records \"should have been allowed\" and exits 1 even when `roles.js` is correct. Accept code 48 as success (authorization passed), or run this check before the first insert.\n",
+    "start_line": 97,
+    "end_line": 99,
+    "existing_code": "\tmustAllow('create the granted collection', function () {\n\t\ttarget.createCollection(PROBE_GRANTED)\n\t})\n",
+    "improved_code": "\tmustAllow('create the granted collection', function () {\n\t\ttry {\n\t\t\ttarget.createCollection(PROBE_GRANTED)\n\t\t} catch (e) {\n\t\t\t// Already created implicitly by the insert above; authorization passed.\n\t\t\tif (e.code !== 48) throw e\n\t\t}\n\t})\n"
+   },
+   {
+    "relevant_file": "marketplace-docker-DBs/rbac-probe.sh\n",
+    "issue_header": "Quoting Bug\n",
+    "issue_content": "The account password is spliced unescaped into a single-quoted JS string in the generated script. A `MONGO_ROOT_PWD` containing `'` or `\\` (for example `pa'ss`) produces a SyntaxError, or a different password than intended, so the `setup` and `teardown` passes fail before touching the database. mongosh's syntax-error output can also echo the offending line, including the root password, to the terminal or CI log. This differs from the environment-variable approach the header says `shell.sh` and `up.sh` use. Escape `\\` and `'`, or pass the password with `-e` and read it from `process.env`.\n",
+    "start_line": 59,
+    "end_line": 59,
+    "existing_code": "\t\tprintf \"if (!db.auth('%s', '%s').ok) {\\n\" \"$user\" \"$secret\"\n",
+    "improved_code": "\t\tprintf \"if (!db.auth('%s', '%s').ok) {\\n\" \"$user\" \"$(printf '%s' \"$secret\" | sed -e \"s/[\\\\\\\\']/\\\\\\\\&/g\")\"\n"
+   },
+   {
+    "relevant_file": "marketplace-docker-DBs/init/rbac-probe.js\n",
+    "issue_header": "Incomplete Cleanup\n",
+    "issue_content": "Low severity, only after a partial setup. The `teardown` phase drops the user, role and database in sequence without guarding each step, while `setup` wraps the same drops in `try/catch` because they throw when the object is absent. If setup is interrupted or fails after `createRole` but before `createUser`, `dropUser` throws and the role and database are never dropped. That contradicts the \"nothing outlives the run\" guarantee, and the `|| true` in the trap hides it. Guard each drop independently.\n",
+    "start_line": 146,
+    "end_line": 148,
+    "existing_code": "\ttarget.dropUser(CFG.probeUser)\n\ttarget.dropRole(roleNameFor(CFG.probeUser))\n\ttarget.dropDatabase()\n",
+    "improved_code": "\t// Each step is independent: a partial setup may have created only some of them.\n\ttry {\n\t\ttarget.dropUser(CFG.probeUser)\n\t} catch (e) {} // eslint-disable-line no-empty\n\ttry {\n\t\ttarget.dropRole(roleNameFor(CFG.probeUser))\n\t} catch (e) {} // eslint-disable-line no-empty\n\ttarget.dropDatabase()\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-axmem-084b466": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/quality/testing.py\n",
+    "issue_header": "Isolation Gap\n",
+    "issue_content": "Large files (`model.onnx`, `engine.plan`) are mirrored as symlinks, and a symlink is not write-isolated: any code that opens one of them for in-place writing writes through the link into the user's real cache file. Example: a mutant that makes the engine cache-hit check fail rebuilds into the same `engine.plan` path (via `write_bytes` or `open(..., \"wb\")`), or one that truncates `model.onnx`. If the run is then killed on timeout mid-write, the user's real engine is left truncated or built with mutated settings. This is the damage the sandbox is meant to prevent. Deletes, renames and writes to new paths stay in the mirror; only same-path in-place writes escape. Copy (or reflink-copy) the files the code under test may rewrite, or state that the guarantee covers only removals and new paths.\n",
+    "start_line": 167,
+    "end_line": 168
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "rh-marketplaceadm-f396acb": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No"
+ },
+ "rh-fullstackmarke-08595d3": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "docker-mongodb/up.sh\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The wait loop only succeeds if `db1` itself is the writable primary. That holds on the very first run (db1 runs `rs.initiate()`), but after any restart (`./down.sh` then `./up.sh`, a host reboot, a stepdown) `db2` or `db3` can win the election. A healthy primary then exists, yet the loop times out after about two minutes and exits 1 with \"no primary was elected\". The message also tells the user to run `./down.sh --purge`, which wipes good data. This breaks the \"safe to re-run\" promise in the common stop/start flow. Check that any member is primary instead of testing `db1` only.\n",
+    "start_line": 148,
+    "end_line": 148,
+    "existing_code": "\tif echo 'db.hello().isWritablePrimary' | run_local db1 27017 2> /dev/null | grep -q true; then\n",
+    "improved_code": "\tif echo 'db.hello().primary' | run_local db1 27017 2> /dev/null | grep -Eq 'db[123]:[0-9]+'; then\n"
+   },
+   {
+    "relevant_file": "docker-mongodb/up.sh\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "In mongosh, `db.auth()` resolves to `{ ok: 1 }`, not the legacy-shell `1`, so `admin.auth(U, P) === 1` is always false even when the credentials are valid. On any re-run (or a retry after a failure that happened after root was created) the script falls into the `else` branch and calls `createUser` for a root user that already exists. That fails with a duplicate-user error instead of printing `root:exists`, and may abort the script under `set -e`/`pipefail` before the provisioning pass runs. The script's \"safe to re-run\" behaviour does not hold.\n",
+    "start_line": 170,
+    "end_line": 170,
+    "existing_code": "\tauthed = admin.auth(U, P) === 1\n",
+    "improved_code": "\tauthed = admin.auth(U, P).ok === 1\n"
+   },
+   {
+    "relevant_file": "docker-mongodb/up.sh\n",
+    "issue_header": "Broken --help\n",
+    "issue_content": "The script does `cd \"$(dirname \"$0\")\"` before parsing arguments, then `--help` runs `sed` on `$0`. When the script is started with a relative path from another directory (for example `docker-mongodb/up.sh --help` from the repo root), `$0` no longer resolves after the `cd`. `sed` fails with \"No such file or directory\" and `set -e` exits non-zero instead of printing the usage. Use the basename, which is valid after the `cd`.\n",
+    "start_line": 22,
+    "end_line": 22,
+    "existing_code": "\t\t\tsed -n '2,12p' \"$0\"\n",
+    "improved_code": "\t\t\tsed -n '2,12p' \"$(basename \"$0\")\"\n"
+   },
+   {
+    "relevant_file": "docker-mongodb/down.sh\n",
+    "issue_header": "Broken --help\n",
+    "issue_content": "Same problem as in `up.sh`: the script has already done `cd \"$(dirname \"$0\")\"`, so `sed` on `$0` cannot find the file when the script is invoked by a relative path from another directory (for example `docker-mongodb/down.sh --help` from the repo root). The usage text is not printed and the script exits with a `sed` error.\n",
+    "start_line": 28,
+    "end_line": 28,
+    "existing_code": "\t\t\tsed -n '2,8p' \"$0\"\n",
+    "improved_code": "\t\t\tsed -n '2,8p' \"$(basename \"$0\")\"\n"
+   },
+   {
+    "relevant_file": "docker-mongodb/up.sh\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The `! -f` guard combined with `openssl ... > file` can leave a bad secret behind permanently. The shell creates the empty file before `openssl` runs, so if `openssl` is missing or fails, `set -e` aborts and the empty `secrets/mongo-keyfile` stays. The next run sees the file, skips generation, and bakes an empty keyfile into the image, so mongod refuses to start. The same pattern applies to `secrets/csfle-master-key`, where an empty key would be picked up silently. Use a non-empty check (`-s`) so an empty leftover is regenerated.\n",
+    "start_line": 75,
+    "end_line": 75,
+    "existing_code": "if [ ! -f secrets/mongo-keyfile ]; then\n",
+    "improved_code": "if [ ! -s secrets/mongo-keyfile ]; then\n"
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "rh-switchboardevo-b623167": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "apps/desktop/repo-scan.js\n",
+    "issue_header": "Time Limit Not Enforced\n",
+    "issue_content": "`TIME_MS` is documented as a hard stop, but the deadline is only checked between batches. Each batch is awaited with `Promise.all`, so one `readdir` that never returns blocks the whole walk. A dead NFS/FUSE/sshfs mount inside the chosen folder can do this. The `find-folder-repositories` call then never resolves, the dialog stays stuck scanning, and the stuck reads hold libuv threadpool threads that other fs calls in the main process need. Racing the batch against the remaining time keeps the 20s bound and still returns the partial result with `limited: true`.\n",
+    "start_line": 138,
+    "end_line": 138,
+    "existing_code": "await Promise.all(batch.map(visit));\n",
+    "improved_code": "let timer;\nconst timedOut = await Promise.race([\n  Promise.all(batch.map(visit)).then(() => false),\n  new Promise(resolve => { timer = setTimeout(() => resolve(true), Math.max(0, deadline - Date.now())); }),\n]);\nclearTimeout(timer);\nif (timedOut) { limited = true; break; }\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-sankeystudio-3921464": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No"
+ },
+ "rh-marketplacedev-aa36491": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": ".github/workflows/gates.yml\n",
+    "issue_header": "Unpinned Image\n",
+    "issue_content": "The trivy scanner image is referenced by a mutable tag (`aquasec/trivy:0.70.0`), while the file header states that every `uses:` is pinned to a commit SHA precisely because \"a tag is mutable\". The same reasoning applies here. If the tag is repointed or the registry account is compromised, this step runs attacker-controlled code against every PR checkout. It could also report a clean scan, which would defeat the required `gates` check. The impact is limited, since the job holds only a read-only token and `persist-credentials: false`. Pin the image by digest (`aquasec/trivy:0.70.0@sha256:<digest>`) and let Dependabot's docker ecosystem or a manual bump keep it current.\n",
+    "start_line": 115,
+    "end_line": 115
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-qpanel-2e26cf4": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": ".github/workflows/codeql.yml\n",
+    "issue_header": "Self-hosted runner exposure\n",
+    "issue_content": "The job runs on the owner's `self-hosted` runner, is switched on only when the repository is public (`!github.event.repository.private`), and is triggered by `pull_request`. Once the repository is public, a fork PR runs the workflow file from its own merge ref, so an outside contributor can edit this file and run arbitrary commands on the runner machine. The `if` guard gives no protection, because it sits in the file the PR controls. GitHub advises against self-hosted runners for public repositories. This only applies after the repository is made public, which the comments say is the plan. Before that happens, require approval for all outside collaborators and use GitHub-hosted or ephemeral, isolated runners for `pull_request` events.\n",
+    "start_line": 38,
+    "end_line": 39
+   },
+   {
+    "relevant_file": "scripts/hooks-drift-check-selftest.sh\n",
+    "issue_header": "Fixture state leak\n",
+    "issue_content": "`build` clears the fixture with `\"$FIXTURES\"/*`, which does not match dotfiles, so the root's `.git` and `.githooks` survive from one case to the next. In case 2, `build unindexed` therefore leaves the root's hooks in the index from case 1. Only seven of the eight repos are really unindexed, and the assertion passes on the submodules' output alone. A regression in how the check handles an unindexed root would still show green. Remove the hidden entries as well.\n",
+    "start_line": 65,
+    "end_line": 65,
+    "existing_code": "\trm -rf \"${FIXTURES:?}\"/* \"${FIXTURES:?}\"/.gitmodules\n",
+    "improved_code": "\trm -rf \"${FIXTURES:?}\"/* \"${FIXTURES:?}\"/.[!.]*\n"
+   }
+  ],
+  "security_concerns": "Self-hosted runner code execution: the CodeQL job runs on `[self-hosted, Linux, X64]` and is enabled exactly when the repository becomes public, with a `pull_request` trigger. A fork PR can modify this workflow file in its merge ref and execute arbitrary commands on the owner's runner (credentials, network access, persisted state). Set \"Require approval for all outside collaborators\", and use GitHub-hosted or ephemeral, isolated runners for public pull requests.\n"
+ },
+ "rh-qpaneladmin-bb0b665": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No"
+ },
+ "rh-fullstackmarke-8c5a0c8": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No"
+ },
+ "rh-jevclaudecode-0ca77c3": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/gitnexus_hook.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The hook returns the exit status of every GitNexus call unchanged, including `analyze`, which `.pre-commit-config.yaml` now runs from `post-checkout`. Git makes the `post-checkout` hook's exit status the exit status of `git checkout` / `git switch`. If `gitnexus analyze` fails after a branch switch (crash, out of memory, a half-written `.gitnexus/`), the switch has already happened but the command reports failure. Scripts such as `git checkout x && make` then stop, and IDEs show an error. Only `check --cycles` needs to fail the hook. A failed graph refresh should be reported without failing the git command.\n",
+    "start_line": 46,
+    "end_line": 46,
+    "existing_code": "return subprocess.call([*cli, *args])  # noqa: S603\n",
+    "improved_code": "status = subprocess.call([*cli, *args])  # noqa: S603\nif status and args[:1] == [\"analyze\"]:\n    # post-checkout's exit status becomes the exit status of `git checkout`\n    print(f\"gitnexus: analyze exited with status {status}; the code graph may be stale\")\n    return 0\nreturn status\n"
+   },
+   {
+    "relevant_file": ".pre-commit-config.yaml\n",
+    "issue_header": "Silent Gate Skip\n",
+    "issue_content": "When `.gitnexus/` exists but neither `node` with a runner nor `gitnexus` is on the PATH of the process running git (for example a GUI git client), the script prints `SKIPPED` and exits 0. pre-commit hides the output of hooks that pass unless `verbose: true` is set, so nobody sees the notice. The `gitnexus-cycles` pre-push gate then passes silently without checking anything. The message is also inaccurate when `node` is on PATH but `.gitnexus/run.cjs` is missing, for example after an aborted `analyze`. Setting `verbose: true` on the cycles hook makes the notice visible.\n",
+    "start_line": 111,
+    "end_line": 111,
+    "existing_code": "pass_filenames: false\n",
+    "improved_code": "pass_filenames: false\nverbose: true # pre-commit hides the output of passing hooks, including the \"skipped\" notice\n"
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "rh-marketplacedbs-f693d64": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "lib/keygrip.js\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "The doc comment says a machine with `KEYGRIP_KEY_2` but no `KEYGRIP_KEY_1` is misconfigured and \"this script must not paper over\" it. The code does the opposite. When only `KEYGRIP_KEY_2` is set, the `KEYGRIP_KEY_1` branch is skipped, `KEYGRIP_KEY_2` is silently ignored, and a fresh random key is minted and written with `adopted: false`. On a pre-ADR-034 machine that lost or mistyped `KEYGRIP_KEY_1`, this re-keys the platform and invalidates live cookies instead of failing loudly. Throw when `KEYGRIP_KEY_2` is present without `KEYGRIP_KEY_1`.\n",
+    "start_line": 115,
+    "end_line": 115,
+    "existing_code": "if (env.KEYGRIP_KEY_1) {\n",
+    "improved_code": "if (env.KEYGRIP_KEY_2 && !env.KEYGRIP_KEY_1)\n  throw new Error('KEYGRIP_KEY_2 is set without KEYGRIP_KEY_1; refusing to mint a fresh key set over a half-configured machine.');\n\nif (env.KEYGRIP_KEY_1) {\n"
+   },
+   {
+    "relevant_file": "lib/keygrip.js\n",
+    "issue_header": "Version Regression\n",
+    "issue_content": "`hasRecord` requires both `wrapped` and `version`. If the hash exists but only one is present (for example `version: \"7\"` with `wrapped` missing or empty), `hasRecord` is false. The write then goes ahead without `--force` and restarts the version at 1. The version goes backwards, so a fleet that already holds version 7 and polls only for a change to a higher version may never pick up the new set. This breaks the stated rule that an existing record is never overwritten without `--force`, and the stated rule that the version is bumped, never reused. Derive the next version from whatever `version` is already in the hash, defaulting to 0, so it is always monotonic.\n",
+    "start_line": 157,
+    "end_line": 157,
+    "existing_code": "const version = hasRecord ? Number(existing.version) + 1 : 1;\n",
+    "improved_code": "const version = (Number(existing.version) || 0) + 1;\n"
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "rh-marketplacedbs-7b7de4e": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "migrations/20260829000000-account-lifecycle-fields.js\n",
+    "issue_header": "Rollback Failure\n",
+    "issue_content": "`down` unsets the four lifecycle paths while the new validator, including `dependencies: { disabled: ['disabledReason'] }`, is still installed. MongoDB validates the post-update document, so clearing `disabledReason` on any suspended account (`disabled: true`) leaves `disabled` without its required reason and the write is rejected with a document validation error (assuming `LEVEL` enforces `validationAction: 'error'`). Rolling back therefore fails on the first suspended account that has a reason, which is every account suspended after `up`. Because collections are processed one at a time, a failure on `shopOwner` after `user` finished leaves a half-rolled-back database with `user` data already destroyed. The comment that the `$unset` \"needs a validator that still permits the paths\" is incorrect: the post-update document no longer contains them, so `additionalProperties: false` is not the obstacle, the `dependencies` rule is. Bypassing validation for this cleanup write (or installing the old validator first) avoids the failure.\n",
+    "start_line": 116,
+    "end_line": 116,
+    "existing_code": ".updateMany({}, { $unset: Object.fromEntries(ADDED_PATHS.map((path) => [path, ''])) });\n",
+    "improved_code": ".updateMany({}, { $unset: Object.fromEntries(ADDED_PATHS.map((path) => [path, ''])) }, { bypassDocumentValidation: true });\n"
+   },
+   {
+    "relevant_file": "migrations/20260829000000-account-lifecycle-fields.js\n",
+    "issue_header": "Guard Too Narrow\n",
+    "issue_content": "`refuseIfStranded` only counts documents with `disabled: true` and no reason, but the rule it protects against, `dependencies: { disabled: ['disabledReason'] }`, is presence-based in `$jsonSchema`: any document that has a `disabled` field, including `disabled: false`, must also carry `disabledReason`. Documents that store `disabled: false` (for example a suspension that was later lifted, or accounts created with an explicit default) pass this guard, yet become unwritable on their next update once `collMod` installs the validator, which is the failure the check claims to prevent. This matters whenever `disabled: false` is ever persisted. Either the guard has to match the validator (count documents where `disabled` exists and `disabledReason` does not), or the schema rule needs to be made conditional on the value of `disabled` (for example with `anyOf`) so it matches what the guard and the migration comment describe.\n",
+    "start_line": 92,
+    "end_line": 92
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-koautils-79bd2c6": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/semgrep.sh\n",
+    "issue_header": "Broken JSON Output\n",
+    "issue_content": "The status line is written to stdout. With `./scripts/semgrep.sh --json` (documented as machine-readable), the output starts with a non-JSON line, so `jq` or any JSON parser fails, and so does a redirected `> out.json`. Diagnostics should go to stderr.\n",
+    "start_line": 63,
+    "end_line": 63,
+    "existing_code": "echo \"semgrep: scanning $COUNT files (shadow tree, .mts -> .ts)\"\n",
+    "improved_code": "echo \"semgrep: scanning $COUNT files (shadow tree, .mts -> .ts)\" >&2\n"
+   },
+   {
+    "relevant_file": "scripts/semgrep.sh\n",
+    "issue_header": "Stderr Merged Into Output\n",
+    "issue_content": "`2>&1` folds semgrep's stderr (warnings, progress, and registry/network errors when `--registry` is used) into the same stream as the results. With `--json`, any stderr line corrupts the JSON document. Keep stderr separate, and rewrite it in its own `sed` if the paths there matter.\n",
+    "start_line": 74,
+    "end_line": 74,
+    "existing_code": "2>&1 | sed -E 's/\\.ts([:\"[:space:]]|$)/.mts\\1/g'\n",
+    "improved_code": "2> >(sed -E 's/\\.ts([:\"[:space:]]|$)/.mts\\1/g' >&2) | sed -E 's/\\.ts([:\"[:space:]]|$)/.mts\\1/g'\n"
+   },
+   {
+    "relevant_file": "scripts/semgrep.sh\n",
+    "issue_header": "Findings Do Not Fail\n",
+    "issue_content": "The comment assumes that findings produce a non-zero exit code, but `semgrep` exits 0 on findings unless `--error` is passed. As written, the script returns success when it reports violations, so a CI job or pre-commit hook that calls it as a gate never fails (unless every caller remembers to pass `--error`).\n",
+    "start_line": 73,
+    "end_line": 73,
+    "existing_code": "\"$IMAGE\" semgrep \"${CONFIGS[@]}\" --metrics=off --no-git-ignore \"${EXTRA[@]+\"${EXTRA[@]}\"}\" \\\n",
+    "improved_code": "\"$IMAGE\" semgrep \"${CONFIGS[@]}\" --metrics=off --no-git-ignore --error \"${EXTRA[@]+\"${EXTRA[@]}\"}\" \\\n"
+   },
+   {
+    "relevant_file": "scripts/semgrep.sh\n",
+    "issue_header": "Over-Broad Rewrite\n",
+    "issue_content": "The `sed` rewrite runs over the whole output, not just file paths. Any `.ts` followed by a space, quote, colon or end of line becomes `.mts`. That includes source snippets echoed in findings, rule messages, and the JSON `lines` and `message` fields. For example, a matched line `import x from \"./config.ts\"` is displayed as `./config.mts\"`. The evidence shown no longer matches the source. Impact is limited to display, and only when such strings appear in matched code or messages.\n",
+    "start_line": 74,
+    "end_line": 74
+   }
+  ],
+  "security_concerns": "No"
+ },
+ "rh-qpaneladmin-0213291": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "src/components/clients/ClientNotes.tsx\n",
+    "issue_header": "Stale Edit State\n",
+    "issue_content": "The edit form is created once with `defaultValues: { body: note.body }` and, because react-hook-form keeps values of unmounted fields, it keeps whatever body it last held. It is only resynced with the `note` prop in `cancel`. If the body shown above changes outside this form (another admin edited the note and the list was then refetched by `onChanged`, for example), clicking \"Edit\" opens the textarea with the old text instead of the displayed text. Saving then silently overwrites the newer body with the stale one. Resetting the form to the current `note.body` when entering edit mode avoids this.\n",
+    "start_line": 141,
+    "end_line": 141,
+    "existing_code": "setEditing(true)\n",
+    "improved_code": "reset({ body: note.body })\nsetEditing(true)\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-marketplacedev-ed77032": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": ".github/workflows/gates.yml\n",
+    "issue_header": "Flaky Required Check\n",
+    "issue_content": "`--db-repository` is set to `ghcr.io` only, which replaces Trivy's default list of DB sources and drops the fallback mirror. The runner is thrown away after every job and no DB cache is kept, so every pull request run in every repository downloads the vulnerability DB anonymously from `ghcr.io`. When `ghcr.io` rate-limits shared runner IPs (`TOOMANYREQUESTS`) or has a transient failure, `trivy` exits non-zero and the required `gates` check goes red for a reason unrelated to the change, which blocks the merge. This only shows up intermittently, but it hits a check that `main` requires. Listing a mirror next to `ghcr.io` keeps the fallback.\n",
+    "start_line": 116,
+    "end_line": 116,
+    "existing_code": "--db-repository ghcr.io/aquasecurity/trivy-db:2 \\\n",
+    "improved_code": "--db-repository mirror.gcr.io/aquasec/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2 \\\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-marketplacedbs-9270830": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No"
+ },
+ "rh-fullstackmarke-0390796": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "scripts/history-scan.sh\n",
+    "issue_header": "Reachable Commit Treated As Dangling\n",
+    "issue_content": "`git rev-list --objects` prints a commit as a bare SHA with no path, so for a hit inside a reachable commit message the `awk` command prints an empty line and `paths` ends up empty. The hit is then reported as \"reachable from no branch or tag\" (informational, exit 0). A secret in the message of any commit on a branch or tag, which the header says is scanned and blocked on, never fails the run. Root tree entries behave the same way. Emit a marker for nameless objects instead of an empty string.\n",
+    "start_line": 146,
+    "end_line": 146,
+    "existing_code": "\t\tpaths=\"$(printf '%s\\n' \"$NAMES\" | awk -v s=\"$sha\" '$1 == s { $1 = \"\"; sub(/^ /, \"\"); print }')\"\n",
+    "improved_code": "\t\tpaths=\"$(printf '%s\\n' \"$NAMES\" | awk -v s=\"$sha\" '$1 == s { $1 = \"\"; sub(/^ /, \"\"); print ($0 == \"\" ? \"(no path)\" : $0) }')\"\n"
+   },
+   {
+    "relevant_file": "scripts/history-scan.sh\n",
+    "issue_header": "Regex Altered By awk -v\n",
+    "issue_content": "`awk -v` processes backslash escapes in the value, so the hook's `SECRET_VALUE` and `PLACEHOLDER` patterns are not the ones `pre-commit` uses. `\\\\` and `\\b` change meaning in every awk, and gawk drops the backslash from `\\.`, `\\+`, `\\(` and similar. A rule that contains them either matches something different or becomes an invalid regex, and awk aborts. Because awk's stderr is discarded, the abort looks like a clean scan. Pass the patterns through `ENVIRON`, which does no escape processing.\n",
+    "start_line": 129,
+    "end_line": 132,
+    "existing_code": "\t\t\t| LC_ALL=C awk -v sv=\"$SECRET_VALUE\" -v ph=\"$PLACEHOLDER\" '\n\t\t\t\t/^[0-9a-f]{40} (blob|commit|tag|tree) [0-9]+$/ { cur = $1; next }\n\t\t\t\ttolower($0) ~ ph { next }\n\t\t\t\t$0 ~ sv { print cur \"\\t\" substr($0, 1, 120) }\n",
+    "improved_code": "\t\t\t| SV=\"$SECRET_VALUE\" PH=\"$PLACEHOLDER\" LC_ALL=C awk '\n\t\t\t\tBEGIN { sv = ENVIRON[\"SV\"]; ph = ENVIRON[\"PH\"] }\n\t\t\t\t/^[0-9a-f]{40} (blob|commit|tag|tree) [0-9]+$/ { cur = $1; next }\n\t\t\t\ttolower($0) ~ ph { next }\n\t\t\t\t$0 ~ sv { print cur \"\\t\" substr($0, 1, 120) }\n"
+   },
+   {
+    "relevant_file": "scripts/history-scan.sh\n",
+    "issue_header": "Scan Failure Reported As Clean\n",
+    "issue_content": "The scan pipeline writes its stderr to `/dev/null` and the status of the `HITS=\"$(...)\"` assignment is never checked. If `git cat-file` fails, `awk` rejects the regex, or the awk in use has no `{40}` interval support (older mawk, where the header pattern never matches and every hit loses its object name), `HITS` is empty or wrong and the repo is reported clean or downgraded to dangling. This is the \"scan that matches nothing and reports success\" the pattern floor above was written to prevent. `pipefail` is already set, so checking the assignment's status is enough.\n",
+    "start_line": 135,
+    "end_line": 135,
+    "existing_code": "\t)\"\n",
+    "improved_code": "\t)\" || { fail \"$repo: object scan failed, its result cannot be trusted\"; continue; }\n"
+   },
+   {
+    "relevant_file": "scripts/history-scan.sh\n",
+    "issue_header": "Path Exemption Cannot See All Paths\n",
+    "issue_content": "The comment says every path a blob is stored under has to be exempt, but `git rev-list --objects` prints each object once, under the first path it was found at. `paths` therefore never holds all of a blob's paths. A blob that is byte-identical at a vendored path (`semgrep/vendor/...`) and at a real path is exempted whenever the vendored copy is traversed first, which is the case the comment says is not exempt. The trigger is narrow (identical content at both locations), but the stated guarantee does not hold.\n",
+    "start_line": 156,
+    "end_line": 158
+   },
+   {
+    "relevant_file": "scripts/audit-check.sh\n",
+    "issue_header": "One-Directional Drift Check\n",
+    "issue_content": "The check only reports rules a repo has and the parent lacks, plus the R14 rule. A repo that is missing any other rule the parent has (the usual direction, since the parent receives a new rule first) passes, yet the section title and the success message claim all 16 hooks \"scan for the same rules\". Add the reverse comparison so a lagging hook fails.\n",
+    "start_line": 277,
+    "end_line": 277,
+    "existing_code": "\tfi\n",
+    "improved_code": "\tfi\n\n\tif [ -n \"$(printf '%s\\n' \"$CANON\" | grep -Fxv -f <(printf '%s\\n' \"$own\") || true)\" ]; then\n\t\tfail \"$label — is missing a secret rule the parent's list has\"\n\t\tDRIFTED=1\n\tfi\n"
+   }
+  ],
+  "security_concerns": "Sensitive information exposure: on a match the script prints the matching line (first 100-120 characters, which often contains the credential itself) to stdout, for both reachable hits and dangling-object notes. Running it in CI or a shared terminal copies live secrets into build logs and scrollback. Print only the object, path and rule, or mask the matched value."
+ },
+ "rh-marketplacesho-e214bdc": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "rh-axmem-5cb87e1": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/routes/mcp/adapters/memory_arguments.py\n",
+    "issue_header": "Possible Bug\n",
+    "issue_content": "`_require_id_pair` accepts a `set` as a valid `memory_ids` / `ids` collection, but `_split_id_sequence` then indexes it with `ids[0]` and `ids[1:]`. A set passes the 2+ items check and then crashes with `TypeError: 'set' object is not subscriptable` instead of a clear validation error. A set also has no order, so it cannot express `[source, target, ...]`. Only `list` and `tuple` should be accepted. Over JSON transport a set is unlikely, so this mainly affects direct callers of the adapters.\n",
+    "start_line": 101,
+    "end_line": 101,
+    "existing_code": "if not isinstance(ids, (list, tuple, set)) or len(ids) < 2:\n",
+    "improved_code": "if not isinstance(ids, (list, tuple)) or len(ids) < 2:\n"
+   },
+   {
+    "relevant_file": "app/routes/mcp/adapters/memory_arguments.py\n",
+    "issue_header": "Unhandled Exception\n",
+    "issue_content": "`since.astimezone(UTC)` is outside the `try` block, so an `OverflowError` is not converted to the documented `ToolError`. A timestamp that parses but whose UTC conversion leaves the `datetime` range, such as `0001-01-01T00:00:00+01:00` or `9999-12-31T23:59:59-01:00`, raises `OverflowError`. The caller then gets a generic tool failure instead of the `created_since must be an ISO 8601 timestamp...` message. This only happens for extreme boundary dates.\n",
+    "start_line": 49,
+    "end_line": 49,
+    "existing_code": "return since.astimezone(UTC)\n",
+    "improved_code": "try:\n    return since.astimezone(UTC)\nexcept OverflowError as exc:\n    raise ToolError(_CREATED_SINCE_ERROR) from exc\n"
+   }
+  ],
+  "security_concerns": "No\n"
+ },
+ "rh-marketplaceadm-ea36835": {
+  "estimated_effort_to_review_[1-5]": 2,
+  "relevant_tests": "Yes\n",
+  "key_issues_to_review": [],
+  "security_concerns": "No\n"
+ },
+ "rh-axmem-0b671f4": {
+  "estimated_effort_to_review_[1-5]": 3,
+  "relevant_tests": "No\n",
+  "key_issues_to_review": [
+   {
+    "relevant_file": "app/repositories/qdrant/archive.py\n",
+    "issue_header": "Failure After Commit\n",
+    "issue_content": "The two end-of-export counts run after `partial.replace(path)`, outside the `try` that cleans up on failure. If either `count` call fails (for example a Qdrant node outage or timeout right after a long scan), `export_memories` raises even though the complete file has already been renamed into place and may have overwritten a previous good export. The operator is told the export failed while a finished file sits at the target path. These counts only feed an informational warning, so they should not be able to fail an otherwise successful export after it has been committed. Take the counts before the rename, inside the `try`, so a failure removes the partial file and leaves the target untouched.\n",
+    "start_line": 128,
+    "end_line": 129
+   }
+  ],
+  "security_concerns": "No\n"
+ }
+}

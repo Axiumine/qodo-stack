@@ -1,0 +1,33 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        .github/workflows/gates.yml
+      issue_header: |
+        Fail-open detection
+      issue_content: |
+        The `has` helper does `require('./package.json').scripts[...]`. If a package has no `scripts` object, node throws a TypeError. The error only goes to stderr and the step does not fail, because the failure happens inside a command substitution within `echo`. The outputs are then written as `lint=`, `typecheck=` and `mutation=` (empty). Every conditional gate (lint, typecheck, mutation) is skipped and the required `gates` check goes green. A gate meant to protect `main` should not pass silently when its own script detection breaks. Use optional chaining so a missing `scripts` gives `false`. Fail the step if node errors.
+      start_line: 89
+      end_line: 89
+      existing_code: |
+        has() { node -p "Boolean(require('./package.json').scripts['$1'])"; }
+      improved_code: |
+        has() { node -p "Boolean((require('./package.json').scripts || {})['$1'])"; }
+    - relevant_file: |
+        .github/workflows/gates.yml
+      issue_header: |
+        Unpinned Image
+      issue_content: |
+        The workflow header says everything is pinned so Scorecard's Pinned-Dependencies check passes. The trivy container is referenced only by the mutable tag `aquasec/trivy:0.70.0`, not by a digest. Scorecard flags unpinned images in `docker run` commands in workflows, so this may lower the score the PR's own comments say is protected. A re-pushed tag would also run different code inside a security gate. Pin the image with `@sha256:<digest>`.
+      start_line: 115
+      end_line: 115
+      existing_code: |
+        aquasec/trivy:0.70.0 fs \
+      improved_code: |
+        aquasec/trivy:0.70.0@sha256:<digest> fs \
+  security_concerns: |
+    No
+```

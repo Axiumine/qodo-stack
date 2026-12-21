@@ -1,0 +1,69 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 3
+  relevant_tests: |
+    Yes
+  key_issues_to_review:
+    - relevant_file: |
+        src/hooks/useOrders.ts
+      issue_header: |
+        Skipped Page
+      issue_content: |
+        When a later page fails (for example, page 2 while offline), `loading` becomes false but `hasMore` stays true. The next `onEndReached` therefore advances to page 3, and page 2 is never retried, which leaves a silent gap in the list (the screen does not show `error`). Setting `hasMore` to false on failure stops this, and pull-to-refresh can then recover.
+      start_line: 51
+      end_line: 51
+      existing_code: |2
+                setState((prev) => ({ ...prev, loading: false, error: toError(error) }))
+      improved_code: |2
+                setState((prev) => ({ ...prev, loading: false, hasMore: false, error: toError(error) }))
+    - relevant_file: |
+        src/hooks/useOrders.ts
+      issue_header: |
+        Stale Orders
+      issue_content: |
+        `orders` and `hasMore` are not reset when `customerId` or `status` changes. If page 1 for the new filter fails, the previous filter's orders stay on screen under the new chip. If `hasMore` was true, scrolling then merges page 2 of the new filter into that old list.
+      start_line: 32
+      end_line: 32
+      existing_code: |2
+          useEffect(() => {
+      improved_code: |2
+          useEffect(() => {
+            setState(INITIAL)
+          }, [customerId, status])
+
+          useEffect(() => {
+    - relevant_file: |
+        src/screens/OrdersScreen.tsx
+      issue_header: |
+        Double Increment
+      issue_content: |
+        If `onEndReached` fires twice before a re-render, both calls see `loading` as false and the functional updater advances `page` by two. The intermediate page is never requested, so its orders are missing. The previous `page + 1` form was safe against duplicate calls from the same render.
+      start_line: 26
+      end_line: 30
+      existing_code: |2
+          const onEndReached = useCallback(() => {
+            if (!loading && hasMore) {
+              setPage((current) => current + 1)
+            }
+          }, [loading, hasMore])
+      improved_code: |2
+          const onEndReached = useCallback(() => {
+            if (!loading && hasMore) {
+              setPage(page + 1)
+            }
+          }, [loading, hasMore, page])
+    - relevant_file: |
+        src/screens/orders/OrderRow.tsx
+      issue_header: |
+        Accessibility Regression
+      issue_content: |
+        The row is now `accessible` with an explicit `accessibilityLabel`, which replaces the child text for screen readers. The label omits `order.total`, so VoiceOver and TalkBack users no longer hear the amount shown on screen.
+      start_line: 16
+      end_line: 16
+      existing_code: |2
+              accessibilityLabel={`Order ${order.reference}, ${order.status}`}
+      improved_code: |2
+              accessibilityLabel={`Order ${order.reference}, ${order.status}, ${order.total}`}
+  security_concerns: |
+    No
+```

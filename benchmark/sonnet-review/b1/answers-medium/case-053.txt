@@ -1,0 +1,40 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 2
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        cairosvg/defs.py
+      issue_header: |
+        Removed DoS Guard
+      issue_content: |
+        This change deletes the `surface.reference_count` counter and the `ValueError` check in `use()`, and removes the matching `reference_count = 0` initialisation in `Surface.__init__`. That check stopped rendering after 100 000 referenced elements when `node.unsafe` was false. Without it, an untrusted SVG that nests `<use>` elements exponentially (a "billion laughs" pattern) can consume unbounded CPU and memory. The PR description ("Update service code") does not mention removing this protection. Unless the limit is enforced elsewhere, restore the counter and the check.
+      start_line: 335
+      end_line: 337
+      existing_code: |
+        def use(surface, node):
+            """Draw the content of another SVG node."""
+            surface.context.save()
+      improved_code: |
+        def use(surface, node):
+            """Draw the content of another SVG node."""
+            surface.reference_count += 1
+            if not node.unsafe and surface.reference_count > 100_000:
+                raise ValueError('Abort rendering: more than 100 000 referenced elements')
+            surface.context.save()
+    - relevant_file: |
+        cairosvg/path.py
+      issue_header: |
+        Behavior Change
+      issue_content: |
+        `copysign(pi / 2, x)` returns `+pi/2` when `x` is zero. The old code returned `-pi/2` in that case (`size(...) > 0` and `size(...) > old_y` were both false). This affects the marker angle for a zero-length `v` segment and for a `V` segment whose target equals the current y. Marker orientation on those degenerate segments flips by 180 degrees, which looks unintended in a refactor. Keep the original comparison to preserve the old behavior.
+      start_line: 426
+      end_line: 426
+      existing_code: |
+        angle = copysign(pi / 2, size(surface, y, 'y'))
+      improved_code: |
+        angle = pi / 2 if size(surface, y, 'y') > 0 else -pi / 2
+  security_concerns: |
+    Denial of service: the PR removes the `reference_count` limit on `<use>` elements (100 000 references) in `use()` and `Surface.__init__`. A crafted SVG with deeply nested or exponentially expanding `<use>` references can then exhaust CPU and memory in any service that renders untrusted SVGs.
+```

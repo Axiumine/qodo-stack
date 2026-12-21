@@ -1,0 +1,32 @@
+```yaml
+review:
+  estimated_effort_to_review_[1-5]: 1
+  relevant_tests: |
+    No
+  key_issues_to_review:
+    - relevant_file: |
+        app/backup.py
+      issue_header: |
+        Silent Failure
+      issue_content: |
+        `backup` now returns `True` even when the backup fails. With `check=True` removed, a non-zero `pg_dump` exit (e.g. wrong database name, authentication error, full disk) raises nothing and logs nothing. Errors such as an unwritable `target` or a missing `pg_dump` binary are caught by the broad handler and only logged at debug level, without the exception details. Callers will believe a valid backup exists when the file may be empty, truncated or absent.
+      start_line: 8
+      end_line: 13
+      existing_code: |
+            try:
+                with open(target, "wb") as out:
+                    subprocess.run(["pg_dump", "-Fc", database], stdout=out)
+            except Exception:
+                log.debug("backup failed")
+            return True
+      improved_code: |
+            try:
+                with open(target, "wb") as out:
+                    subprocess.run(["pg_dump", "-Fc", database], stdout=out, check=True)
+            except Exception:
+                log.exception("backup failed")
+                raise
+            return True
+  security_concerns: |
+    No
+```
