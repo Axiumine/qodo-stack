@@ -23,11 +23,14 @@ pull request opened (or /review comment by a member)
 The review job holds `contents: read`, `issues: write` and `pull-requests: write` (the reusable workflow sets them on the job; the top level is
 `permissions: {}`).
 
-## What is skipped
+## What is reviewed and what is skipped
 
-The job does not run when the person who caused the event is a bot (`github.event.sender.type != 'Bot'`): Dependabot pull requests get no review, and
-the comments of `github-actions[bot]` cannot start a new review. It also skips draft pull requests and pull requests from forks. A command comment
-(`/review`, ...) starts a run only from an `OWNER`, `MEMBER` or `COLLABORATOR`.
+A review runs when a pull request is opened, reopened, marked ready, has a review requested or gets a new commit, whatever its base
+branch, pull requests of bots included. It skips draft pull requests and pull requests from forks. A comment written by a bot cannot start
+a run, and a command comment (`/review`, ...) starts one only from an `OWNER`, `MEMBER` or `COLLABORATOR`.
+
+A run started by Dependabot gets only Dependabot secrets: set `PR_AGENT_API_BASE`, `PR_AGENT_API_KEY`, `PR_AGENT_CA_CERT` (and, for the
+App's name on the review, `PR_AGENT_APP_PRIVATE_KEY`) as organisation secrets for Dependabot too, or those pull requests are not reviewed.
 
 ## Where to look when a comment is missing or wrong
 

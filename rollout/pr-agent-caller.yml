@@ -2,8 +2,7 @@ name: PR-Agent
 
 on:
   pull_request:
-    # Only pull requests that ask to merge into the main branch.
-    branches: [main, master]
+    # Every pull request, whatever branch it asks to merge into.
     types: [opened, reopened, ready_for_review, review_requested, synchronize]
   issue_comment:
     types: [created]
