@@ -53,7 +53,7 @@ case "${1:-}" in
       gh api -X POST "repos/$full/git/refs" -f ref="refs/heads/$branch" -f sha="$sha" >/dev/null 2>&1 || true
       want=$(base64 -w0 "$caller")
       cur=$(gh api "repos/$full/contents/$file?ref=$branch" -q '.sha+" "+(.content|gsub("\\n";""))' 2>/dev/null) || cur=""
-      if [ -n "$cur" ] && ! printf '%s' "${cur#* }" | base64 -d 2>/dev/null | grep -q 'workflows/pr-agent.yml@'; then
+      if [ -n "$cur" ] && ! printf '%s' "${cur#* }" | base64 -d 2>/dev/null | grep -qE 'workflows/pr-agent(-review)?[.]yml@'; then
         echo "FAIL  $r: $file on $branch is not a Qodo caller: left alone"; fail=$((fail+1)); continue
       fi
       if [ "${cur#* }" != "$want" ]; then
@@ -81,7 +81,7 @@ case "${1:-}" in
       cur=$(gh api "repos/$full/contents/$file?ref=$def" -q '.sha+" "+(.content|gsub("\\n";""))' 2>/dev/null) || cur=""
       [ -n "$cur" ] || continue                                   # no caller on the default branch: --run is for this one
       if [ "${cur#* }" = "$want" ]; then echo "SAME  $r"; same=$((same+1)); continue; fi
-      if ! printf '%s' "${cur#* }" | base64 -d 2>/dev/null | grep -q 'workflows/pr-agent.yml@'; then echo "FAIL  $r: $file is not a Qodo caller: left alone"; fail=$((fail+1)); continue; fi
+      if ! printf '%s' "${cur#* }" | base64 -d 2>/dev/null | grep -qE 'workflows/pr-agent(-review)?[.]yml@'; then echo "FAIL  $r: $file is not a Qodo caller: left alone"; fail=$((fail+1)); continue; fi
       sha=$(gh api "repos/$full/git/ref/heads/$def" -q .object.sha 2>/dev/null) || { echo "FAIL  $r: ref $def"; fail=$((fail+1)); continue; }
       gh api -X POST "repos/$full/git/refs" -f ref="refs/heads/$bbranch" -f sha="$sha" >/dev/null 2>&1 || true
       bcur=$(gh api "repos/$full/contents/$file?ref=$bbranch" -q '.sha+" "+(.content|gsub("\\n";""))' 2>/dev/null) || bcur=""
