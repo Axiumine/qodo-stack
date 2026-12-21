@@ -1,7 +1,8 @@
 name: PR-Agent (reusable)
 
-# Copy this file to .github/workflows/pr-agent.yml of a PUBLIC repository of your organisation (for example <org>/.github) and set
-# QODO_WORKFLOW in rollout/site.env to it, pinned to a commit: docs/INSTALL.md, "GitHub side". It does not run from this folder.
+# The reusable workflow your repositories call (rollout/pr-agent-caller.yml), pinned to a commit. A public repository cannot call a
+# workflow of a private one, so it lives in a public repository: fork this one, or copy the file, and set QODO_WORKFLOW in
+# rollout/site.env to it: docs/INSTALL.md, "GitHub side".
 
 # AI pull request review with the open-source PR-Agent (https://github.com/The-PR-Agent/pr-agent),
 # on your own runners (label `pr-agent`, or the variable PR_AGENT_RUNNER_LABEL), against a self-hosted OpenAI-compatible model.

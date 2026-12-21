@@ -11,7 +11,7 @@ GitHub App when you set one up (below). The bot is not a model: it is only the a
 ```
 pull request opened (or /review comment by a member)
   -> caller workflow in the repository  (rollout/pr-agent-caller.yml, pinned to a commit of the reusable one)
-  -> your copy of rollout/reusable-workflow/pr-agent.yml, in a public repository of yours
+  -> .github/workflows/pr-agent-review.yml, in a public repository of yours (your fork of this one)
   -> a runner with the label pr-agent    (docs/runners.md)
   -> PR-Agent 0.51.0 in a Python venv    (python -m pr_agent.servers.github_action_runner)
   -> https://<endpoint>/r/<owner>/<repo>/<pr>/v1   (docs/repository-in-path.md)

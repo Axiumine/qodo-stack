@@ -164,9 +164,10 @@ panels.
 
 ## 7. GitHub side
 
-1. **Reusable workflow, in a public repository of yours** (for example `<org>/.github`): copy `rollout/reusable-workflow/pr-agent.yml` to
-   `.github/workflows/pr-agent.yml` there, commit it to the default branch, and put it with the full commit id in `site.env`:
-   `QODO_WORKFLOW=<org>/.github/.github/workflows/pr-agent.yml@<40 hex>`. You own this file: what runs on your runners is what you pinned.
+1. **Reusable workflow, in a public repository of yours:** fork this repository into your organisation (the file is
+   `.github/workflows/pr-agent-review.yml`), or copy that file into a public repository of your own, and put it with the full commit id
+   in `site.env`: `QODO_WORKFLOW=<org>/qodo-stack/.github/workflows/pr-agent-review.yml@<40 hex>`. You own this file: what runs on your
+   runners is what you pinned.
 2. **Runner** with the label `pr-agent` (`QODO_RUNNER_LABEL`; another label: also set the variable `PR_AGENT_RUNNER_LABEL`), in a runner group of
    its own (`QODO_RUNNER_GROUP`), restricted to your reusable workflow. Read `docs/runners.md`. **Do not let public repositories use a self-hosted runner group** unless you know GitHub's rules for fork pull
    requests: a fork can change the workflow that runs on your machine.

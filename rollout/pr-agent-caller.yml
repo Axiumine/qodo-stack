@@ -16,7 +16,7 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
-    # Your copy of rollout/reusable-workflow/pr-agent.yml (site.env: QODO_WORKFLOW), pinned to a commit.
+    # Your fork's (or copy of) .github/workflows/pr-agent-review.yml (site.env: QODO_WORKFLOW), pinned to a commit.
     uses: @WORKFLOW@
     secrets:
       PR_AGENT_API_BASE: ${{ secrets.PR_AGENT_API_BASE }}

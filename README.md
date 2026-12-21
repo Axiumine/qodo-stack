@@ -12,7 +12,7 @@ receiver, and the Grafana dashboard.
 | Folder | Content |
 |---|---|
 | `dispatcher/` | the request dispatcher (queue in front of the router) with the GPU gate (`gpu_gate.py`) and the GPU probe (`gpu_probe.py`), its tests, `ORIGIN.md` |
-| `rollout/` | install of the router and the dispatcher on the model host (`setup-qodo.sh`, services, `models.ini`, `config.json`), your settings (`site.env.example`), `check.sh` (what is missing), `smoke-test.sh`, the GitHub rollout (`enable-qodo-repos.sh`, `pr-agent-caller.yml`, `reusable-workflow/`, org key) |
+| `rollout/` | install of the router and the dispatcher on the model host (`setup-qodo.sh`, services, `models.ini`, `config.json`), your settings (`site.env.example`), `check.sh` (what is missing), `smoke-test.sh`, the GitHub rollout (`enable-qodo-repos.sh`, `pr-agent-caller.yml`, org key); the reusable review workflow is `.github/workflows/pr-agent-review.yml` |
 | `benchmark/` | how the two models were chosen: test sets, scripts, results (`benchmark/README.md`; licences of third-party code in `benchmark/ATTRIBUTION.md`) |
 | `rollout/lan/` | the network side: the nginx endpoint in front of the dispatcher (`endpoint.sh`) |
 | `docs/settings.md` | the settings file: what to do when the GPU has too little free memory (wait, fail, CPU offload, maximum wait) |

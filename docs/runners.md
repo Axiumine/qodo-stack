@@ -1,6 +1,6 @@
 # Runners for the Qodo reviews
 
-A review job (the reusable workflow, `rollout/reusable-workflow/pr-agent.yml`) asks for one label: `pr-agent`, or the organisation variable
+A review job (the reusable workflow, `.github/workflows/pr-agent-review.yml`) asks for one label: `pr-agent`, or the organisation variable
 `PR_AGENT_RUNNER_LABEL`. Any self-hosted runner that has
 it can take the job, as far as its runner group allows the repository.
 
