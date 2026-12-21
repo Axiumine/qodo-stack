@@ -4,7 +4,7 @@ on:
   pull_request:
     # Only pull requests that ask to merge into the main branch.
     branches: [main, master]
-    types: [opened, reopened, ready_for_review, review_requested]
+    types: [opened, reopened, ready_for_review, review_requested, synchronize]
   issue_comment:
     types: [created]
 
