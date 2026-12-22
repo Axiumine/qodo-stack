@@ -131,8 +131,8 @@ def grafana():
 
 def caller():
     workflow = env("QODO_WORKFLOW")
-    if not re.fullmatch(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/\.github/workflows/[A-Za-z0-9._-]+\.ya?ml@[0-9a-f]{40}", workflow) or workflow.endswith("@" + "0" * 40):
-        raise Missing("render: QODO_WORKFLOW must be <owner>/<repo>/.github/workflows/<file>.yml@<40 hex commit id> of your fork's or copy of .github/workflows/pr-agent-review.yml")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/\.github/workflows/[A-Za-z0-9._-]+\.ya?ml@(v[0-9]+|[0-9a-f]{40})", workflow) or workflow.endswith("@" + "0" * 40):
+        raise Missing("render: QODO_WORKFLOW must be <owner>/<repo>/.github/workflows/<file>.yml@<v1 or 40 hex commit id> of your fork's or copy of .github/workflows/pr-agent-review.yml")
     return fill((HERE / "pr-agent-caller.yml").read_text(), WORKFLOW=workflow)
 
 

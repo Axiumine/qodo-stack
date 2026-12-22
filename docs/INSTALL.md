@@ -168,9 +168,14 @@ panels.
 ## 7. GitHub side
 
 1. **Reusable workflow, in a public repository of yours:** fork this repository into your organisation (the file is
-   `.github/workflows/pr-agent-review.yml`), or copy that file into a public repository of your own, and put it with the full commit id
-   in `site.env`: `QODO_WORKFLOW=<org>/qodo-stack/.github/workflows/pr-agent-review.yml@<40 hex>`. You own this file: what runs on your
-   runners is what you pinned.
+   `.github/workflows/pr-agent-review.yml`), or copy that file into a public repository of your own, and put it in `site.env` with a
+   version tag or a full commit id: `QODO_WORKFLOW=<org>/qodo-stack/.github/workflows/pr-agent-review.yml@v1`. With a tag, you move the
+   tag and every repository gets the change without a commit of its own. **Whoever can move that tag can run code on your review runners
+   with the review secrets**: protect it with a tag ruleset that lets only organisation owners create, move or delete it. With a commit id,
+   each change needs a new pin in every repository.
+
+   Timings and the PR-Agent version are organisation variables: `PR_AGENT_AI_TIMEOUT` (seconds for one model request, default 600),
+   `PR_AGENT_JOB_TIMEOUT_MINUTES` (default 360, GitHub's limit) and `PR_AGENT_VERSION` (default 0.51.0).
 2. **Runner** with the label `pr-agent` (`QODO_RUNNER_LABEL`; another label: also set the variable `PR_AGENT_RUNNER_LABEL`), in a runner group of
    its own (`QODO_RUNNER_GROUP`), restricted to your reusable workflow. Read `docs/runners.md`. **Do not let public repositories use a self-hosted runner group** unless you know GitHub's rules for fork pull
    requests: a fork can change the workflow that runs on your machine.
