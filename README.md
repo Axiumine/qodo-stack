@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="Qodo stack logo" width="160" height="160">
+</p>
+
 # Qodo stack
 
 > **Requires an NVIDIA GPU.** The stack uses `nvidia-smi` and CUDA builds of llama.cpp. CPU-only and other GPUs do not work yet.

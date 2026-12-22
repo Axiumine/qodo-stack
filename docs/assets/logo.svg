@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Qodo stack</title>
+  <rect width="512" height="512" rx="112" fill="#2563eb"/>
+  <g fill="none" stroke-width="36" stroke-linecap="round">
+    <!-- The top layer: a letter Q lying flat -->
+    <ellipse cx="256" cy="184" rx="152" ry="92" stroke="#fff"/>
+    <path d="M300 206L390 278" stroke="#fff"/>
+    <!-- The two layers under it; the first one stops short of the tail of the Q -->
+    <path d="M124 302A152 92 0 0 0 358 324" stroke="#dbeafe"/>
+    <path d="M124 374A152 92 0 0 0 388 374" stroke="#93c5fd"/>
+  </g>
+</svg>
