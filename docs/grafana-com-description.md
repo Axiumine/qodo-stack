@@ -23,3 +23,5 @@ Installation from zero to a first review: [docs/INSTALL.md](https://github.com/A
 ## Import
 
 Import the dashboard, choose the PostgreSQL data source when Grafana asks, then choose Prometheus and the GPU host at the top of the dashboard.
+
+The screenshots come from a running installation. Cancelled runs are left out, and private names are blurred.

@@ -15,6 +15,8 @@ receiver, and the Grafana dashboard.
 
 Video: [Self-hosted AI code review: PR-Agent on your own GPU](https://youtu.be/_0xkkdR6cHc).
 
+Grafana dashboard on grafana.com: [26284](https://grafana.com/grafana/dashboards/26284) (import it by this id).
+
 | Folder | Content |
 |---|---|
 | `dispatcher/` | the request dispatcher (queue in front of the router) with the GPU gate (`gpu_gate.py`) and the GPU probe (`gpu_probe.py`), its tests, `ORIGIN.md` |
