@@ -135,6 +135,11 @@ def build():
          "Of the jobs that ran on a runner with the label pr-agent, without the wait for a runner.")
     series("Finished runs by result", [prom(f"sum by (conclusion) (increase({GH}[{RATE}]))", "{{conclusion}}")], "short",
            "Finished runs by result in each interval; skipped runs are not counted." + ORG, stacked=True, width=12)
+    # Bars, and one colour per result: a line of a result that is 0 lies on top of the stack and would paint the others in its colour.
+    panels[-1]["fieldConfig"]["defaults"]["custom"].update(drawStyle="bars", fillOpacity=80, lineWidth=0)
+    panels[-1]["fieldConfig"]["overrides"] = [
+        {"matcher": {"id": "byName", "options": name}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": color}}]}
+        for name, color in (("success", "green"), ("failure", "red"), ("timed_out", "orange"), ("cancelled", "#808080"))]
     # The repositories come from the dispatcher (every repository that asked a model has its client ci:<owner>/<repo>), not from the webhook:
     # a repository that asked a model is listed even when no run of it was reported. last_over_time keeps a repository that was seen in
     # the time range but has not sent a request since the dispatcher started.
