@@ -99,6 +99,12 @@ class DashboardTest(unittest.TestCase):
         for query in queries:
             self.assertIn("conclusion <> 'skipped'", query)
 
+    def test_the_problems_are_whole_events(self):
+        queries = list(expressions(panel("Problems")))
+        self.assertEqual(len(queries), 6)
+        for expr in queries:
+            self.assertTrue(expr.startswith("floor(sum") and expr.endswith(") > 0"), expr)
+
     def test_panels_that_are_empty_by_design_say_so(self):
         self.assertIn("nothing went wrong", panel("Problems")["description"])
         self.assertEqual(panel("Time spent waiting for room")["fieldConfig"]["defaults"]["noValue"], "no request has had to wait yet")

@@ -220,13 +220,14 @@ def build():
     series("Generation and prompt speed, median", [
         prom(model_names(f"histogram_quantile(0.5, sum by (le, queue) (rate(qodo_dispatcher_decode_tokens_per_second_bucket[{RATE}])))"), "{{model}} generation"),
         prom(model_names(f"histogram_quantile(0.5, sum by (le, queue) (rate(qodo_dispatcher_prefill_tokens_per_second_bucket[{RATE}])))"), "{{model}} prompt", ref="B")], "tok/s")
+    # floor: increase() scales up to the whole window (one event reads 1.05); it never reads less than what happened.
     series("Problems", [
-        prom(f'sum by (queue, kind) (increase(qodo_dispatcher_upstream_errors_total[{RATE}])) > 0', "{{queue}} model error: {{kind}}"),
-        prom(f'sum by (queue) (increase(qodo_dispatcher_context_exceeded_total[{RATE}])) > 0', "{{queue}} pull request too big for the context", ref="B"),
-        prom(f'sum by (queue) (increase(qodo_dispatcher_max_tokens_clamped_total[{RATE}])) > 0', "{{queue}} answer length capped", ref="C"),
-        prom(f'sum by (queue, reason) (increase(qodo_dispatcher_requests_dropped_total[{RATE}])) > 0', "{{queue}} dropped: {{reason}}", ref="D"),
-        prom(f'sum by (queue, reason) (increase(qodo_dispatcher_requests_rejected_total[{RATE}])) > 0', "{{queue}} rejected: {{reason}}", ref="E"),
-        prom(f"sum(increase(qodo_dispatcher_auth_failures_total[{RATE}])) > 0", "wrong or missing key", ref="F")], "short",
+        prom(f'floor(sum by (queue, kind) (increase(qodo_dispatcher_upstream_errors_total[{RATE}]))) > 0', "{{queue}} model error: {{kind}}"),
+        prom(f'floor(sum by (queue) (increase(qodo_dispatcher_context_exceeded_total[{RATE}]))) > 0', "{{queue}} pull request too big for the context", ref="B"),
+        prom(f'floor(sum by (queue) (increase(qodo_dispatcher_max_tokens_clamped_total[{RATE}]))) > 0', "{{queue}} answer length capped", ref="C"),
+        prom(f'floor(sum by (queue, reason) (increase(qodo_dispatcher_requests_dropped_total[{RATE}]))) > 0', "{{queue}} dropped: {{reason}}", ref="D"),
+        prom(f'floor(sum by (queue, reason) (increase(qodo_dispatcher_requests_rejected_total[{RATE}]))) > 0', "{{queue}} rejected: {{reason}}", ref="E"),
+        prom(f"floor(sum(increase(qodo_dispatcher_auth_failures_total[{RATE}]))) > 0", "wrong or missing key", ref="F")], "short",
            "Only what went wrong is drawn (a value above 0): an empty panel means nothing went wrong in the time range.")
     series("Requests waiting and running", [
         prom("sum by (queue) (qodo_dispatcher_queue_length)", "{{queue}} waiting"),

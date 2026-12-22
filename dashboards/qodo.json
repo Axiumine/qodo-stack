@@ -2054,7 +2054,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (queue, kind) (increase(qodo_dispatcher_upstream_errors_total[$__rate_interval])) > 0",
+          "expr": "floor(sum by (queue, kind) (increase(qodo_dispatcher_upstream_errors_total[$__rate_interval]))) > 0",
           "legendFormat": "{{queue}} model error: {{kind}}",
           "instant": false,
           "range": true
@@ -2065,7 +2065,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (queue) (increase(qodo_dispatcher_context_exceeded_total[$__rate_interval])) > 0",
+          "expr": "floor(sum by (queue) (increase(qodo_dispatcher_context_exceeded_total[$__rate_interval]))) > 0",
           "legendFormat": "{{queue}} pull request too big for the context",
           "instant": false,
           "range": true
@@ -2076,7 +2076,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (queue) (increase(qodo_dispatcher_max_tokens_clamped_total[$__rate_interval])) > 0",
+          "expr": "floor(sum by (queue) (increase(qodo_dispatcher_max_tokens_clamped_total[$__rate_interval]))) > 0",
           "legendFormat": "{{queue}} answer length capped",
           "instant": false,
           "range": true
@@ -2087,7 +2087,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (queue, reason) (increase(qodo_dispatcher_requests_dropped_total[$__rate_interval])) > 0",
+          "expr": "floor(sum by (queue, reason) (increase(qodo_dispatcher_requests_dropped_total[$__rate_interval]))) > 0",
           "legendFormat": "{{queue}} dropped: {{reason}}",
           "instant": false,
           "range": true
@@ -2098,7 +2098,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (queue, reason) (increase(qodo_dispatcher_requests_rejected_total[$__rate_interval])) > 0",
+          "expr": "floor(sum by (queue, reason) (increase(qodo_dispatcher_requests_rejected_total[$__rate_interval]))) > 0",
           "legendFormat": "{{queue}} rejected: {{reason}}",
           "instant": false,
           "range": true
@@ -2109,7 +2109,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum(increase(qodo_dispatcher_auth_failures_total[$__rate_interval])) > 0",
+          "expr": "floor(sum(increase(qodo_dispatcher_auth_failures_total[$__rate_interval]))) > 0",
           "legendFormat": "wrong or missing key",
           "instant": false,
           "range": true
