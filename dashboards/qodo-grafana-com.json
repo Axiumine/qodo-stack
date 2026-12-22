@@ -1378,6 +1378,10 @@
               {
                 "id": "decimals",
                 "value": 0
+              },
+              {
+                "id": "noValue",
+                "value": "-"
               }
             ]
           },
@@ -1394,6 +1398,10 @@
               {
                 "id": "decimals",
                 "value": 0
+              },
+              {
+                "id": "noValue",
+                "value": "-"
               }
             ]
           }

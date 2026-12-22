@@ -201,7 +201,8 @@ def build():
                     "a review started by a comment has none.",
         options={"showHeader": True}, defaults={"noValue": "no review is waiting or running"}, source=PG)
     panels[-1]["fieldConfig"]["overrides"] = pr_link + [
-        {"matcher": {"id": "byName", "options": name}, "properties": [{"id": "unit", "value": "s"}, {"id": "decimals", "value": 0}]} for name in ("wait", "running for")]
+        {"matcher": {"id": "byName", "options": name}, "properties": [{"id": "unit", "value": "s"}, {"id": "decimals", "value": 0}, {"id": "noValue", "value": "-"}]}
+        for name in ("wait", "running for")]          # a queued review is not running: not the text of the empty table
     columns = ", ".join(f'{column} AS "{header}"' for column, header in [*REVIEW_COLUMNS, ("repo", LINK_REPOSITORY)])
     add("table", "Latest reviews", 24, 10, [sql(f"SELECT {columns} FROM qodo.reviews WHERE {when} ORDER BY job_completed_at DESC LIMIT 100")],
         description="Loaded at start and at end: the model the router had loaded when the job began and ended. The PR number opens the pull request on GitHub. "
