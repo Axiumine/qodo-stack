@@ -6,6 +6,12 @@
 
 [![Grafana Dashboard](https://img.shields.io/badge/Grafana-26284-orange?logo=grafana)](https://grafana.com/grafana/dashboards/26284)
 
+<div align="center">
+
+https://github.com/user-attachments/assets/6179870f-a1a1-4328-b09f-5bc13d850c31
+
+</div>
+
 > **Requires an NVIDIA GPU.** The stack uses `nvidia-smi` and CUDA builds of llama.cpp. CPU-only and other GPUs do not work yet.
 >
 > **Installing it on your own servers: [`docs/INSTALL.md`](docs/INSTALL.md)**, from zero to a first review.
