@@ -171,6 +171,32 @@ class RecorderDatabaseTest(unittest.TestCase):
         shown = self.sql("qodo", "\\pset format unaligned\n\\pset tuples_only on\nSELECT run_attempt, conclusion FROM qodo.github_runs WHERE run_id = 88 ORDER BY 1").split()
         self.assertEqual(shown, ["1|failure", "2|success"])
 
+    def test_a_review_stays_one_row_from_queued_to_done_and_is_listed_only_until_done(self):
+        self.forget(111)
+        dashboard = json.loads((ROOT / "dashboards" / "qodo.json").read_text())
+        query, = [p["targets"][0]["rawSql"] for p in dashboard["panels"] if p["title"] == "Queued reviews"]
+        query = query.replace("now() - interval '6 hours'", "'-infinity'::timestamptz")          # the events of the test have fixed times
+
+        def listed():
+            out = self.sql("qodo", "\\pset format unaligned\n\\pset tuples_only on\n" + query)
+            return [line.split("|")[1:4] for line in out.strip().splitlines()]          # repository, PR, state
+
+        def rows():
+            return self.sql("qodo", "\\pset tuples_only on\nSELECT count(*) FROM qodo.github_runs WHERE run_id = 111").strip()
+
+        def as_action(event, action):
+            kind, payload = event
+            body = dict(payload["workflow_job"], conclusion=None, completed_at=None, runner_id=None, runner_name=None)
+            return kind, dict(payload, action=action, workflow_job=body)
+
+        done = self.job_event(111, "success", 30, 28, 20, repo="Axiumine/q")
+        self.deliver(as_action(done, "queued"))
+        self.assertEqual((rows(), listed()), ("1", [["Axiumine/q", "", "queued"]]))
+        self.deliver(as_action(done, "in_progress"))
+        self.assertEqual((rows(), listed()), ("1", [["Axiumine/q", "", "running"]]))
+        self.deliver(done)
+        self.assertEqual((rows(), listed()), ("1", []))
+
     def test_a_skipped_run_is_never_a_review(self):
         self.forget(99)
         self.deliver(self.run_event(99, "skipped", 33, 33, 32, pr=None), self.job_event(99, "skipped", 33, None, 32))
