@@ -190,10 +190,11 @@ class RecorderDatabaseTest(unittest.TestCase):
             return kind, dict(payload, action=action, workflow_job=body)
 
         done = self.job_event(111, "success", 30, 28, 20, repo="Axiumine/q")
-        self.deliver(as_action(done, "queued"))
-        self.assertEqual((rows(), listed()), ("1", [["Axiumine/q", "", "queued"]]))
+        kind, payload = self.run_event(111, None, 30, 30, 30, repo="Axiumine/q")          # the run event has the pull request, the job events do not
+        self.deliver((kind, dict(payload, action="requested")), as_action(done, "queued"))
+        self.assertEqual((rows(), listed()), ("1", [["Axiumine/q", "5", "queued"]]))
         self.deliver(as_action(done, "in_progress"))
-        self.assertEqual((rows(), listed()), ("1", [["Axiumine/q", "", "running"]]))
+        self.assertEqual((rows(), listed()), ("1", [["Axiumine/q", "5", "running"]]))
         self.deliver(done)
         self.assertEqual((rows(), listed()), ("1", []))
 
