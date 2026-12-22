@@ -4,6 +4,8 @@
 
 # Qodo stack
 
+[![Grafana Dashboard](https://img.shields.io/badge/Grafana-26284-orange?logo=grafana)](https://grafana.com/grafana/dashboards/26284)
+
 > **Requires an NVIDIA GPU.** The stack uses `nvidia-smi` and CUDA builds of llama.cpp. CPU-only and other GPUs do not work yet.
 >
 > **Installing it on your own servers: [`docs/INSTALL.md`](docs/INSTALL.md)**, from zero to a first review.
@@ -14,8 +16,6 @@ one loaded at a time), Qodo's own request dispatcher, the setup and rollout scri
 receiver, and the Grafana dashboard.
 
 Video: [Self-hosted AI code review: PR-Agent on your own GPU](https://youtu.be/_0xkkdR6cHc).
-
-Grafana dashboard on grafana.com: [26284](https://grafana.com/grafana/dashboards/26284) (import it by this id).
 
 | Folder | Content |
 |---|---|
