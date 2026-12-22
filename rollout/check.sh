@@ -129,12 +129,12 @@ check_github() {
   if ! have gh; then bad "command gh (GitHub CLI)"; return; fi
   gh auth status >/dev/null 2>&1 && ok "gh is logged in" || { bad "a login: gh auth login (an owner of the organisation)"; return; }
   [ -n "${GITHUB_ORG:-}" ] || return
-  if [[ "${QODO_WORKFLOW:-}" =~ ^([^/]+/[^/]+)/(.+)@([0-9a-f]{40})$ ]]; then
+  if [[ "${QODO_WORKFLOW:-}" =~ ^([^/]+/[^/]+)/(.+)@(v[0-9]+|[0-9a-f]{40})$ ]]; then
     repo=${BASH_REMATCH[1]} path=${BASH_REMATCH[2]} ref=${BASH_REMATCH[3]}
-    gh api "repos/$repo/contents/$path?ref=$ref" >/dev/null 2>&1 && ok "reusable workflow at the pinned commit" || bad "file $path of $repo at $ref"
+    gh api "repos/$repo/contents/$path?ref=$ref" >/dev/null 2>&1 && ok "reusable workflow at the configured tag or commit" || bad "file $path of $repo at $ref"
     [ "$(gh api "repos/$repo" -q .visibility 2>/dev/null)" = public ] && ok "the workflow repository is public" || warn "$repo is not public: other repositories can use its workflow only if its Actions settings allow it"
   else
-    bad "QODO_WORKFLOW as <owner>/<repo>/.github/workflows/<file>.yml@<40 hex commit id>"
+    bad "QODO_WORKFLOW as <owner>/<repo>/.github/workflows/<file>.yml@<v1 or 40 hex commit id>"
   fi
   local secrets variables runners
   if secrets=$(gh api "orgs/$GITHUB_ORG/actions/secrets" --paginate -q '.secrets[].name' 2>/dev/null); then

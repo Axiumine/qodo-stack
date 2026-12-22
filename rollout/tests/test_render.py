@@ -144,6 +144,11 @@ class Render(unittest.TestCase):
             self.assertNotEqual(done.returncode, 0, value)
             self.assertIn("QODO_WORKFLOW", done.stderr)
 
+    def test_a_version_tag_is_accepted(self):
+        self.set("QODO_WORKFLOW", "example-org/qodo-stack/.github/workflows/pr-agent-review.yml@v1")
+        done, _ = self.render("caller")
+        self.assertEqual(done.returncode, 0, done.stderr)
+
     def test_setup_render_mode_needs_no_root(self):
         out = os.path.join(self.tmp.name, "rendered")
         done = self.run_bash(f"bash rollout/setup-qodo.sh --render {out} && bash rollout/lan/endpoint.sh --render {out}")

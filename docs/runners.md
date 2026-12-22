@@ -9,7 +9,7 @@ it can take the job, as far as its runner group allows the repository.
 PR-Agent is a Python program, so no runner needs Docker for it. The workflow makes a Python environment on the runner once,
 `~/.cache/pr-agent/<version>` (about 470 MB, `pr-agent[github]==0.51.0`), and runs `python -m pr_agent.servers.github_action_runner` from it; later jobs
 reuse it. A runner needs Python 3.12 or newer (the tool cache of the runner is used first), internet access to PyPI and GitHub, and the model
-endpoint. A new version of PR-Agent is a new value of `ver` in the workflow and a new pin in the callers.
+endpoint. A new version of PR-Agent is a new value of the variable `PR_AGENT_VERSION`.
 
 ## The model endpoint
 
@@ -40,7 +40,7 @@ meta skuid <runner uid> ip6 daddr <endpoint address> tcp dport 443 accept
 ```
 
 - **Restrict the group to your reusable workflow** (organisation settings, Actions, Runner groups, "Selected workflows": your
-  `QODO_WORKFLOW`, one entry per pinned commit), so that no other workflow can use these runners. `rollout/enable-qodo-repos.sh` adds the current
+  `QODO_WORKFLOW`, one entry per tag, as `@refs/tags/v1`, or per pinned commit), so that no other workflow can use these runners. `rollout/enable-qodo-repos.sh` adds the current
   `QODO_WORKFLOW` to the list of the group `QODO_RUNNER_GROUP`; a pin changed by hand needs the same.
 - **Do not let public repositories use a self-hosted runner group unless you have read GitHub's security guidance for self-hosted runners.** A pull request
   from a fork can change the workflow it runs.

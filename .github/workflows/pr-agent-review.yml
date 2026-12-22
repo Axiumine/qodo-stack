@@ -1,6 +1,6 @@
 name: PR-Agent (reusable)
 
-# The reusable workflow your repositories call (rollout/pr-agent-caller.yml), pinned to a commit. A public repository cannot call a
+# The reusable workflow your repositories call (rollout/pr-agent-caller.yml), by a protected version tag (v1) or a commit. A public repository cannot call a
 # workflow of a private one, so it lives in a public repository: fork this one, or copy the file, and set QODO_WORKFLOW in
 # rollout/site.env to it: docs/INSTALL.md, "GitHub side".
 
@@ -45,7 +45,9 @@ jobs:
         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)))
     # One label: the runners that do reviews carry it (no `self-hosted` here, so that a runner registered without default labels fits).
     runs-on: ${{ vars.PR_AGENT_RUNNER_LABEL || 'pr-agent' }}
-    timeout-minutes: 30
+    # Every timing is an organisation (or repository) variable, so that changing one needs no commit anywhere. This file sets no
+    # maximum: unset, the job limit is GitHub's own (360 minutes).
+    timeout-minutes: ${{ fromJSON(vars.PR_AGENT_JOB_TIMEOUT_MINUTES || '360') }}
     permissions:
       contents: read
       issues: write
@@ -106,14 +108,17 @@ jobs:
           # Input budget: keep it below the served context window, so the answer fits too.
           config.custom_model_max_tokens: ${{ vars.PR_AGENT_MAX_TOKENS || '24000' }}
           SSL_CERT_FILE: ${{ github.workspace }}/pr-agent-trust.crt
-          config.ai_timeout: '600'
+          # Seconds one model request may take, the wait in the model server's queue included.
+          config.ai_timeout: ${{ vars.PR_AGENT_AI_TIMEOUT || '600' }}
+          PR_AGENT_VERSION: ${{ vars.PR_AGENT_VERSION || '0.51.0' }}
           config.publish_output: ${{ vars.PR_AGENT_PUBLISH || 'true' }}
           github_action_config.auto_describe: 'false'
           github_action_config.auto_review: 'true'
           github_action_config.auto_improve: 'false'
           github_action_config.pr_actions: '["opened","reopened","ready_for_review","review_requested","synchronize"]'
         run: |
-          ver=0.51.0
+          ver=$PR_AGENT_VERSION
+          [[ $ver =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "PR_AGENT_VERSION must be a release number such as 0.51.0" >&2; exit 1; }
           # The Python of the runner's tool cache has venv; the system one may not.
           py=$(ls -d "${RUNNER_TOOL_CACHE:-/nonexistent}"/Python/3.1[2-9]*/x64/bin/python3 2>/dev/null | tail -n 1 || true)
           py=${py:-python3}

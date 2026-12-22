@@ -30,15 +30,16 @@ fi
 # A runner group that is restricted to workflows runs your reusable workflow only at the commits listed in it. A new pin must be
 # added to that list, or the review jobs of the repositories that use it wait for a runner for ever.
 allow_pin() {
-  local id have args=()
+  local id have args=() entry=$QODO_WORKFLOW
+  [[ $entry =~ @(v[0-9]+)$ ]] && entry="${entry%@*}@refs/tags/${BASH_REMATCH[1]}"   # the group wants a tag as a full ref
   id=$(gh api --paginate "orgs/$org/actions/runner-groups" -q ".runner_groups[]|select(.name==\"$QODO_RUNNER_GROUP\")|.id") && [ -n "$id" ] || { echo "no runner group $QODO_RUNNER_GROUP (site.env: QODO_RUNNER_GROUP, docs/runners.md)" >&2; return 1; }
   have=$(gh api "orgs/$org/actions/runner-groups/$id" -q 'select(.restricted_to_workflows)|.selected_workflows[]')
   [ -n "$have" ] || return 0                                   # the group is not restricted: nothing to add
-  if printf '%s\n' "$have" | grep -qxF "$QODO_WORKFLOW"; then return 0; fi
+  if printf '%s\n' "$have" | grep -qxF "$entry"; then return 0; fi
   while read -r w; do args+=(-f "selected_workflows[]=$w"); done <<< "$have"
-  args+=(-f "selected_workflows[]=$QODO_WORKFLOW")
-  gh api -X PATCH "orgs/$org/actions/runner-groups/$id" "${args[@]}" >/dev/null || { echo "could not add $QODO_WORKFLOW to the runner group" >&2; return 1; }
-  echo "runner group $QODO_RUNNER_GROUP: added $QODO_WORKFLOW"
+  args+=(-f "selected_workflows[]=$entry")
+  gh api -X PATCH "orgs/$org/actions/runner-groups/$id" "${args[@]}" >/dev/null || { echo "could not add $entry to the runner group" >&2; return 1; }
+  echo "runner group $QODO_RUNNER_GROUP: added $entry"
 }
 case "${1:-}" in
   --list) targets; echo "count: $(targets | wc -l)" >&2;;
@@ -86,13 +87,13 @@ case "${1:-}" in
       gh api -X POST "repos/$full/git/refs" -f ref="refs/heads/$bbranch" -f sha="$sha" >/dev/null 2>&1 || true
       bcur=$(gh api "repos/$full/contents/$file?ref=$bbranch" -q '.sha+" "+(.content|gsub("\\n";""))' 2>/dev/null) || bcur=""
       if [ "${bcur#* }" != "$want" ]; then                       # the bump branch may exist from an earlier run
-        gh api -X PUT "repos/$full/contents/$file" -f message="ci: PR-Agent: move the pin of the reusable workflow" -f content="$want" -f branch="$bbranch" -f sha="${bcur%% *}" >/dev/null 2>&1 \
-          || gh api -X PUT "repos/$full/contents/$file" -f message="ci: PR-Agent: move the pin of the reusable workflow" -f content="$want" -f branch="$bbranch" -f sha="${cur%% *}" >/dev/null 2>&1 \
+        gh api -X PUT "repos/$full/contents/$file" -f message="ci: PR-Agent: change the ref of the reusable workflow" -f content="$want" -f branch="$bbranch" -f sha="${bcur%% *}" >/dev/null 2>&1 \
+          || gh api -X PUT "repos/$full/contents/$file" -f message="ci: PR-Agent: change the ref of the reusable workflow" -f content="$want" -f branch="$bbranch" -f sha="${cur%% *}" >/dev/null 2>&1 \
           || { echo "FAIL  $r: file"; fail=$((fail+1)); continue; }
       fi
       url=$(gh pr list -R "$full" --head "$bbranch" --state open --json url -q '.[0].url' 2>/dev/null)
       if [ -z "$url" ]; then
-        out=$(gh pr create -R "$full" --base "$def" --head "$bbranch" --title "ci: PR-Agent: move the pin of the reusable workflow" --body "Moves the pin of the organisation's reusable PR-Agent workflow to the current commit and passes it the optional secret PR_AGENT_APP_PRIVATE_KEY, so the review can be posted by your own GitHub App instead of github-actions[bot]. Nothing else changes." 2>&1)
+        out=$(gh pr create -R "$full" --base "$def" --head "$bbranch" --title "ci: PR-Agent: change the ref of the reusable workflow" --body "Points the caller at the configured ref of the organisation's reusable PR-Agent workflow. With a version tag, later changes of the workflow need no commit here." 2>&1)
         url=$(printf '%s' "$out" | grep -o 'https://github.com/[^ ]*/pull/[0-9]*' | head -1)
       fi
       if [ -n "$url" ]; then echo "OK    $r: $url"; ok=$((ok+1)); else echo "FAIL  $r: pr"; fail=$((fail+1)); fi
