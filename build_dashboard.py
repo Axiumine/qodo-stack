@@ -181,15 +181,28 @@ def build():
         "One bar per review, stacked: the run time split into the first model, loading and unloading, the second model, the wait in the queue and the rest (PR-Agent reading the pull request and posting).",
         {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
         {"custom": {"drawStyle": "bars", "fillOpacity": 70, "stacking": {"mode": "normal"}, "barAlignment": 0, "lineWidth": 0}}, source=PG)
+    pr_link = [
+        {"matcher": {"id": "byName", "options": "PR"}, "properties": [{"id": "links", "value": [
+            {"title": "Open the pull request on GitHub", "url": f'https://github.com/${{__data.fields["{LINK_REPOSITORY}"]}}/pull/${{__value.raw}}', "targetBlank": True}]}]},
+        {"matcher": {"id": "byName", "options": LINK_REPOSITORY}, "properties": [{"id": "custom.hideFrom.viz", "value": True}]}]
+    # Not $__timeFilter: this is what waits now. A row older than 6 hours lost its last event (the receiver forgets such a job too).
+    add("table", "Queued reviews", 24, 6, [sql(
+        'SELECT job_created_at AS "queued at", repo AS "repository", pr_number AS "PR", '
+        "CASE WHEN job_started_at IS NULL THEN 'queued' ELSE 'running' END AS \"state\", "
+        'extract(epoch FROM coalesce(job_started_at, now()) - job_created_at) AS "wait", extract(epoch FROM now() - job_started_at) AS "running for", '
+        f'repo AS "{LINK_REPOSITORY}" FROM qodo.github_runs WHERE job_id IS NOT NULL AND job_completed_at IS NULL AND conclusion IS NULL '
+        "AND job_created_at > now() - interval '6 hours' ORDER BY job_created_at")],
+        description="Reviews waiting for a runner or running now, the oldest first, whatever the time range. The PR number opens the pull request on GitHub; "
+                    "a review started by a comment has none.",
+        options={"showHeader": True}, defaults={"noValue": "no review is waiting or running"}, source=PG)
+    panels[-1]["fieldConfig"]["overrides"] = pr_link + [
+        {"matcher": {"id": "byName", "options": name}, "properties": [{"id": "unit", "value": "s"}, {"id": "decimals", "value": 0}]} for name in ("wait", "running for")]
     columns = ", ".join(f'{column} AS "{header}"' for column, header in [*REVIEW_COLUMNS, ("repo", LINK_REPOSITORY)])
     add("table", "Latest reviews", 24, 10, [sql(f"SELECT {columns} FROM qodo.reviews WHERE {when} ORDER BY job_completed_at DESC LIMIT 100")],
         description="Loaded at start and at end: the model the router had loaded when the job began and ended. The PR number opens the pull request on GitHub. "
                     "Each column header has a filter; the list Hide columns at the top of the dashboard hides columns.",
         options={"showHeader": True}, defaults={"custom": {"filterable": True}}, source=PG)
-    panels[-1]["fieldConfig"]["overrides"] = [
-        {"matcher": {"id": "byName", "options": "PR"}, "properties": [{"id": "links", "value": [
-            {"title": "Open the pull request on GitHub", "url": f'https://github.com/${{__data.fields["{LINK_REPOSITORY}"]}}/pull/${{__value.raw}}', "targetBlank": True}]}]},
-        {"matcher": {"id": "byName", "options": LINK_REPOSITORY}, "properties": [{"id": "custom.hideFrom.viz", "value": True}]}]
+    panels[-1]["fieldConfig"]["overrides"] = pr_link
     panels[-1]["transformations"] = [{"id": "filterFieldsByName", "options": {"byVariable": True, "exclude": {"variable": "$hide_columns"}}}]
     add("timeseries", "Time to load a model", 12, 8, [sql(
         'WITH e AS (SELECT ts, model, to_status, lead(ts) OVER (PARTITION BY model ORDER BY ts) AS next_ts FROM qodo.model_events) '

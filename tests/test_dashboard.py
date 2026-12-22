@@ -72,6 +72,14 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(hidden["properties"], [{"id": "custom.hideFrom.viz", "value": True}])
         self.assertIn('repo AS "link repository"', p["targets"][0]["rawSql"])
 
+    def test_the_queued_reviews_are_the_unfinished_review_jobs_whatever_the_time_range(self):
+        p = panel("Queued reviews")
+        query = p["targets"][0]["rawSql"]
+        for part in ("FROM qodo.github_runs", "job_id IS NOT NULL", "job_completed_at IS NULL", "conclusion IS NULL", "interval '6 hours'"):
+            self.assertIn(part, query)
+        self.assertNotIn("$__timeFilter", query)
+        self.assertEqual(p["fieldConfig"]["overrides"][:2], panel("Latest reviews")["fieldConfig"]["overrides"])          # the same PR link
+
     def test_every_column_of_the_latest_reviews_can_be_hidden(self):
         p = panel("Latest reviews")
         self.assertEqual(p["transformations"], [{"id": "filterFieldsByName", "options": {"byVariable": True, "exclude": {"variable": "$hide_columns"}}}])
