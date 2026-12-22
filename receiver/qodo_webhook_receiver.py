@@ -272,6 +272,7 @@ class State:
                 if job_id in self.finished_jobs or known or now - anchor > self.ttl:
                     return "accepted"                                   # late, repeated or too old to be waiting still
                 self.jobs[job_id] = {"label": label, "state": "queued", "anchor": anchor, "created": anchor}
+                self.review_job_row(job, full_name, created, None, None)          # GitHub fills started_at of a queued job too: not a start
             elif action == "in_progress":
                 anchor = min(started.timestamp() if started else now, now)
                 if job_id in self.finished_jobs or (known and known["state"] == "in_progress"):
@@ -283,6 +284,7 @@ class State:
                 self.jobs[job_id] = {"label": label, "state": "in_progress", "anchor": anchor, "created": known["created"] if known else anchor}
                 if created and started and started >= created:
                     self.observe("qodo_github_job_queue_wait_seconds", (started - created).total_seconds(), label)
+                self.review_job_row(job, full_name, created, started, None)
             else:
                 if job_id in self.finished_jobs:
                     return "accepted"
@@ -300,7 +302,8 @@ class State:
         return "accepted"
 
     def review_job_row(self, job, full_name, created, started, completed):
-        """The Review job of the PR-Agent workflow, finished: a row for qodo.github_runs (called with the lock held)."""
+        """The Review job of the PR-Agent workflow, queued, started or finished (`completed` is None until then): a row for qodo.github_runs
+        (called with the lock held)."""
         name = job.get("name") if isinstance(job.get("name"), str) else ""
         workflow = job.get("workflow_name")
         run_id = as_int(job.get("run_id"))
@@ -310,7 +313,7 @@ class State:
         self.sink({"run_id": run_id, "run_attempt": as_int(job.get("run_attempt")) or 1, "repo": full_name, "workflow_name": self.review_workflow,
                    "event": None, "pr_number": None, "head_sha": clean(job.get("head_sha") or "", 64) or None, "conclusion": None,
                    "run_created_at": None, "run_started_at": None, "run_completed_at": None,
-                   "job_id": as_int(job.get("id")), "job_name": clean(name, 200), "job_conclusion": self.conclusion(job.get("conclusion")),
+                   "job_id": as_int(job.get("id")), "job_name": clean(name, 200), "job_conclusion": self.conclusion(job.get("conclusion")) if completed else None,
                    "job_created_at": created, "job_started_at": started, "job_completed_at": completed,
                    "runner_name": clean(job.get("runner_name") or "", 100) or None})
 
@@ -328,7 +331,10 @@ class State:
             for conclusion in SEEDED_CONCLUSIONS:                # the repository's counters exist at 0 before its first finished run
                 self.touch("qodo_github_review_runs_total", repo=repo, conclusion=conclusion)
             self.touch("qodo_github_review_runs_skipped_total", repo=repo)
-            if action != "completed" or (run_id, attempt) in self.finished_runs:
+            if (run_id, attempt) in self.finished_runs:
+                return "accepted"
+            if action != "completed":
+                self.run_row(run, run_id, attempt, full_name, None, None)          # the pull request of a review that is still waiting
                 return "accepted"
             self.remember(self.finished_runs, (run_id, attempt), now)
             conclusion = self.conclusion(run.get("conclusion"))
@@ -338,15 +344,20 @@ class State:
             else:
                 self.count("qodo_github_review_runs_total", repo=repo, conclusion=conclusion)
                 self.last_review[repo] = max(self.last_review.get(repo, 0.0), min(ended.timestamp() if ended else now, now))
-            pulls = run.get("pull_requests")
-            number_of = as_int(pulls[0].get("number")) if isinstance(pulls, list) and pulls and isinstance(pulls[0], dict) else None
-            if self.sink is not None and isinstance(full_name, str) and REPO_NAME.fullmatch(full_name):
-                self.sink({"run_id": run_id, "run_attempt": attempt, "repo": full_name, "workflow_name": self.review_workflow,
-                           "event": clean(run.get("event") or "", 50) or None, "pr_number": number_of, "head_sha": clean(run.get("head_sha") or "", 64) or None,
-                           "conclusion": conclusion, "run_created_at": parse_time(run.get("created_at")), "run_started_at": parse_time(run.get("run_started_at")),
-                           "run_completed_at": ended, "job_id": None, "job_name": None, "job_conclusion": None, "job_created_at": None,
-                           "job_started_at": None, "job_completed_at": None, "runner_name": None})
+            self.run_row(run, run_id, attempt, full_name, conclusion, ended)
         return "accepted"
+
+    def run_row(self, run, run_id, attempt, full_name, conclusion, ended):
+        """A run of the PR-Agent workflow (`conclusion` is None until it ends): a row for qodo.github_runs (called with the lock held)."""
+        if self.sink is None or not isinstance(full_name, str) or not REPO_NAME.fullmatch(full_name):
+            return
+        pulls = run.get("pull_requests")
+        number_of = as_int(pulls[0].get("number")) if isinstance(pulls, list) and pulls and isinstance(pulls[0], dict) else None
+        self.sink({"run_id": run_id, "run_attempt": attempt, "repo": full_name, "workflow_name": self.review_workflow,
+                   "event": clean(run.get("event") or "", 50) or None, "pr_number": number_of, "head_sha": clean(run.get("head_sha") or "", 64) or None,
+                   "conclusion": conclusion, "run_created_at": parse_time(run.get("created_at")), "run_started_at": parse_time(run.get("run_started_at")),
+                   "run_completed_at": ended, "job_id": None, "job_name": None, "job_conclusion": None, "job_created_at": None,
+                   "job_started_at": None, "job_completed_at": None, "runner_name": None})
 
     # --- the text of /metrics
     def render(self, now, extra_counters=(), pending=0):

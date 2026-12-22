@@ -28,6 +28,7 @@ import psycopg
 SETTLE_S = 120          # a run is recorded this long after it ended, so that late (spooled) request rows are in
 RECHECK_DAYS = 1        # a review recorded without requests is checked again for this long
 LOOKBACK_DAYS = 7       # runs older than this are not looked at (a run is recorded within minutes; the rest is for a database that was down)
+MAX_OPEN = timedelta(hours=6)          # the longest a job without a reported end counts as running
 
 
 def parse_time(value):
@@ -178,7 +179,9 @@ def record_reviews(conn, now):
         cur.execute("SELECT run_id, job_completed_at FROM qodo.reviews WHERE requests > 0 OR recorded_at < %s", (now - timedelta(days=RECHECK_DAYS),))
         done = {(row[0], row[1]) for row in cur.fetchall()}
     # A skipped run did nothing: it cannot be mixed up with a review. A job that has not ended is still a window that is open.
-    windows = [(parse_time(r["job_started_at"]), parse_time(r["job_completed_at"]) if r["job_completed_at"] else now, (r["run_id"], r["run_attempt"]))
+    # A job whose end was never reported stays open for MAX_OPEN after its start, not for ever.
+    windows = [(parse_time(r["job_started_at"]), parse_time(r["job_completed_at"]) if r["job_completed_at"] else min(now, parse_time(r["job_started_at"]) + MAX_OPEN),
+                (r["run_id"], r["run_attempt"]))
                for r in runs if r["conclusion"] != "skipped" and r["job_started_at"]]
     added = 0
     for run in runs:

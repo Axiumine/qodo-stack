@@ -27,6 +27,10 @@ T0 = datetime(2026, 12, 21, 10, 0, 0, tzinfo=timezone.utc)
 NOW = T0.timestamp() + 10000
 
 
+def at_time(seconds):
+    return T0 + timedelta(seconds=seconds)
+
+
 def iso(seconds):
     return (T0 + timedelta(seconds=seconds)).isoformat().replace("+00:00", "Z")
 
@@ -352,8 +356,19 @@ class ReviewMetricsTest(unittest.TestCase):
     def test_other_jobs_leave_no_row(self):
         self.state.handle("workflow_job", job("completed", name="build", created=0, started=1, completed=2, conclusion="success"), at(5))
         self.state.handle("workflow_job", job("completed", job_id=2, name="pr-agent / Review", workflow="CI", created=0, started=1, completed=2, conclusion="success"), at(5))
-        self.state.handle("workflow_job", job("queued", job_id=3, created=0), at(5))
         self.assertEqual(self.rows, [])
+
+    def test_a_review_job_that_waits_or_runs_has_a_row_without_an_end(self):
+        self.state.handle("workflow_job", job("queued", created=0, started=0), at(5))                  # GitHub fills started_at of a queued job
+        self.state.handle("workflow_job", job("in_progress", created=0, started=20), at(21))
+        waiting, running = self.rows
+        self.assertEqual((waiting["job_created_at"], waiting["job_started_at"], waiting["job_completed_at"], waiting["job_conclusion"]), (at_time(0), None, None, None))
+        self.assertEqual((running["job_started_at"], running["job_completed_at"], running["job_conclusion"]), (at_time(20), None, None))
+
+    def test_a_requested_run_gives_the_pull_request_before_it_ends(self):
+        self.state.handle("workflow_run", run("requested", run_id=1, pr=12), at(1))
+        row, = self.rows
+        self.assertEqual((row["pr_number"], row["conclusion"], row["run_completed_at"]), (12, None, None))
 
     def test_without_a_database_nothing_is_kept(self):
         state = rx.State(now=at(0))

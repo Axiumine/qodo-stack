@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Put dashboards/qodo.json into Grafana's root folder over SSH, with its own file provider.
 #   GRAFANA_SSH="ssh admin@grafana.example" bash deploy/deploy-grafana.sh
-# The remote user needs passwordless sudo. Grafana is restarted only when the provider is new; a changed dashboard
-# file is picked up within a minute.
+# The remote user needs passwordless sudo. Grafana is restarted only when the provider file is new or changed; a changed
+# dashboard file is picked up within a minute, and replaces what was saved in Grafana's editor.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 . "$here/rollout/site.sh"
@@ -15,10 +15,10 @@ t=\$(mktemp -d)
 tar -C \$t -xf -
 install -d -o root -g grafana -m 750 /etc/grafana/dashboards/root
 install -o root -g grafana -m 640 \$t/dashboards/qodo.json /etc/grafana/dashboards/root/qodo.json
-new=0; [ -e /etc/grafana/provisioning/dashboards/qodo-root.yaml ] || new=1
+changed=0; cmp -s \$t/deploy/grafana-provider.yaml /etc/grafana/provisioning/dashboards/qodo-root.yaml || changed=1
 install -o root -g grafana -m 640 \$t/deploy/grafana-provider.yaml /etc/grafana/provisioning/dashboards/qodo-root.yaml
 rm -rf -- \"\$t\"
-if [ \$new = 1 ]; then systemctl restart grafana-server; fi
+if [ \$changed = 1 ]; then systemctl restart grafana-server; fi
 for i in \$(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:3000/api/health && break; sleep 2; done
-echo grafana \$(systemctl is-active grafana-server), dashboard in the root folder, provider new=\$new
+echo grafana \$(systemctl is-active grafana-server), dashboard in the root folder, provider changed=\$changed
 "'

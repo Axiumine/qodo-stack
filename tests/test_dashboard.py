@@ -33,6 +33,19 @@ class DashboardTest(unittest.TestCase):
     def test_the_file_is_what_the_script_makes(self):
         self.assertEqual(json.loads(json.dumps(build_dashboard.build())), DASHBOARD, "run python3 build_dashboard.py and commit dashboards/qodo.json")
 
+    def test_the_file_for_grafana_com_is_what_the_script_makes_and_asks_for_the_database(self):
+        text = (ROOT / "dashboards" / "qodo-grafana-com.json").read_text()
+        shared = json.loads(text)
+        self.assertEqual(json.loads(json.dumps(build_dashboard.shared(build_dashboard.build()))), shared, "run python3 build_dashboard.py and commit")
+        self.assertNotIn('"qodo-pg"', text)
+        self.assertEqual([i["name"] for i in shared["__inputs"]], ["DS_QODO_PG"])
+        self.assertEqual(set(re.findall(r"\$\{(DS_[A-Z_]+)\}", text)), {"DS_QODO_PG"})
+        required = {r["id"] for r in shared["__requires"]}
+        self.assertTrue({p["type"] for p in shared["panels"]} - {"row"} <= required)
+
+    def test_a_dashboard_edited_in_grafana_can_be_saved(self):
+        self.assertIn("allowUiUpdates: true", (ROOT / "deploy" / "grafana-provider.yaml").read_text())
+
     def test_every_repository_is_listed_from_the_dispatcher_not_from_the_webhook(self):
         p = panel("Last request of each repository")
         self.assertEqual(len(p["targets"]), 2)
@@ -48,6 +61,33 @@ class DashboardTest(unittest.TestCase):
         for title in ("Failed", "Cancelled", "Failed, main model", "Failed, backup"):
             for expr in expressions(panel(title)):
                 self.assertTrue(expr.endswith(" or vector(0)"), (title, expr))
+
+    def test_the_latest_reviews_link_to_the_pull_request_and_every_column_can_be_filtered(self):
+        p = panel("Latest reviews")
+        self.assertTrue(p["fieldConfig"]["defaults"]["custom"]["filterable"])
+        link, hidden = p["fieldConfig"]["overrides"]
+        self.assertEqual(link["matcher"], {"id": "byName", "options": "PR"})
+        self.assertEqual(link["properties"][0]["value"][0]["url"], 'https://github.com/${__data.fields["link repository"]}/pull/${__value.raw}')
+        self.assertEqual(hidden["matcher"], {"id": "byName", "options": "link repository"})
+        self.assertEqual(hidden["properties"], [{"id": "custom.hideFrom.viz", "value": True}])
+        self.assertIn('repo AS "link repository"', p["targets"][0]["rawSql"])
+
+    def test_the_queued_reviews_are_the_unfinished_review_jobs_whatever_the_time_range(self):
+        p = panel("Queued reviews")
+        query = p["targets"][0]["rawSql"]
+        for part in ("FROM qodo.github_runs", "job_id IS NOT NULL", "job_completed_at IS NULL", "conclusion IS NULL", "interval '6 hours'"):
+            self.assertIn(part, query)
+        self.assertNotIn("$__timeFilter", query)
+        self.assertEqual(p["fieldConfig"]["overrides"][:2], panel("Latest reviews")["fieldConfig"]["overrides"])          # the same PR link
+
+    def test_every_column_of_the_latest_reviews_can_be_hidden(self):
+        p = panel("Latest reviews")
+        self.assertEqual(p["transformations"], [{"id": "filterFieldsByName", "options": {"byVariable": True, "exclude": {"variable": "$hide_columns"}}}])
+        variable, = [v for v in DASHBOARD["templating"]["list"] if v["name"] == "hide_columns"]
+        offered = variable["query"].split(",")
+        self.assertEqual(variable["current"]["value"], offered[:1])                                  # nothing hidden at first
+        shown = re.findall(r'AS "([^"]+)"', p["targets"][0]["rawSql"])
+        self.assertEqual(offered[1:], [name for name in shown if name != "link repository"])         # the repository too: the link has its own copy
 
     def test_the_queue_panel_says_what_it_counts(self):
         p = panel("Queued jobs")

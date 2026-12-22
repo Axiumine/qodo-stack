@@ -194,6 +194,11 @@ class RecordReviewsTest(unittest.TestCase):
         rows = self.record([github_run(1, "success", 100, 400), running])
         self.assertEqual([(r["run_id"], r["ambiguous"]) for r in rows], [(1, True)])          # the running one is not recorded yet
 
+    def test_a_job_whose_end_was_lost_does_not_make_later_runs_ambiguous(self):
+        lost = dict(github_run(2, None, 0, 0), job_completed_at=None)
+        rows = self.record([lost, github_run(1, "success", 30000, 30400)])                       # more than 6 hours after the lost one started
+        self.assertEqual([(r["run_id"], r["ambiguous"]) for r in rows], [(1, False)])
+
     def test_only_a_settled_run_with_both_ends_is_recorded(self):
         rows = self.record([github_run(1, "success", 100, 400), github_run(2, "success", 100, 400, job=False), github_run(3, "success", 99800, 99950)])
         self.assertEqual([r["run_id"] for r in rows], [1])          # run 2 has no job yet, run 3 ended 50 s ago: late request rows may still arrive

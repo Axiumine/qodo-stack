@@ -13,6 +13,8 @@ models, in one repository: two models behind one llama.cpp router (a main model,
 one loaded at a time), Qodo's own request dispatcher, the setup and rollout scripts, the exporter, the recorder and the GitHub webhook
 receiver, and the Grafana dashboard.
 
+Video: [Self-hosted AI code review: PR-Agent on your own GPU](https://youtu.be/_0xkkdR6cHc).
+
 | Folder | Content |
 |---|---|
 | `dispatcher/` | the request dispatcher (queue in front of the router) with the GPU gate (`gpu_gate.py`) and the GPU probe (`gpu_probe.py`), its tests, `ORIGIN.md` |
@@ -58,7 +60,7 @@ sudo bash rollout/smoke-test.sh endpoint
 | Pull requests | reviews (runs that were skipped are not reviews), success rate, failed, cancelled, queued jobs, run time, results over time, the wait for a runner and the jobs by runner label; every repository of the organisation | GitHub's organisation webhook, through the receiver on the monitoring host, `qodo_github_*` |
 | Repositories | when each repository last asked a model, one row per repository | Qodo's dispatcher, `qodo_dispatcher_client_last_request_timestamp_seconds{client="ci:<owner>/<repo>"}` |
 | Models: usage and results | requests, failures, backup share, tokens, time at the model, wait, speed, problems (model errors, pull request too big for the context, dropped, rejected), queue, all split by main and backup | Qodo's dispatcher, `qodo_dispatcher_*` |
-| Time per pull request | average run time, review jobs waiting for a runner now, first model, loading and unloading, second model, reviews that needed the backup; one stacked bar per review; a table of the latest reviews with the models and what was loaded at the start and at the end; load times and load events | PostgreSQL, `qodo.reviews` and `qodo.model_events` (written by `collector/qodo_recorder.py` from the rows of the receiver, `qodo.github_runs`) |
+| Time per pull request | average run time, review jobs waiting for a runner now, first model, loading and unloading, second model, reviews that needed the backup; one stacked bar per review; a table of the reviews waiting and running now; a table of the latest reviews with the models and what was loaded at the start and at the end; load times and load events | PostgreSQL, `qodo.github_runs`, `qodo.reviews` and `qodo.model_events` (the last two written by `collector/qodo_recorder.py` from the rows of the receiver, `qodo.github_runs`) |
 | Model loading | which model is loaded, loads of each, share of the time the GPU is held, time since the last change | model router, `qodo_model_*` |
 | GPU | memory, utilisation, power, temperature | DCGM exporter |
 
@@ -87,11 +89,15 @@ The GitHub panels
 so they cover every repository of the organisation from the moment the webhook delivers, with no token and no list of repositories. The list of
 repositories that asked a model comes from the dispatcher.
 
-The dashboard: import `dashboards/qodo.json` in Grafana, or provision it into the root folder:
+The dashboard: import `dashboards/qodo-grafana-com.json` in Grafana (it asks for the PostgreSQL data source), or provision
+`dashboards/qodo.json` into the root folder:
 
 ```bash
 GRAFANA_SSH="ssh admin@grafana.example" bash deploy/deploy-grafana.sh
 ```
+
+The provisioned dashboard can be edited and saved in Grafana. The saved copy stays until `dashboards/qodo.json` changes: the next
+deploy of a changed file replaces it, so bring edits you want to keep into `build_dashboard.py`.
 
 ## Notes
 
@@ -107,7 +113,7 @@ GRAFANA_SSH="ssh admin@grafana.example" bash deploy/deploy-grafana.sh
 
 ## Change it
 
-`dashboards/qodo.json` is generated. Edit `build_dashboard.py`, then:
+`dashboards/qodo.json` and `dashboards/qodo-grafana-com.json` are generated. Edit `build_dashboard.py`, then:
 
 ```bash
 python3 build_dashboard.py
