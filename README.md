@@ -13,6 +13,8 @@ models, in one repository: two models behind one llama.cpp router (a main model,
 one loaded at a time), Qodo's own request dispatcher, the setup and rollout scripts, the exporter, the recorder and the GitHub webhook
 receiver, and the Grafana dashboard.
 
+Video: [Self-hosted AI code review: PR-Agent on your own GPU](https://youtu.be/_0xkkdR6cHc).
+
 | Folder | Content |
 |---|---|
 | `dispatcher/` | the request dispatcher (queue in front of the router) with the GPU gate (`gpu_gate.py`) and the GPU probe (`gpu_probe.py`), its tests, `ORIGIN.md` |
@@ -87,11 +89,15 @@ The GitHub panels
 so they cover every repository of the organisation from the moment the webhook delivers, with no token and no list of repositories. The list of
 repositories that asked a model comes from the dispatcher.
 
-The dashboard: import `dashboards/qodo.json` in Grafana, or provision it into the root folder:
+The dashboard: import `dashboards/qodo-grafana-com.json` in Grafana (it asks for the PostgreSQL data source), or provision
+`dashboards/qodo.json` into the root folder:
 
 ```bash
 GRAFANA_SSH="ssh admin@grafana.example" bash deploy/deploy-grafana.sh
 ```
+
+The provisioned dashboard can be edited and saved in Grafana. The saved copy stays until `dashboards/qodo.json` changes: the next
+deploy of a changed file replaces it, so bring edits you want to keep into `build_dashboard.py`.
 
 ## Notes
 
@@ -107,7 +113,7 @@ GRAFANA_SSH="ssh admin@grafana.example" bash deploy/deploy-grafana.sh
 
 ## Change it
 
-`dashboards/qodo.json` is generated. Edit `build_dashboard.py`, then:
+`dashboards/qodo.json` and `dashboards/qodo-grafana-com.json` are generated. Edit `build_dashboard.py`, then:
 
 ```bash
 python3 build_dashboard.py

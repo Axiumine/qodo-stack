@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Generate dashboards/qodo.json: PR-Agent (Qodo) results, usage and the two models behind it.
 
+dashboards/qodo-grafana-com.json is the same dashboard for grafana.com and for Grafana's Import: the PostgreSQL data source is chosen there.
+
     python3 build_dashboard.py
 
 Prometheus:
@@ -295,11 +297,45 @@ def build():
     }
 
 
+PANEL_NAMES = {"stat": "Stat", "state-timeline": "State timeline", "table": "Table", "timeseries": "Time series"}
+GRAFANA_VERSION = "13.4.0"
+
+
+def chosen_at_import(node):
+    """The fixed uid of the PostgreSQL data source becomes the input DS_QODO_PG."""
+    if node == PG:
+        return {**PG, "uid": "${DS_QODO_PG}"}
+    if isinstance(node, dict):
+        return {key: chosen_at_import(value) for key, value in node.items()}
+    if isinstance(node, list):
+        return [chosen_at_import(value) for value in node]
+    return node
+
+
+def shared(dashboard):
+    """The dashboard in the form grafana.com and Grafana's Import take."""
+    sources = [("prometheus", "Prometheus"), (PG["type"], "PostgreSQL")]
+    types = sorted({p["type"] for p in dashboard["panels"]} - {"row"})
+    return {
+        "__inputs": [{"name": "DS_QODO_PG", "label": "qodo database (PostgreSQL)", "description": "The database qodo of the Qodo stack (db/create-qodo-db.sh).",
+                      "type": "datasource", "pluginId": PG["type"], "pluginName": "PostgreSQL"}],
+        "__requires": [{"type": "grafana", "id": "grafana", "name": "Grafana", "version": GRAFANA_VERSION}]
+                      + [{"type": "datasource", "id": i, "name": name, "version": "1.0.0"} for i, name in sources]
+                      + [{"type": "panel", "id": t, "name": PANEL_NAMES[t], "version": ""} for t in types],
+        "id": None,
+        "description": "Self-hosted AI code review with PR-Agent (Qodo) on local models: results, time per pull request, model usage, model loading and GPU. "
+                       "Needs the Qodo stack: https://github.com/Axiumine/qodo-stack",
+        **chosen_at_import(dashboard),
+    }
+
+
 def main():
-    out = Path(__file__).resolve().parent / "dashboards" / "qodo.json"
-    out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps(build(), indent=2, ensure_ascii=False) + "\n")
-    print(f"{out.name}: {len(panels)} panels")
+    folder = Path(__file__).resolve().parent / "dashboards"
+    folder.mkdir(exist_ok=True)
+    dashboard = build()
+    for name, content in (("qodo.json", dashboard), ("qodo-grafana-com.json", shared(dashboard))):
+        (folder / name).write_text(json.dumps(content, indent=2, ensure_ascii=False) + "\n")
+        print(f"{name}: {len(panels)} panels")
 
 
 if __name__ == "__main__":

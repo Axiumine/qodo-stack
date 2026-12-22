@@ -33,6 +33,19 @@ class DashboardTest(unittest.TestCase):
     def test_the_file_is_what_the_script_makes(self):
         self.assertEqual(json.loads(json.dumps(build_dashboard.build())), DASHBOARD, "run python3 build_dashboard.py and commit dashboards/qodo.json")
 
+    def test_the_file_for_grafana_com_is_what_the_script_makes_and_asks_for_the_database(self):
+        text = (ROOT / "dashboards" / "qodo-grafana-com.json").read_text()
+        shared = json.loads(text)
+        self.assertEqual(json.loads(json.dumps(build_dashboard.shared(build_dashboard.build()))), shared, "run python3 build_dashboard.py and commit")
+        self.assertNotIn('"qodo-pg"', text)
+        self.assertEqual([i["name"] for i in shared["__inputs"]], ["DS_QODO_PG"])
+        self.assertEqual(set(re.findall(r"\$\{(DS_[A-Z_]+)\}", text)), {"DS_QODO_PG"})
+        required = {r["id"] for r in shared["__requires"]}
+        self.assertTrue({p["type"] for p in shared["panels"]} - {"row"} <= required)
+
+    def test_a_dashboard_edited_in_grafana_can_be_saved(self):
+        self.assertIn("allowUiUpdates: true", (ROOT / "deploy" / "grafana-provider.yaml").read_text())
+
     def test_every_repository_is_listed_from_the_dispatcher_not_from_the_webhook(self):
         p = panel("Last request of each repository")
         self.assertEqual(len(p["targets"]), 2)

@@ -6,7 +6,8 @@ providers:
     folder: ''
     type: file
     disableDeletion: true
-    allowUiUpdates: false
+    # A dashboard edited in Grafana can be saved. The saved copy stays until dashboards/qodo.json changes: then the file wins.
+    allowUiUpdates: true
     updateIntervalSeconds: 60
     options:
       path: /etc/grafana/dashboards/root

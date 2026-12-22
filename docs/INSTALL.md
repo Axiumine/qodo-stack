@@ -162,7 +162,8 @@ panels.
 
    Copy `/tmp/qodo-grafana/qodo-pg.yaml` to `/etc/grafana/provisioning/datasources/`, put the password of `grafana_qodo_read` in
    `/etc/grafana/secrets/qodo-pg.pass` and, for `verify-ca`, the CA certificate in `/etc/grafana/secrets/qodo-pg-ca.crt`; restart Grafana.
-2. Dashboard: in Grafana, Dashboards, New, Import, upload `dashboards/qodo.json` and choose your Prometheus data source. Or over SSH:
+2. Dashboard: in Grafana, Dashboards, New, Import, upload `dashboards/qodo-grafana-com.json` and choose your PostgreSQL data source; the
+   Prometheus data source is chosen on the dashboard. Or over SSH:
    `bash deploy/deploy-grafana.sh`.
 
 ## 7. GitHub side
