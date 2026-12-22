@@ -92,6 +92,22 @@
         "query": "label_values(DCGM_FI_DEV_FB_USED, instance)",
         "definition": "label_values(DCGM_FI_DEV_FB_USED, instance)",
         "current": {}
+      },
+      {
+        "name": "hide_columns",
+        "label": "Hide columns (Latest reviews)",
+        "type": "custom",
+        "multi": true,
+        "includeAll": false,
+        "query": "(none),finished,repository,PR,result,first model,second model,loaded at start,loaded at end,runner wait s,total s,first model s,load s,unload s,second model s,queue s,other s,requests,overlaps another run",
+        "current": {
+          "text": [
+            "(none)"
+          ],
+          "value": [
+            "(none)"
+          ]
+        }
       }
     ]
   },
@@ -1225,8 +1241,8 @@
     },
     {
       "type": "table",
-      "title": "Latest reviews",
-      "description": "Loaded at start and at end: the model the router had loaded when the job began and ended.",
+      "title": "Queued reviews",
+      "description": "Reviews waiting for a runner or running now, the oldest first, whatever the time range. The PR number opens the pull request on GitHub; a review started by a comment has none.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "${DS_QODO_PG}"
@@ -1235,7 +1251,7 @@
         "x": 0,
         "y": 35,
         "w": 24,
-        "h": 10
+        "h": 6
       },
       "id": 20,
       "targets": [
@@ -1248,18 +1264,164 @@
           "rawQuery": true,
           "editorMode": "code",
           "format": "table",
-          "rawSql": "SELECT job_completed_at AS \"finished\", repo AS \"repository\", pr_number AS \"PR\", conclusion AS \"result\", first_model AS \"first model\", second_model AS \"second model\", loaded_at_start AS \"loaded at start\", loaded_at_end AS \"loaded at end\", runner_wait_s AS \"runner wait s\", job_total_s AS \"total s\", first_model_s AS \"first model s\", load_s AS \"load s\", unload_s AS \"unload s\", second_model_s AS \"second model s\", queue_wait_s AS \"queue s\", other_s AS \"other s\", requests AS \"requests\", ambiguous AS \"overlaps another run\" FROM qodo.reviews WHERE $__timeFilter(job_completed_at) AND conclusion <> 'skipped' ORDER BY job_completed_at DESC LIMIT 100"
+          "rawSql": "SELECT job_created_at AS \"queued at\", repo AS \"repository\", pr_number AS \"PR\", CASE WHEN job_started_at IS NULL THEN 'queued' ELSE 'running' END AS \"state\", extract(epoch FROM coalesce(job_started_at, now()) - job_created_at) AS \"wait\", extract(epoch FROM now() - job_started_at) AS \"running for\", repo AS \"link repository\" FROM qodo.github_runs WHERE job_id IS NOT NULL AND job_completed_at IS NULL AND conclusion IS NULL AND job_created_at > now() - interval '6 hours' ORDER BY job_created_at"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "noValue": "no data"
+          "noValue": "no review is waiting or running"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PR"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open the pull request on GitHub",
+                    "url": "https://github.com/${__data.fields[\"link repository\"]}/pull/${__value.raw}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "link repository"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom.viz",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "wait"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "running for"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "showHeader": true
       }
+    },
+    {
+      "type": "table",
+      "title": "Latest reviews",
+      "description": "Loaded at start and at end: the model the router had loaded when the job began and ended. The PR number opens the pull request on GitHub. Each column header has a filter; the list Hide columns at the top of the dashboard hides columns.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_QODO_PG}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 10
+      },
+      "id": 21,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_QODO_PG}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT job_completed_at AS \"finished\", repo AS \"repository\", pr_number AS \"PR\", conclusion AS \"result\", first_model AS \"first model\", second_model AS \"second model\", loaded_at_start AS \"loaded at start\", loaded_at_end AS \"loaded at end\", runner_wait_s AS \"runner wait s\", job_total_s AS \"total s\", first_model_s AS \"first model s\", load_s AS \"load s\", unload_s AS \"unload s\", second_model_s AS \"second model s\", queue_wait_s AS \"queue s\", other_s AS \"other s\", requests AS \"requests\", ambiguous AS \"overlaps another run\", repo AS \"link repository\" FROM qodo.reviews WHERE $__timeFilter(job_completed_at) AND conclusion <> 'skipped' ORDER BY job_completed_at DESC LIMIT 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "no data",
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PR"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open the pull request on GitHub",
+                    "url": "https://github.com/${__data.fields[\"link repository\"]}/pull/${__value.raw}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "link repository"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom.viz",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "byVariable": true,
+            "exclude": {
+              "variable": "$hide_columns"
+            }
+          }
+        }
+      ]
     },
     {
       "type": "timeseries",
@@ -1271,11 +1433,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 51,
         "w": 12,
         "h": 8
       },
-      "id": 21,
+      "id": 22,
       "targets": [
         {
           "refId": "A",
@@ -1329,11 +1491,11 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 45,
+        "y": 51,
         "w": 12,
         "h": 8
       },
-      "id": 22,
+      "id": 23,
       "targets": [
         {
           "refId": "A",
@@ -1367,11 +1529,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 53,
+        "y": 59,
         "w": 4,
         "h": 4
       },
-      "id": 23,
+      "id": 24,
       "targets": [
         {
           "refId": "A",
@@ -1423,11 +1585,11 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 57,
+        "y": 63,
         "w": 24,
         "h": 1
       },
-      "id": 24
+      "id": 25
     },
     {
       "type": "stat",
@@ -1439,11 +1601,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 58,
+        "y": 64,
         "w": 4,
         "h": 4
       },
-      "id": 25,
+      "id": 26,
       "targets": [
         {
           "refId": "A",
@@ -1498,11 +1660,11 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 58,
+        "y": 64,
         "w": 4,
         "h": 4
       },
-      "id": 26,
+      "id": 27,
       "targets": [
         {
           "refId": "A",
@@ -1557,11 +1719,11 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 58,
+        "y": 64,
         "w": 4,
         "h": 4
       },
-      "id": 27,
+      "id": 28,
       "targets": [
         {
           "refId": "A",
@@ -1624,11 +1786,11 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 58,
+        "y": 64,
         "w": 4,
         "h": 4
       },
-      "id": 28,
+      "id": 29,
       "targets": [
         {
           "refId": "A",
@@ -1687,11 +1849,11 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 58,
+        "y": 64,
         "w": 4,
         "h": 4
       },
-      "id": 29,
+      "id": 30,
       "targets": [
         {
           "refId": "A",
@@ -1750,11 +1912,11 @@
       },
       "gridPos": {
         "x": 20,
-        "y": 58,
+        "y": 64,
         "w": 4,
         "h": 4
       },
-      "id": 30,
+      "id": 31,
       "targets": [
         {
           "refId": "A",
@@ -1809,11 +1971,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 62,
+        "y": 68,
         "w": 8,
         "h": 8
       },
-      "id": 31,
+      "id": 32,
       "targets": [
         {
           "refId": "A",
@@ -1862,11 +2024,11 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 62,
+        "y": 68,
         "w": 8,
         "h": 8
       },
-      "id": 32,
+      "id": 33,
       "targets": [
         {
           "refId": "A",
@@ -1926,11 +2088,11 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 62,
+        "y": 68,
         "w": 8,
         "h": 8
       },
-      "id": 33,
+      "id": 34,
       "targets": [
         {
           "refId": "A",
@@ -1987,11 +2149,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 70,
+        "y": 76,
         "w": 8,
         "h": 8
       },
-      "id": 34,
+      "id": 35,
       "targets": [
         {
           "refId": "A",
@@ -2037,11 +2199,11 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 70,
+        "y": 76,
         "w": 8,
         "h": 8
       },
-      "id": 35,
+      "id": 36,
       "targets": [
         {
           "refId": "A",
@@ -2098,11 +2260,11 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 70,
+        "y": 76,
         "w": 8,
         "h": 8
       },
-      "id": 36,
+      "id": 37,
       "targets": [
         {
           "refId": "A",
@@ -2203,11 +2365,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 78,
+        "y": 84,
         "w": 8,
         "h": 8
       },
-      "id": 37,
+      "id": 38,
       "targets": [
         {
           "refId": "A",
@@ -2272,11 +2434,11 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 86,
+        "y": 92,
         "w": 24,
         "h": 1
       },
-      "id": 38
+      "id": 39
     },
     {
       "type": "stat",
@@ -2288,11 +2450,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 87,
+        "y": 93,
         "w": 4,
         "h": 4
       },
-      "id": 39,
+      "id": 40,
       "targets": [
         {
           "refId": "A",
@@ -2361,11 +2523,11 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 87,
+        "y": 93,
         "w": 4,
         "h": 4
       },
-      "id": 40,
+      "id": 41,
       "targets": [
         {
           "refId": "A",
@@ -2434,11 +2596,11 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 87,
+        "y": 93,
         "w": 4,
         "h": 4
       },
-      "id": 41,
+      "id": 42,
       "targets": [
         {
           "refId": "A",
@@ -2511,11 +2673,11 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 87,
+        "y": 93,
         "w": 4,
         "h": 4
       },
-      "id": 42,
+      "id": 43,
       "targets": [
         {
           "refId": "A",
@@ -2570,11 +2732,11 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 87,
+        "y": 93,
         "w": 4,
         "h": 4
       },
-      "id": 43,
+      "id": 44,
       "targets": [
         {
           "refId": "A",
@@ -2633,11 +2795,11 @@
       },
       "gridPos": {
         "x": 20,
-        "y": 87,
+        "y": 93,
         "w": 4,
         "h": 4
       },
-      "id": 44,
+      "id": 45,
       "targets": [
         {
           "refId": "A",
@@ -2692,11 +2854,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 91,
+        "y": 97,
         "w": 16,
         "h": 6
       },
-      "id": 45,
+      "id": 46,
       "targets": [
         {
           "refId": "A",
@@ -2760,11 +2922,11 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 91,
+        "y": 97,
         "w": 8,
         "h": 6
       },
-      "id": 46,
+      "id": 47,
       "targets": [
         {
           "refId": "A",
@@ -2807,11 +2969,11 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 97,
+        "y": 103,
         "w": 24,
         "h": 1
       },
-      "id": 47
+      "id": 48
     },
     {
       "type": "stat",
@@ -2823,11 +2985,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 98,
+        "y": 104,
         "w": 4,
         "h": 4
       },
-      "id": 48,
+      "id": 49,
       "targets": [
         {
           "refId": "A",
@@ -2886,11 +3048,11 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 98,
+        "y": 104,
         "w": 4,
         "h": 4
       },
-      "id": 49,
+      "id": 50,
       "targets": [
         {
           "refId": "A",
@@ -2949,11 +3111,11 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 98,
+        "y": 104,
         "w": 4,
         "h": 4
       },
-      "id": 50,
+      "id": 51,
       "targets": [
         {
           "refId": "A",
@@ -3012,11 +3174,11 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 98,
+        "y": 104,
         "w": 4,
         "h": 4
       },
-      "id": 51,
+      "id": 52,
       "targets": [
         {
           "refId": "A",
@@ -3071,11 +3233,11 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 98,
+        "y": 104,
         "w": 4,
         "h": 4
       },
-      "id": 52,
+      "id": 53,
       "targets": [
         {
           "refId": "A",
@@ -3144,11 +3306,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 102,
+        "y": 108,
         "w": 12,
         "h": 7
       },
-      "id": 53,
+      "id": 54,
       "targets": [
         {
           "refId": "A",
@@ -3205,11 +3367,11 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 102,
+        "y": 108,
         "w": 12,
         "h": 7
       },
-      "id": 54,
+      "id": 55,
       "targets": [
         {
           "refId": "A",
@@ -3252,11 +3414,11 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 109,
+        "y": 115,
         "w": 24,
         "h": 1
       },
-      "id": 55
+      "id": 56
     },
     {
       "type": "timeseries",
@@ -3268,11 +3430,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 110,
+        "y": 116,
         "w": 8,
         "h": 8
       },
-      "id": 56,
+      "id": 57,
       "targets": [
         {
           "refId": "A",
@@ -3332,11 +3494,11 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 110,
+        "y": 116,
         "w": 8,
         "h": 8
       },
-      "id": 57,
+      "id": 58,
       "targets": [
         {
           "refId": "A",
@@ -3382,11 +3544,11 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 110,
+        "y": 116,
         "w": 8,
         "h": 8
       },
-      "id": 58,
+      "id": 59,
       "targets": [
         {
           "refId": "A",
