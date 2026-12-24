@@ -8,6 +8,8 @@ StartLimitIntervalSec=0
 Type=simple
 User=root
 UMask=0077
+# One router per engine. rollout/setup-qodo.sh writes routers.env (QODO_EXTRA_ROUTERS=--router-url ...) when there is a second one.
+EnvironmentFile=-/etc/qodo-metrics/routers.env
 LoadCredential=router.key:/etc/qodo-dispatcher/up-llm.key
 LoadCredential=pg.pass:/etc/qodo-metrics/pg-recorder.pass
 @PG_CA_CREDENTIAL@
@@ -15,7 +17,7 @@ LoadCredential=pg.pass:/etc/qodo-metrics/pg-recorder.pass
 # monitoring host (monitoring/systemd/qodo-review-recorder.service) from what the webhook receiver wrote: no GitHub call, no token here.
 ExecStart=/usr/bin/python3 -I /usr/local/lib/qodo-metrics/qodo_recorder.py \
   --jobs events \
-  --router-url http://127.0.0.1:@ROUTER_PORT@ \
+  --router-url http://127.0.0.1:@ROUTER_PORT@ $QODO_EXTRA_ROUTERS \
   --router-key-file ${CREDENTIALS_DIRECTORY}/router.key \
   --pg-host @QODO_PG_ADDR@ \
   --pg-port @PG_PORT@ \

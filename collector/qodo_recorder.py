@@ -2,9 +2,9 @@
 """Record what Qodo does, in PostgreSQL: which model the router has loaded and when, and one row per PR-Agent run.
 
 Two jobs, which may run in one process or on two hosts (--jobs):
-- events, every second: read GET /models of the model router and write a row to qodo.model_events whenever a model changes status
-  (unloaded, loading, loaded ...). Only GET /models is used: a request that names a model would load it. It needs the router, which
-  listens on the model host's loopback, so it runs there.
+- events, every second: read GET /models of the model routers (--router-url, one per engine) and write a row to qodo.model_events whenever
+  a model changes status (unloaded, loading, loaded ...). Only GET /models is used: a request that names a model would load it. It needs
+  the routers, which listen on the model host's loopback, so it runs there.
 - reviews, every minute: for each finished PR-Agent run in qodo.github_runs (written by the webhook receiver,
   receiver/qodo_webhook_receiver.py) build a row in qodo.reviews from the job's time window, the requests of the same repository in
   dispatcher.request_log (client ci:<owner>/<repo>, written by Qodo's dispatcher) and the model events: wait for a runner, first model,
@@ -46,6 +46,20 @@ def read_models(router_url, key, prefix, timeout=3.0):
     with opener.open(request, timeout=timeout) as response:
         data = json.loads(response.read(2 * 1024 * 1024).decode("utf-8"))["data"]
     return {m["id"]: str(m["status"]["value"]) for m in data if m["id"].startswith(prefix)}
+
+
+def read_routers(router_urls, key, prefix):
+    """({model: status} of every router that answered, [(url, error name)] of those that did not). A model two routers list counts with
+    the status in which it is not unloaded."""
+    current, failed = {}, []
+    for url in router_urls:
+        try:
+            for model, status in read_models(url, key, prefix).items():
+                if current.get(model, "unloaded") == "unloaded":
+                    current[model] = status
+        except Exception as error:  # noqa: BLE001 - one router that is down must not hide the others
+            failed.append((url, type(error).__name__))
+    return current, failed
 
 
 def status_changes(previous, current, now):
@@ -220,7 +234,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--jobs", choices=("all", "events", "reviews"), default="all",
                         help="events: model status changes (needs the router, runs on the model host); reviews: one row per PR-Agent run (needs only the database)")
-    parser.add_argument("--router-url", default="http://127.0.0.1:8080")
+    parser.add_argument("--router-url", action="append", help="a model router; repeat it for several (default: http://127.0.0.1:8080)")
     parser.add_argument("--router-key-file", default="")
     parser.add_argument("--model-prefix", default="qodo-")
     parser.add_argument("--pg-host", default=env("QODO_PG_HOST", "127.0.0.1"))
@@ -238,6 +252,7 @@ def main(argv=None):
     if not args.pg_password_file:
         parser.error("--pg-password-file (or QODO_PG_PASSWORD_FILE) is required")
     events_on, reviews_on = args.jobs in ("all", "events"), args.jobs in ("all", "reviews")
+    router_urls = args.router_url or ["http://127.0.0.1:8080"]
 
     def read_file(path):
         try:
@@ -263,9 +278,12 @@ def main(argv=None):
             conn, worked = None, False
         if events_on:
             try:
-                current = read_models(args.router_url, read_file(args.router_key_file), args.model_prefix)
+                current, failed = read_routers(router_urls, read_file(args.router_key_file), args.model_prefix)
+                for url, name in failed:
+                    print(f"router {url} not read: {name}", file=sys.stderr)
+                    worked = False
                 pending += status_changes(previous, current, now)
-                previous = current
+                previous = {**previous, **current}          # the models of a router that did not answer keep their last status
             except Exception as error:  # noqa: BLE001
                 print(f"router not read: {type(error).__name__}", file=sys.stderr)
                 worked = False

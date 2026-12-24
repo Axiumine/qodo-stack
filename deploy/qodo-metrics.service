@@ -9,10 +9,12 @@ UMask=0022
 TimeoutStartSec=30s
 StateDirectory=qodo-metrics
 StateDirectoryMode=0700
+# One router per engine. rollout/setup-qodo.sh writes routers.env (QODO_EXTRA_ROUTERS=--router-url ...) when there is a second one.
+EnvironmentFile=-/etc/qodo-metrics/routers.env
 LoadCredential=router.key:/etc/qodo-dispatcher/up-llm.key
 LoadCredential=dispatcher.key:/etc/qodo-dispatcher/ci.key
 ExecStart=/usr/bin/python3 -I /usr/local/lib/qodo-metrics/qodo_exporter.py \
-  --router-url http://127.0.0.1:@ROUTER_PORT@ \
+  --router-url http://127.0.0.1:@ROUTER_PORT@ $QODO_EXTRA_ROUTERS \
   --router-key-file ${CREDENTIALS_DIRECTORY}/router.key \
   --dispatcher-url http://127.0.0.1:@DISPATCHER_PORT@ \
   --dispatcher-key-file ${CREDENTIALS_DIRECTORY}/dispatcher.key \

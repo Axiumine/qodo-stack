@@ -54,6 +54,28 @@ class PhaseTest(unittest.TestCase):
         self.assertEqual(rows, [(at(1), "a", "unloaded", "loading"), (at(1), "c", None, "unloaded")])
 
 
+class RoutersTest(unittest.TestCase):
+    def setUp(self):
+        self.saved = recorder.read_models
+
+    def tearDown(self):
+        recorder.read_models = self.saved
+
+    def test_a_router_that_is_down_does_not_hide_the_other(self):
+        def read(url, key, prefix):
+            if url == "http://down":
+                raise ConnectionRefusedError
+            return {"qodo-review": "loaded"}
+        recorder.read_models = read
+        self.assertEqual(recorder.read_routers(["http://down", "http://up"], "", "qodo-"),
+                         ({"qodo-review": "loaded"}, [("http://down", "ConnectionRefusedError")]))
+
+    def test_a_model_two_routers_list_counts_where_it_is_not_unloaded(self):
+        for order in (["a", "b"], ["b", "a"]):
+            recorder.read_models = lambda url, key, prefix: {"qodo-review": "loaded" if url == "a" else "unloaded"}
+            self.assertEqual(recorder.read_routers(order, "", "qodo-")[0], {"qodo-review": "loaded"})
+
+
 class ReviewTest(unittest.TestCase):
     def test_main_model_only(self):
         events = [(at(0), "qodo-review", "loading", "loaded")]
@@ -286,6 +308,19 @@ class JobsTest(unittest.TestCase):
             recorder.record_reviews = lambda conn, now: 1 / 0
             self.run_main("--jobs", "reviews", extra=["--heartbeat-file", beat])
             self.assertFalse(os.path.exists(beat))
+
+    def test_every_router_is_read_and_its_models_become_events(self):
+        states = {"http://a": {"qodo-review": "unloaded"}, "http://b": {"qodo-backup": "loaded"}}
+        recorder.read_models = lambda url, *args: states[url]
+        self.run_main("--jobs", "events", extra=["--router-url", "http://a", "--router-url", "http://b"])
+        rows = [row for sql, batch in self.conn.executed if sql.startswith("INSERT INTO qodo.model_events") for row in batch]
+        self.assertEqual(sorted((model, to) for _, model, _, to in rows), [("qodo-backup", "loaded"), ("qodo-review", "unloaded")])
+
+    def test_without_the_option_the_one_router_of_before_is_read(self):
+        seen = []
+        recorder.read_models = lambda url, *args: seen.append(url) or {}
+        self.run_main("--jobs", "events")
+        self.assertEqual(seen, ["http://127.0.0.1:8080"])
 
     def test_the_password_file_is_required(self):
         with self.assertRaises(SystemExit):

@@ -111,6 +111,52 @@ class ExporterTest(unittest.TestCase):
         self.assertNotIn("qodo_model_loaded", text)
         self.assertIn("qodo_dispatcher_up 1", text)
 
+    def run_two(self, second):
+        exporter.main(["--router-url", self.url, "--router-url", second, "--router-key-file", self.key, "--dispatcher-url", self.url,
+                       "--dispatcher-key-file", self.key, "--state-file", self.state, "--out", self.out])
+        return Path(self.out).read_text()
+
+    def second_router(self, models):
+        class Backup(Fake):
+            def do_GET(self):
+                data = json.dumps({"data": [{"id": k, "status": {"value": v}} for k, v in models.items()]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Backup)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_address[1]}"
+
+    def test_one_router_per_model(self):
+        Fake.statuses = {"qodo-review": "loaded"}
+        text = self.run_two(self.second_router({"qodo-backup": "unloaded"}))
+        self.assertIn("qodo_router_up 1", text)
+        self.assertIn('qodo_model_loaded{model="qodo-review"} 1', text)
+        self.assertIn('qodo_model_loaded{model="qodo-backup"} 0', text)
+
+    def test_one_router_down_reports_down_and_keeps_the_other_and_its_counters(self):
+        Fake.statuses = {"qodo-review": "unloaded"}
+        models = {"qodo-backup": "unloaded"}
+        backup = self.second_router(models)
+        self.run_two(backup)
+        models["qodo-backup"] = "loaded"
+        self.assertIn('qodo_model_loads_total{model="qodo-backup"} 1', self.run_two(backup))
+        text = self.run_two("http://127.0.0.1:1")
+        self.assertIn("qodo_router_up 0", text)
+        self.assertIn('qodo_model_loaded{model="qodo-review"} 0', text)
+        self.assertNotIn('model="qodo-backup"', text)
+        self.assertIn('qodo_model_loads_total{model="qodo-backup"} 1', self.run_two(backup))
+
+    def test_the_units_take_a_second_router_from_the_file_setup_writes(self):
+        root = Path(__file__).resolve().parents[1]
+        for unit in ("qodo-recorder.service", "qodo-metrics.service"):
+            body = (root / "deploy" / unit).read_text()
+            self.assertIn("EnvironmentFile=-/etc/qodo-metrics/routers.env", body, unit)
+            self.assertIn("--router-url http://127.0.0.1:@ROUTER_PORT@ $QODO_EXTRA_ROUTERS \\\n", body, unit)
+
     def test_foreign_metrics_body_reports_down(self):
         Fake.metrics = "<html>not metrics</html>\n"
         self.assertIn("qodo_dispatcher_up 0", self.run_once())
