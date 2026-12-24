@@ -30,6 +30,8 @@ FAMILIES = {
     "dispatcher_audit_events_rate_limited_total": ("counter", "Audit rows not written because the callers of one key file produced more than audit.key_rate_per_min of them in a minute."),
     "dispatcher_max_tokens_clamped_total": ("counter", "Requests whose max_tokens (or max_completion_tokens, n_predict) was above the queue's limit and was lowered to it."),
     "dispatcher_n_clamped_total": ("counter", "Requests that asked for n other than 1 answers; n was set to 1."),
+    "dispatcher_think_budget_total": ("counter", "Chat requests of a queue with think_reserve_tokens, by queue and result: set (sent with a thinking budget), caller (the request brought its own), no_room (nothing left after the reserve), count_failed (the engine did not count the prompt or tell its context; sent unchanged)."),
+    "dispatcher_think_budget_reached_total": ("counter", "Requests whose thinking the model server closed because the budget was used up, by queue. Seen only in answers that are not streamed, and only with think_reserve_message set."),
     "dispatcher_key_connection_limit_total": ("counter", "POST requests refused (429) because their key file already had limits.max_connections_per_key requests in flight."),
     "dispatcher_connections_evicted_total": ("counter", "Idle connections closed to make room, by reason (idle_limit, connection_limit)."),
     "dispatcher_audit_events_rejected_total": ("counter", "Audit rows the database refused for good (constraint or data error; for request-log rows also a missing table or privilege)."),

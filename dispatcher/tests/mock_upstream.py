@@ -12,6 +12,8 @@ POST /v1/chat/completions and /v1/completions take the last message as "<tag> [o
                `usage` only). `mock.timings` sets the default of every request.
 With `models` set ({id: status}) it is a router: /v1/models lists them, a completion loads its model and POST /models/unload unloads one
 (`unload_mode` ok, error: HTTP 500, stuck: says yes and keeps it; `unload_delay` seconds until the status changes); `unloads` records them.
+POST /v1/chat/completions/input_tokens answers `input_tokens` (None: 404, like a server without it; after `count_delay` seconds) and /props gives
+`n_ctx`; [forced=1] makes the answer's thinking end with the request's `reasoning_budget_message`, as when the budget is used up.
 It records the order of the requests, the maximum number of requests processed at the same time, and the tags of
 requests whose caller hung up (aborted). GET /health, /v1/models, /props and /slots answer immediately.
 """
@@ -72,6 +74,11 @@ class MockUpstream:
         self.unload_mode = "ok"
         self.unload_delay = 0.0
         self.unloads = []         # dicts: model, t, busy (requests running here when asked)
+        self.n_ctx = 8192
+        self.input_tokens = 100
+        self.count_delay = 0.0
+        self.counts = []          # the requests whose prompt was counted
+        self.props_asked = []     # the query of each GET /props
         self.server = None
 
     async def start(self):
@@ -95,11 +102,21 @@ class MockUpstream:
             n = int(headers.get("content-length", "0"))
             if n:
                 body = await reader.readexactly(n)
-            path = target.split("?")[0]
+            path, _, query = target.partition("?")
             if method == "GET":
+                if path == "/props":
+                    self.props_asked.append(query)
                 await self._get(writer, path)
             elif method == "POST" and path == "/models/unload" and self.models is not None:
                 await self._unload(writer, headers, json.loads(body))
+            elif method == "POST" and path == "/v1/chat/completions/input_tokens" and self.input_tokens is not None:
+                if headers.get("authorization") != "Bearer " + self.key:
+                    self.bad_auth += 1
+                    await self._reply(writer, 401, {"error": {"message": "invalid key", "code": 401}})
+                else:
+                    self.counts.append(json.loads(body))
+                    await asyncio.sleep(self.count_delay)
+                    await self._reply(writer, 200, {"input_tokens": self.input_tokens, "object": "response.input_tokens"})
             elif method == "POST" and path in ("/v1/chat/completions", "/v1/completions"):
                 if headers.get("authorization") != "Bearer " + self.key:
                     self.bad_auth += 1
@@ -150,7 +167,7 @@ class MockUpstream:
                 entry["status"] = {"value": self.model_status}
             await self._reply(writer, 200, {"object": "list", "data": [entry]})
         elif path == "/props":
-            await self._reply(writer, 200, {"default_generation_settings": {"n_ctx": 8192, "prompt": "SECRET-PROMPT-TEXT"}, "total_slots": 1,
+            await self._reply(writer, 200, {"default_generation_settings": {"n_ctx": self.n_ctx, "prompt": "SECRET-PROMPT-TEXT"}, "total_slots": 1,
                                             "model_alias": self.name, "system_prompt": "SECRET-SYSTEM-PROMPT"})
         elif path == "/slots":
             # like a llama-server that exposes the prompt in /slots: the dispatcher must not relay the text fields
@@ -220,6 +237,8 @@ class MockUpstream:
                     body["usage"] = usage
                 if timings is not None:
                     body["timings"] = timings
+                if opts.get("forced"):
+                    body["choices"][0]["message"]["reasoning_content"] = "thoughts" + req.get("reasoning_budget_message", "") + "\n\n"
                 if path == "/v1/completions":
                     body["choices"] = [{"index": 0, "text": content, "finish_reason": "stop"}]
                 data = json.dumps(body).encode()
