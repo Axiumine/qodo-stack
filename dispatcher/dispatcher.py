@@ -823,7 +823,7 @@ class Dispatcher:
         eof = asyncio.ensure_future(conn.eof.wait())
         try:
             while True:
-                pol, d = gate.check(model, self._router_has_loaded(q, model))
+                pol, d = gate.check(model, self._router_has_loaded(q, model), q.cfg.unit)
                 if pol is None:
                     return "go"
                 if d.kind in (gpu_gate.GO_LOADED, gpu_gate.GO_ROOM, gpu_gate.GO_UNKNOWN):

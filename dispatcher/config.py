@@ -44,6 +44,7 @@ class QueueCfg:
     key_max_queue: int = 150         # queued requests of all callers using one key file in this queue
     max_tokens: int = 4096           # answer length a request may ask for; more is clamped (and a missing value is set to it)
     parallel: int = 1                # requests in flight to the model at once; must equal llama-server -np (1 = one at a time)
+    unit: str | None = None          # systemd unit of this queue's engine, as gpu_probe.py measures it (--unit), for the GPU gate
 
 
 @dataclass
@@ -158,7 +159,8 @@ def _str(d, key, default, where, allow_empty=True):
 
 def _queue(name, d, where):
     _keys(d, {"upstream", "upstream_key_file", "upstream_model", "models", "max_queue", "class_max_queue", "upstream_timeout_s",
-              "connect_timeout_s", "initial_service_s", "yaml_repair", "client_max_queue", "key_max_queue", "max_tokens", "parallel"}, where)
+              "connect_timeout_s", "initial_service_s", "yaml_repair", "client_max_queue", "key_max_queue", "max_tokens", "parallel",
+              "unit"}, where)
     url = urlsplit(_str(d, "upstream", None, where, allow_empty=False) if "upstream" in d else "")
     if url.scheme != "http" or not url.hostname or url.port is None or url.path not in ("", "/") or url.query or url.username or url.password:
         raise ConfigError(f"{where}.upstream must look like http://127.0.0.1:8080 (http, host, port, no path)")
@@ -185,6 +187,9 @@ def _queue(name, d, where):
         raise ConfigError(f"{where}.yaml_repair must be true or false")
     if yr:
         log.warning("%s.yaml_repair is ignored: the dispatcher no longer rewrites answers (remove the key)", where)
+    unit = d.get("unit")
+    if unit is not None and (not isinstance(unit, str) or not unit.strip() or "/" in unit):
+        raise ConfigError(f"{where}.unit must be the name of a systemd unit or null")
     return QueueCfg(
         name=name, host=url.hostname, port=url.port, key_file=_path(d, "upstream_key_file", "", where),
         upstream_model=um, models=list(models),
@@ -195,7 +200,7 @@ def _queue(name, d, where):
         client_max_queue=_num(d, "client_max_queue", 32, 1, 100000, where, integer=True),
         key_max_queue=_num(d, "key_max_queue", 150, 1, 100000, where, integer=True),
         max_tokens=_num(d, "max_tokens", 4096, 1, 1 << 20, where, integer=True),
-        parallel=_num(d, "parallel", 1, 1, 16, where, integer=True))
+        parallel=_num(d, "parallel", 1, 1, 16, where, integer=True), unit=unit)
 
 
 def _gpu(d):
