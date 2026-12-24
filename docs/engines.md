@@ -55,6 +55,8 @@ A caller that hangs up, a `DELETE /v1/requests/<id>` or a shutdown ends the wait
 
 Limit: a request that waits for GPU memory (`when_short: wait`) keeps the group while it waits, so the other queue waits behind it.
 
+A queue may also give each request a thinking budget (`QODO_REVIEW_THINK_RESERVE`), see `thinking-budget.md`.
+
 ## Metrics
 
 | Metric | Meaning |
