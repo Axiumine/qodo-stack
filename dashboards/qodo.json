@@ -680,7 +680,7 @@
     {
       "type": "timeseries",
       "title": "Wait for a runner (label pr-agent)",
-      "description": "Time from the creation of a review job to its start on a runner (the webhook's workflow_job events), and the age of the job that has waited longest now. Empty while no review job has started in the interval.",
+      "description": "Time from the creation of a review job to its start on a runner (the webhook's workflow_job events), and the age of the job that has waited longest now. Median and 95th percentile of the jobs that started in the last hour (jobs that start in the same 15 seconds count as one, with their average); empty when none did.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prometheus}"
@@ -699,7 +699,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(qodo_github_job_queue_wait_seconds_bucket{label=\"pr-agent\"}[$__rate_interval])))",
+          "expr": "quantile_over_time(0.5, ((sum by (label) (qodo_github_job_queue_wait_seconds_sum{label=\"pr-agent\"}) - sum by (label) (qodo_github_job_queue_wait_seconds_sum{label=\"pr-agent\"} offset 15s)) / ((sum by (label) (qodo_github_job_queue_wait_seconds_count{label=\"pr-agent\"}) - sum by (label) (qodo_github_job_queue_wait_seconds_count{label=\"pr-agent\"} offset 15s)) > 0))[1h:15s])",
           "legendFormat": "median",
           "instant": false,
           "range": true
@@ -710,7 +710,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(qodo_github_job_queue_wait_seconds_bucket{label=\"pr-agent\"}[$__rate_interval])))",
+          "expr": "quantile_over_time(0.95, ((sum by (label) (qodo_github_job_queue_wait_seconds_sum{label=\"pr-agent\"}) - sum by (label) (qodo_github_job_queue_wait_seconds_sum{label=\"pr-agent\"} offset 15s)) / ((sum by (label) (qodo_github_job_queue_wait_seconds_count{label=\"pr-agent\"}) - sum by (label) (qodo_github_job_queue_wait_seconds_count{label=\"pr-agent\"} offset 15s)) > 0))[1h:15s])",
           "legendFormat": "95th percentile",
           "instant": false,
           "range": true
@@ -2096,7 +2096,7 @@
     {
       "type": "timeseries",
       "title": "Time at the model, median and 95th percentile",
-      "description": "Time the model needed for one request, without the queue wait. The longest bucket is 10 minutes.",
+      "description": "Time the model needed for one request, without the queue wait: median and 95th percentile of the requests of the last hour.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prometheus}"
@@ -2115,7 +2115,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "label_replace(label_replace(histogram_quantile(0.5, sum by (le, queue) (rate(qodo_dispatcher_service_seconds_bucket[$__rate_interval]))), \"model\", \"main\", \"queue\", \"REVIEW\"), \"model\", \"backup\", \"queue\", \"BACKUP\")",
+          "expr": "label_replace(label_replace(quantile_over_time(0.5, ((sum by (queue) (qodo_dispatcher_service_seconds_sum) - sum by (queue) (qodo_dispatcher_service_seconds_sum offset 15s)) / ((sum by (queue) (qodo_dispatcher_service_seconds_count) - sum by (queue) (qodo_dispatcher_service_seconds_count offset 15s)) > 0))[1h:15s]), \"model\", \"main\", \"queue\", \"REVIEW\"), \"model\", \"backup\", \"queue\", \"BACKUP\")",
           "legendFormat": "{{model}} median",
           "instant": false,
           "range": true
@@ -2126,7 +2126,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "label_replace(label_replace(histogram_quantile(0.95, sum by (le, queue) (rate(qodo_dispatcher_service_seconds_bucket[$__rate_interval]))), \"model\", \"main\", \"queue\", \"REVIEW\"), \"model\", \"backup\", \"queue\", \"BACKUP\")",
+          "expr": "label_replace(label_replace(quantile_over_time(0.95, ((sum by (queue) (qodo_dispatcher_service_seconds_sum) - sum by (queue) (qodo_dispatcher_service_seconds_sum offset 15s)) / ((sum by (queue) (qodo_dispatcher_service_seconds_count) - sum by (queue) (qodo_dispatcher_service_seconds_count offset 15s)) > 0))[1h:15s]), \"model\", \"main\", \"queue\", \"REVIEW\"), \"model\", \"backup\", \"queue\", \"BACKUP\")",
           "legendFormat": "{{model}} 95th",
           "instant": false,
           "range": true
@@ -2157,7 +2157,7 @@
     {
       "type": "timeseries",
       "title": "Wait in the queue, 95th percentile",
-      "description": "Includes the time of loading a model when the previous request used the other one.",
+      "description": "Over the requests of the last hour. Includes the time of loading a model when the previous request used the other one.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prometheus}"
@@ -2176,7 +2176,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "label_replace(label_replace(histogram_quantile(0.95, sum by (le, queue) (rate(qodo_dispatcher_queue_wait_seconds_bucket[$__rate_interval]))), \"model\", \"main\", \"queue\", \"REVIEW\"), \"model\", \"backup\", \"queue\", \"BACKUP\")",
+          "expr": "label_replace(label_replace(quantile_over_time(0.95, ((sum by (queue) (qodo_dispatcher_queue_wait_seconds_sum) - sum by (queue) (qodo_dispatcher_queue_wait_seconds_sum offset 15s)) / ((sum by (queue) (qodo_dispatcher_queue_wait_seconds_count) - sum by (queue) (qodo_dispatcher_queue_wait_seconds_count offset 15s)) > 0))[1h:15s]), \"model\", \"main\", \"queue\", \"REVIEW\"), \"model\", \"backup\", \"queue\", \"BACKUP\")",
           "legendFormat": "{{model}}",
           "instant": false,
           "range": true
@@ -2207,7 +2207,7 @@
     {
       "type": "timeseries",
       "title": "Generation and prompt speed, median",
-      "description": "",
+      "description": "Tokens per second of one request: the median of the requests of the last hour, so a change shows in full within an hour. Empty after an hour without requests.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prometheus}"
@@ -2226,7 +2226,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "label_replace(label_replace(histogram_quantile(0.5, sum by (le, queue) (rate(qodo_dispatcher_decode_tokens_per_second_bucket[$__rate_interval]))), \"model\", \"main\", \"queue\", \"REVIEW\"), \"model\", \"backup\", \"queue\", \"BACKUP\")",
+          "expr": "label_replace(label_replace(quantile_over_time(0.5, ((sum by (queue) (qodo_dispatcher_decode_tokens_per_second_sum) - sum by (queue) (qodo_dispatcher_decode_tokens_per_second_sum offset 15s)) / ((sum by (queue) (qodo_dispatcher_decode_tokens_per_second_count) - sum by (queue) (qodo_dispatcher_decode_tokens_per_second_count offset 15s)) > 0))[1h:15s]), \"model\", \"main\", \"queue\", \"REVIEW\"), \"model\", \"backup\", \"queue\", \"BACKUP\")",
           "legendFormat": "{{model}} generation",
           "instant": false,
           "range": true
@@ -2237,7 +2237,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "label_replace(label_replace(histogram_quantile(0.5, sum by (le, queue) (rate(qodo_dispatcher_prefill_tokens_per_second_bucket[$__rate_interval]))), \"model\", \"main\", \"queue\", \"REVIEW\"), \"model\", \"backup\", \"queue\", \"BACKUP\")",
+          "expr": "label_replace(label_replace(quantile_over_time(0.5, ((sum by (queue) (qodo_dispatcher_prefill_tokens_per_second_sum) - sum by (queue) (qodo_dispatcher_prefill_tokens_per_second_sum offset 15s)) / ((sum by (queue) (qodo_dispatcher_prefill_tokens_per_second_count) - sum by (queue) (qodo_dispatcher_prefill_tokens_per_second_count offset 15s)) > 0))[1h:15s]), \"model\", \"main\", \"queue\", \"REVIEW\"), \"model\", \"backup\", \"queue\", \"BACKUP\")",
           "legendFormat": "{{model}} prompt",
           "instant": false,
           "range": true

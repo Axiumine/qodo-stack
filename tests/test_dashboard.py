@@ -100,9 +100,21 @@ class DashboardTest(unittest.TestCase):
         wait = expressions(panel("Wait for a runner (label pr-agent)"))
         self.assertEqual(len(wait), 3)
         for expr in wait[:2]:
-            self.assertIn("histogram_quantile", expr)
-            self.assertIn('qodo_github_job_queue_wait_seconds_bucket{label="pr-agent"}', expr)
+            self.assertIn('qodo_github_job_queue_wait_seconds_sum{label="pr-agent"}', expr)
+            self.assertIn('qodo_github_job_queue_wait_seconds_count{label="pr-agent"}', expr)
         self.assertEqual(wait[2], 'max(qodo_github_oldest_queued_seconds{label="pr-agent"})')
+
+    def test_speeds_times_and_waits_come_from_sum_and_count_not_from_the_histogram_steps(self):
+        panels = {"Generation and prompt speed, median": ("decode_tokens_per_second", "prefill_tokens_per_second"),
+                  "Time at the model, median and 95th percentile": ("service_seconds", "service_seconds"),
+                  "Wait in the queue, 95th percentile": ("queue_wait_seconds",)}
+        for title, metrics in panels.items():
+            for expr, metric in zip(expressions(panel(title)), metrics, strict=True):
+                self.assertIn(f"qodo_dispatcher_{metric}_sum offset 15s", expr)
+                self.assertIn(f"qodo_dispatcher_{metric}_count offset 15s", expr)
+                self.assertIn("[1h:15s]", expr)                                         # the subquery step is the offset: each request once
+                self.assertNotIn("_bucket", expr)
+        self.assertNotIn("histogram_quantile", json.dumps(DASHBOARD))
 
     def test_the_results_come_from_the_receiver_and_never_count_skipped_runs(self):
         for title in ("Reviews", "Success rate", "Failed", "Cancelled", "Finished runs by result"):
