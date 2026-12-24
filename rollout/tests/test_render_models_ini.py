@@ -68,6 +68,16 @@ class Render(unittest.TestCase):
         with self.assertRaises(ValueError):
             r.render({"gpu": {"a": {}}}, "[a]\nctx-size = 1\n")
 
+    def test_a_section_in_the_preset_of_another_engine_is_not_missing(self):
+        review, backup = INI.split("[qodo-backup]")
+        backup = "[qodo-backup]" + backup
+        out = r.render(settings(False, True), review, r.sections(backup))
+        self.assertIn("n-gpu-layers = 99\nfit = off", out)
+        with self.assertRaises(ValueError):
+            r.render(settings(False, True), review)
+        with self.assertRaises(ValueError):
+            r.render({"gpu": {"qodo-review": {}, "nope": {}}}, review, r.sections(backup))
+
     def test_the_shipped_files_render(self):
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         import json

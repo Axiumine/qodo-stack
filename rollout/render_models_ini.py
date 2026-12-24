@@ -35,8 +35,13 @@ def offload_flags(settings):
     return out
 
 
-def render(settings, ini_text):
-    flags = offload_flags(settings)
+def sections(ini_text):
+    return {m.group(1) for m in map(SECTION.match, ini_text.splitlines()) if m}
+
+
+def render(settings, ini_text, elsewhere=()):
+    """`elsewhere`: sections that are in the preset files of other engines; the settings may name them."""
+    flags = {name: flag for name, flag in offload_flags(settings).items() if name not in elsewhere or name in sections(ini_text)}
     lines = ini_text.splitlines()
     out, section, seen = [], None, set()
     pending = None                       # the section being copied, until its `model =` line has been written
