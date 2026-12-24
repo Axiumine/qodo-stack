@@ -37,6 +37,7 @@ class Upstream:
         self.health = "unknown"          # unknown | ok | loading | down
         self.fail_count = 0
         self.cache = {}                  # "models" | "props" | "slots" -> (status, object, fetched at monotonic)
+        self.models_since = 0.0          # a /v1/models asked before this (monotonic) is out of date
         self.last_ok = None
 
     def reload_key(self):
@@ -49,6 +50,30 @@ class Upstream:
     def cached(self, what):
         e = self.cache.get(what)
         return None if e is None else (e[0], e[1], time.monotonic() - e[2])
+
+    def store_models(self, status, doc):
+        """A /v1/models just read after an unload: it replaces the cached one, and no poll that was already under way may undo it."""
+        self.models_since = time.monotonic()
+        self.cache["models"] = (status, doc, self.models_since)
+
+    def forget_models(self):
+        self.models_since = time.monotonic()
+        self.cache.pop("models", None)
+
+    async def models_now(self):
+        """(status, document) of GET /v1/models, asked now. Raises UpstreamError, TimeoutError or ValueError."""
+        status, body = await self._get("/v1/models")
+        return status, json.loads(body)
+
+    async def unload(self, model):
+        """Ask a router to unload `model`; the HTTP status. It answers at once: the model is gone when /v1/models says so."""
+        async with asyncio.timeout(POLL_TIMEOUT_S):
+            resp = await self.client.request("POST", "/models/unload", json.dumps({"model": model}).encode("ascii"))
+            try:
+                await resp.read_all(1 << 16)
+            finally:
+                resp.close()
+        return resp.status
 
     async def _get(self, path):
         async with asyncio.timeout(POLL_TIMEOUT_S):
@@ -76,12 +101,13 @@ class Upstream:
             return
         for what, path in (("models", "/v1/models"), ("props", "/props"), ("slots", "/slots")):
             try:
+                asked_at = time.monotonic()
                 st, body = await self._get(path)
                 try:
                     obj = json.loads(body)
                 except ValueError:
                     obj = None
-                if obj is not None:
+                if obj is not None and (what != "models" or asked_at >= self.models_since):
                     self.cache[what] = (st, obj, time.monotonic())
             except (UpstreamError, TimeoutError):
                 pass                     # keep the stale entry; its age is reported to the caller
