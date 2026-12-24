@@ -23,7 +23,7 @@ GitHub organisation webhook  --HTTPS-->  Cloudflare tunnel  -->  cloudflared  --
 | Prometheus scrape job `qodo-webhook-receiver` | monitoring host | |
 | dispatcher, GPU probe, model router (`rollout/`) | model host | they use the GPU |
 | `exporter/qodo_exporter.py` (router and dispatcher metrics for the node_exporter) | model host | the router and the dispatcher listen on the model host's loopback |
-| `collector/qodo_recorder.py --jobs events` (model load events) | model host | it reads the router every second, and the router listens on loopback |
+| `collector/qodo_recorder.py --jobs events` (model load events) | model host | it reads the routers every second, and they listen on loopback |
 
 The recorder is the same program in two places, with different jobs: the model host keeps the one that notes which model the router has
 loaded, the monitoring host runs the one that builds the review rows. Both write to the same database.
