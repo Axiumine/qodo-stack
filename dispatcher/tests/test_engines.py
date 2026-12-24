@@ -264,6 +264,20 @@ class WhileWaiting(EngineCase):
         self.app = None
 
 
+class CancelledDuringTheUnload(EngineCase):
+    async def test_the_cached_status_is_not_trusted_and_the_group_is_free(self):
+        self.light.unload_mode = "stuck"
+        await self.boot_engines(main="loaded", overrides={"poll_interval_s": 60})
+        task = asyncio.ensure_future(self.chat("heavy", text("B"), headers={"X-Request-Id": RID}))
+        await self.until(lambda: self.light.unloads, what="the unload")
+        await asyncio.sleep(0.1)
+        self.assertEqual((await http("DELETE", f"/v1/requests/{RID}", key=self.key)).status, 200)
+        self.assertEqual((await asyncio.wait_for(task, 3)).status, 499)
+        self.assertIsNone(self.app.queues["LIGHT"].upstream.cached("models"))
+        self.assertEqual(self.heavy.starts, [])
+        self.assertEqual((await self.chat("light", text("A"))).status, 200)
+
+
 class GateWithTwoEngines(EngineCase):
     """The probe measures both units: the memory of the other engine counts only once that engine has unloaded."""
 
