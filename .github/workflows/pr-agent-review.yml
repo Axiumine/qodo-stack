@@ -48,6 +48,11 @@ jobs:
     # Every timing is an organisation (or repository) variable, so that changing one needs no commit anywhere. This file sets no
     # maximum: unset, the job limit is GitHub's own (360 minutes).
     timeout-minutes: ${{ fromJSON(vars.PR_AGENT_JOB_TIMEOUT_MINUTES || '360') }}
+    # A new commit replaces the review of the commit before it, waiting or running: only the newest one is worth the GPU time.
+    # Commands (/review, /ask ...) are never cancelled: each has a group of its own.
+    concurrency:
+      group: pr-agent-review-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
     permissions:
       contents: read
       issues: write
@@ -112,6 +117,9 @@ jobs:
           config.ai_timeout: ${{ vars.PR_AGENT_AI_TIMEOUT || '600' }}
           PR_AGENT_VERSION: ${{ vars.PR_AGENT_VERSION || '0.51.0' }}
           config.publish_output: ${{ vars.PR_AGENT_PUBLISH || 'true' }}
+          # No second review when the diff has not changed since the last finished one (a rebase, a review request on the same commit).
+          # A /review comment always runs.
+          config.skip_unchanged_diff: ${{ vars.PR_AGENT_SKIP_UNCHANGED || 'true' }}
           github_action_config.auto_describe: 'false'
           github_action_config.auto_review: 'true'
           github_action_config.auto_improve: 'false'
