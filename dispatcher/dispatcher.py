@@ -35,7 +35,7 @@ from config import Config, ConfigError, load_config
 from httpio import ClientGone, Conn, HttpError, UpstreamError
 from metrics import DECODE_TPS_BUCKETS, PREFILL_TPS_BUCKETS, SERVICE_BUCKETS, TOTAL_BUCKETS, WAIT_BUCKETS, Metrics
 from scheduler import CLASSES, Policy, QueueFull, QueueScheduler
-from second_check_stage import SecondCheckStage
+from second_check_stage import REVIEW_QUEUE, SecondCheckStage
 from upstream import Upstream, read_key_file
 
 log = logging.getLogger("dispatcher")
@@ -270,6 +270,8 @@ class Dispatcher(SecondCheckStage):
             for counter in ("dispatcher_prompt_tokens_total", "dispatcher_prompt_cached_tokens_total", "dispatcher_completion_tokens_total",
                             "dispatcher_timings_missing_total"):
                 m.touch(counter, queue=name)
+        if self.gpu is not None and REVIEW_QUEUE in self.queues:
+            self._touch_check_metrics()
         m.touch("dispatcher_auth_failures_total")
         m.touch("dispatcher_bad_requests_total")
         for r in ("accepted", "not_found"):
@@ -1147,6 +1149,11 @@ class Dispatcher(SecondCheckStage):
             m.observe("dispatcher_service_seconds", service_s, SERVICE_BUCKETS, queue=q.name)
             m.observe("dispatcher_request_total_seconds", (ctx.ticket.wait_s or 0.0) + service_s, TOTAL_BUCKETS, queue=q.name)
         numbers = None
+        try:
+            if ctx.check is not None:
+                self._count_check(ctx.check)
+        except Exception:
+            log.exception("second check accounting failed")
         try:                                             # bookkeeping must never touch the request that is already answered
             numbers = self._speed(ctx)
         except Exception:
@@ -1205,7 +1212,7 @@ class Dispatcher(SecondCheckStage):
         self.audit.emit(owner=ctx.owner, row=make_request_row(
             ctx.rid, ctx.cid, ctx.q.name, model=ctx.model, priority=ctx.cls, stream=ctx.stream, outcome=outcome, http_status=status,
             enqueued_at=ctx.enq_wall, waited_ms=waited * 1000, ran_ms=None if service_s is None else service_s * 1000, numbers=numbers,
-            host=self.host))
+            host=self.host, check=None if ctx.check is None else ctx.check.row()))
 
 
 # ---------------------------------------------------------------------- entry point

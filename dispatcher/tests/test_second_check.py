@@ -52,11 +52,11 @@ class Case(DispatcherTestCase):
         if self.app is not None:
             self.app.gpu._checked = 0                    # look at the file again now
 
-    async def start(self, *items, mode="on", gpu=None, overrides=None, **check):
+    async def start(self, *items, mode="on", gpu=None, overrides=None, sink=None, **check):
         self.settings(mode, gpu, **check)
         self.light.models, self.heavy.models = {"qodo-review": "unloaded"}, {"qodo-backup": "unloaded"}
         self.light.review = HEAD + "".join(items) + TAIL
-        await self.boot(overrides, light_delay=0.05, heavy_delay=0.05)
+        await self.boot(overrides, light_delay=0.05, heavy_delay=0.05, sink=sink)
         await self.until(lambda: all(q.upstream.health == "ok" for q in self.app.queues.values()))
         record = self.app._record
 
