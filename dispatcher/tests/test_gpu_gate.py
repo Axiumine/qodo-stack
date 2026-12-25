@@ -11,6 +11,7 @@ import unittest
 from helpers import DISP, DispatcherTestCase, build_request, chat_body, http, read_head, text
 
 import gpu_gate
+from config import parse_config
 from gpu_gate import GateError
 
 
@@ -97,6 +98,12 @@ class Units(unittest.TestCase):
         self.assertEqual(gpu_gate.room_mib(self.probe(taken=102), self.MAIN, {self.BACKUP: 101.0}), 5000,
                          "a later probe says itself what the engine still holds")
         self.assertEqual(gpu_gate.room_mib(self.probe(taken=100), self.MAIN, {self.MAIN: 101.0}), 5000, "never counted twice")
+
+    def test_spaces_around_a_configured_unit_do_not_matter(self):
+        queue = {"upstream": "http://127.0.0.1:1", "models": ["a"], "unit": f" {self.MAIN} "}
+        unit = parse_config({"auth": {"key_files": ["/k"]}, "queues": {"A": queue}}).queues["A"].unit
+        self.assertEqual(unit, self.MAIN)
+        self.assertIsNone(parse_config({"auth": {"key_files": ["/k"]}, "queues": {"A": {**queue, "unit": None}}}).queues["A"].unit)
 
     def test_without_a_configured_unit(self):
         self.assertEqual(gpu_gate.room_mib(self.probe(), None), 2000, "two engines measured: nothing says which would be freed")

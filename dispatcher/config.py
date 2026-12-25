@@ -194,9 +194,11 @@ def _queue(name, d, where):
     unit = d.get("unit")
     if unit is not None and (not isinstance(unit, str) or not unit.strip() or "/" in unit):
         raise ConfigError(f"{where}.unit must be the name of a systemd unit or null")
+    unit = unit and unit.strip()
     group = d.get("exclusive_group")
     if group is not None and (not isinstance(group, str) or not group.strip() or len(group) > 64):
         raise ConfigError(f"{where}.exclusive_group must be a name of at most 64 characters or null")
+    group = group and group.strip()
     reserve = None
     if d.get("think_reserve_tokens") is not None:
         reserve = _num(d, "think_reserve_tokens", None, 1, 1 << 20, where, integer=True)

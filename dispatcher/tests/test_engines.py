@@ -9,6 +9,7 @@ import json
 import os
 import time
 import unittest
+import unittest.mock
 
 from helpers import DISP, LIGHT_PORT, DispatcherTestCase, build_request, chat_body, http, text
 
@@ -69,6 +70,9 @@ class Config(unittest.TestCase):
     def test_defaults_keep_the_behaviour(self):
         q = self.cfg().queues["A"]
         self.assertEqual((q.exclusive_group, q.unit, q.unload_timeout_s), (None, None, 30))
+
+    def test_spaces_around_a_group_do_not_make_another_group(self):
+        self.assertEqual(self.cfg(exclusive_group=" gpu ").queues["A"].exclusive_group, "gpu")
 
     def test_wrong_values_are_refused(self):
         for bad in ({"exclusive_group": ""}, {"exclusive_group": 1}, {"unit": "a/b"}, {"unit": 3}, {"unload_timeout_s": 0},
@@ -196,6 +200,24 @@ class UnloadFails(EngineCase):
         self.assertEqual((await self.chat("light", text("A"))).status, 200)
         self.light.unload_mode = "ok"
         self.assertEqual((await self.chat("heavy", text("C"))).status, 200)
+
+    async def test_the_deadline_also_counts_during_the_unload(self):
+        self.light.unload_mode = "stuck"
+        await self.boot_engines(main="loaded", light={"unload_timeout_s": 5})
+        t0 = time.monotonic()
+        r = await self.chat("heavy", text("B"), deadline=0.5)
+        self.assertLess(time.monotonic() - t0, 2)
+        self.assertEqual(r.status, 504, r.body)
+        self.assertEqual(self.heavy.starts, [])
+        self.light.unload_mode = "ok"
+        self.assertEqual((await self.chat("heavy", text("C"))).status, 200, "the line is not stuck")
+
+    async def test_an_unexpected_error_is_answered_and_frees_the_group(self):
+        await self.boot_engines(main="loaded")
+        with unittest.mock.patch.object(engines, "unload_engine", side_effect=RuntimeError("boom")), self.assertLogs("dispatcher", "ERROR"):
+            self.assertEqual((await self.chat("heavy", text("B"))).status, 500)
+        self.assertEqual(self.heavy.starts, [])
+        self.assertEqual((await self.chat("heavy", text("C"))).status, 200, "the line is not stuck")
 
     async def test_an_engine_that_is_not_running_holds_nothing(self):
         self.light.models, self.heavy.models = {"light": "unloaded"}, {"heavy": "unloaded"}
