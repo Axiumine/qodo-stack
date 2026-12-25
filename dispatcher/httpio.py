@@ -50,9 +50,10 @@ class ClientGone(Exception):
 class UpstreamError(Exception):
     """The upstream model server could not be reached or sent something invalid."""
 
-    def __init__(self, kind, message):
+    def __init__(self, kind, message, refused=False):
         super().__init__(message)
         self.kind = kind
+        self.refused = refused          # nothing listens on the port
 
 
 @dataclass
@@ -505,7 +506,7 @@ class UpstreamClient:
         try:
             reader, writer = await asyncio.wait_for(asyncio.open_connection(self.host, self.port, limit=1 << 17), self.connect_timeout_s)
         except (OSError, asyncio.TimeoutError) as e:
-            raise UpstreamError("connect", f"cannot connect to the upstream ({type(e).__name__})") from None
+            raise UpstreamError("connect", f"cannot connect to the upstream ({type(e).__name__})", isinstance(e, ConnectionRefusedError)) from None
         try:
             hdrs = [f"{method} {path} HTTP/1.1", f"Host: {self.host}:{self.port}", "Accept: */*", "Connection: close",
                     "User-Agent: llm-dispatcher/1"]
