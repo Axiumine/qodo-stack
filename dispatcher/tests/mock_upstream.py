@@ -14,6 +14,8 @@ With `models` set ({id: status}) it is a router: /v1/models lists them, a comple
 (`unload_mode` ok, error: HTTP 500, stuck: says yes and keeps it; `unload_delay` seconds until the status changes); `unloads` records them.
 POST /v1/chat/completions/input_tokens answers `input_tokens` (None: 404, like a server without it; after `count_delay` seconds) and /props gives
 `n_ctx`; [forced=1] makes the answer's thinking end with the request's `reasoning_budget_message`, as when the budget is used up.
+[verdict=X] answers as the checker of the second check does, ending with `VERDICT: X` (finish_reason: [finish=...]). With `review`
+set, a request whose system message starts with "You review" is answered with that text.
 It records the order of the requests, the maximum number of requests processed at the same time, and the tags of
 requests whose caller hung up (aborted). GET /health, /v1/models, /props and /slots answer immediately.
 """
@@ -79,6 +81,7 @@ class MockUpstream:
         self.count_delay = 0.0
         self.counts = []          # the requests whose prompt was counted
         self.props_asked = []     # the query of each GET /props
+        self.review = None        # the answer to a review request
         self.server = None
 
     async def start(self):
@@ -227,11 +230,15 @@ class MockUpstream:
         watch = asyncio.ensure_future(reader.read(1))          # EOF here = the dispatcher closed the connection
         try:
             content = self._content(tag, mode, opts)
+            if "verdict" in opts:
+                content = f"I looked.\nREASON: line 3 decides it.\nVERDICT: {opts['verdict']}"
+            elif self.review is not None and msgs and str(msgs[0]["content"]).startswith("You review"):
+                content = self.review
             if not stream:
                 if await self._sleep_or_abort(delay, watch):
                     return self._abort(rec)
                 body = {"id": "x", "object": "chat.completion", "model": req.get("model"),
-                        "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": content}}],
+                        "choices": [{"index": 0, "finish_reason": opts.get("finish", "stop"), "message": {"role": "assistant", "content": content}}],
                         }
                 if usage is not None:
                     body["usage"] = usage
