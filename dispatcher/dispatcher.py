@@ -27,6 +27,7 @@ from types import SimpleNamespace
 
 import engines
 import gpu_gate
+import second_check_settings
 import think_budget
 import timings
 from audit import AuditLogger, NullAudit, PgSink, make_event, make_request_row, prepare_audit
@@ -1231,7 +1232,11 @@ def main(argv=None):
             if q.key_file:
                 read_key_file(q.key_file)
         if cfg.gpu is not None:
-            gpu_gate.load_settings(cfg.gpu.settings_file)
+            settings = gpu_gate.load_settings(cfg.gpu.settings_file)
+            # Not an error: a wrong value only turns the second check off, and the service runs this check before it starts.
+            problem = settings.second_check_problem or second_check_settings.unknown_model(settings.second_check, cfg.alias_map)
+            if problem:
+                print(f"config warning: {problem}: the second check is off", file=sys.stderr)
     except (ConfigError, gpu_gate.GateError) as e:
         print(f"config error: {e}", file=sys.stderr)
         return 2

@@ -21,6 +21,8 @@ import os
 import time
 from dataclasses import dataclass
 
+import second_check_settings
+
 log = logging.getLogger("dispatcher.gpu")
 
 WHEN_SHORT = ("wait", "fail")
@@ -58,6 +60,8 @@ class ModelPolicy:
 class Settings:
     models: dict                        # model name -> ModelPolicy
     if_probe_unknown: str
+    second_check: second_check_settings.SecondCheck = second_check_settings.SecondCheck()
+    second_check_problem: str | None = None      # why the block was ignored (the check is off then)
 
 
 @dataclass(frozen=True)
@@ -101,8 +105,9 @@ def _check_keys(d, allowed, where):
 
 
 def parse_settings(raw):
-    """Settings from the parsed JSON of settings.json. Raises GateError with the key that is wrong."""
-    _check_keys(raw, {"gpu"}, "settings")
+    """Settings from the parsed JSON of settings.json. Raises GateError with the key that is wrong. A wrong `second_check` block does
+    not raise: it only turns that check off."""
+    _check_keys(raw, {"gpu", "second_check"}, "settings")
     gpu = raw.get("gpu", {})
     if not isinstance(gpu, dict):
         raise GateError("settings.gpu must be a JSON object")
@@ -133,7 +138,8 @@ def parse_settings(raw):
             raise GateError(f"{where}.when_short must be wait or fail")
         mw = None if ("max_wait_s" in d and d["max_wait_s"] is None) else _num(d, "max_wait_s", 1500, 0, 30 * 86400, where)
         models[name] = ModelPolicy(name, vram, offload, omin, when, mw, _num(d, "check_interval_s", 5, 0.05, 3600, where))
-    return Settings(models=models, if_probe_unknown=if_unknown)
+    check, problem = second_check_settings.parse(raw.get("second_check"))
+    return Settings(models=models, if_probe_unknown=if_unknown, second_check=check, second_check_problem=problem)
 
 
 def _read_json(path):
@@ -232,6 +238,12 @@ class GpuGate:
         self._stat = self._stat_of()
         self._checked = clock()
         self._bad_stat = None
+        self._say_second_check()
+
+    def _say_second_check(self):
+        """Once per load of the file."""
+        if self.settings.second_check_problem:
+            log.error("%s: the second check is off", self.settings.second_check_problem)
 
     def _stat_of(self):
         try:
@@ -253,6 +265,7 @@ class GpuGate:
             self._stat = stat
             self._bad_stat = None
             log.info("GPU settings reloaded from %s", self.settings_file)
+            self._say_second_check()
         except GateError as e:
             self._bad_stat = stat
             log.error("GPU settings not reloaded, keeping the old ones: %s", e)
@@ -260,6 +273,10 @@ class GpuGate:
     def policy(self, model):
         self.refresh()
         return self.settings.models.get(model)
+
+    def second_check(self):
+        self.refresh()
+        return self.settings.second_check
 
     def probe(self):
         return read_probe(self.probe_file, self.probe_max_age_s, self.clock())
