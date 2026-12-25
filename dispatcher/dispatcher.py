@@ -852,7 +852,8 @@ class Dispatcher:
             for peer in self._peers(q):
                 unload = asyncio.ensure_future(self._unload_peer(q, peer))
                 try:
-                    end = await self._wait_or_leave(conn, ctx, unload)          # bounded by the peer's unload_timeout_s
+                    # Bounded by the peer's unload_timeout_s too.
+                    end = await self._wait_or_leave(conn, ctx, unload, max(0.0, ctx.ticket.deadline_at - loop.time()))
                 finally:
                     unload.cancel()
                     await asyncio.gather(unload, return_exceptions=True)
