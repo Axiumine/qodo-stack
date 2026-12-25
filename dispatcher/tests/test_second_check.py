@@ -244,6 +244,7 @@ class LeftAlone(Case):
         with unittest.mock.patch.object(stage.second_check, "judge", side_effect=RuntimeError("boom")), \
                 self.assertLogs("dispatcher.second_check", "ERROR"):
             await self.failed("error")
+        self.assertEqual(self.outcome(), ("failed", "error", 1, 0, 1), "how many comments there were stays known")
 
 
 class CallerAndShutdown(Case):

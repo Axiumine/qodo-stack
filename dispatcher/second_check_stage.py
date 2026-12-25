@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import SimpleNamespace
 
 import review_yaml
@@ -81,7 +81,8 @@ class SecondCheckStage:
             raise
         except Exception:
             log.exception("second check failed: the review is sent as it was")
-            ctx.check = Outcome(check.mode, "failed", "error")
+            known = ctx.check or Outcome(check.mode, "failed")          # what was found out before the error stays known
+            ctx.check = replace(known, result="failed", reason="error", removed=0, unchecked=known.comments)
         if ctx.check is not None:
             ctx.check.seconds = asyncio.get_running_loop().time() - start
             o = ctx.check
