@@ -6,7 +6,7 @@ repositories in the queue) are planned for PostgreSQL, not for this file.
 
 ## The GPU block, per model
 
-The key is the model name of the router (`qodo-review`, `qodo-backup`).
+The key is the model name (`qodo-review`, `qodo-backup`), on one router or each on its own (`docs/engines.md`).
 
 | Key | Meaning | Default |
 |---|---|---|
@@ -25,19 +25,22 @@ A file that stops parsing while the dispatcher runs is logged and the last good 
 
 ## How it works
 
-1. `gpu_probe.py` (unit `qodo-gpu-probe`) writes `/run/qodo-gpu/vram.json` every 5 s: free memory and the memory held by the Qodo
-   router. The dispatcher cannot look at the GPU itself: its sandbox has no access to it.
-2. When a request comes for a model that is not loaded, the dispatcher compares the room (free + what the router holds, because the router
-   unloads the loaded model first) with what the model needs (`vram_mib`, or `offload_min_vram_mib` when offload is allowed).
+1. `gpu_probe.py` (unit `qodo-gpu-probe`) writes `/run/qodo-gpu/vram.json` every 5 s: free memory and the memory held by each Qodo
+   engine (`--unit`, repeated; `units` in the file). The dispatcher cannot look at the GPU itself: its sandbox has no access to it.
+2. When a request comes for a model that is not loaded, the dispatcher compares the room with what the model needs (`vram_mib`, or
+   `offload_min_vram_mib` when offload is allowed). The room is the free memory, plus what the model's own engine holds (a router unloads
+   the loaded model first), plus what another engine of the exclusive group held in a probe taken before it unloaded. Memory of any other
+   engine does not count. When that is not enough and the probe is older than the unload, the dispatcher waits for the next probe first.
+   A probe file without `units` counts as free + `router_mib`.
 3. Enough room: the request goes on. Not enough: `when_short` decides. A model that is already loaded is not checked.
 4. The time spent waiting does not count against the request's deadline.
 
-`allow_cpu_offload` also changes the router: `rollout/render_models_ini.py` writes `n-gpu-layers = 99` and `fit = off` (no offload) or
-`fit = on` without a layer count (offload) into `/etc/qodo-llm/models.ini`. Run `sudo bash rollout/setup-qodo.sh` after changing it.
+`allow_cpu_offload` also changes the model's router: `rollout/render_models_ini.py` writes `n-gpu-layers = 99` and `fit = off` (no offload) or
+`fit = on` without a layer count (offload) into its preset file in `/etc/qodo-llm/`. Run `sudo bash rollout/setup-qodo.sh` after changing it.
 
 ## Choosing the numbers
 
-Measure `vram_mib`: free VRAM before and after the model is loaded (with the context size of `models.ini`). As a rough reference, the main model
+Measure `vram_mib`: free VRAM before the model is loaded and after it has answered (with the context size of its preset file). As a rough reference, the main model
 takes about 9.5 GB; the backup needs much more to run completely on the GPU and takes what is free when llama.cpp fits it.
 A model that cannot run completely on the GPU next to the other programs needs `allow_cpu_offload: true`, otherwise it waits for ever
 or fails.

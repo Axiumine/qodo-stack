@@ -88,6 +88,9 @@ It runs `check.sh` first and stops with the full list if something is missing. I
 the three units (`qodo-llm`, `qodo-gpu-probe`, `qodo-dispatcher`) and starts them. It is safe to run again, and you run it again after changing
 `site.env`. The router loads no model until a request asks for one.
 
+One llama.cpp build serves both models. If your main model needs another build, give it an engine of its own with `QODO_REVIEW_LLAMA_DIR`
+(a fourth unit, `qodo-llm-backup`): [docs/engines.md](engines.md).
+
 ## 3. TLS front
 
 Put your certificate and key where `QODO_TLS_CERT` and `QODO_TLS_KEY` say, then:

@@ -21,6 +21,18 @@ export QODO_RUNNER_GROUP=${QODO_RUNNER_GROUP:-qodo}
 export QODO_MODELS_INI=${QODO_MODELS_INI:-}
 export QODO_SETTINGS_FILE=${QODO_SETTINGS_FILE:-}
 export QODO_HIDE_PATHS=${QODO_HIDE_PATHS:-}
+export QODO_REVIEW_LLAMA_DIR=${QODO_REVIEW_LLAMA_DIR:-}
+export QODO_REVIEW_LIB_PATH=${QODO_REVIEW_LIB_PATH:-}
+export QODO_REVIEW_ENGINE_MODEL=${QODO_REVIEW_ENGINE_MODEL:-}
+export QODO_REVIEW_OPTIONS=${QODO_REVIEW_OPTIONS:-}
+export QODO_REVIEW_ENGINE_OPTIONS=${QODO_REVIEW_ENGINE_OPTIONS:-}
+export QODO_BACKUP_ROUTER_PORT=${QODO_BACKUP_ROUTER_PORT:-8083}
+# `setup-qodo.sh --single-engine` leaves a mark: until `--two-engines`, every script keeps to one router, whatever QODO_REVIEW_LLAMA_DIR says.
+export QODO_LAYOUT_MARK=${QODO_LAYOUT_MARK:-/etc/qodo-llm/single-engine}
+export QODO_SINGLE_ENGINE=${QODO_SINGLE_ENGINE:-}
+if [ -z "$QODO_SINGLE_ENGINE" ] && [ -e "$QODO_LAYOUT_MARK" ]; then QODO_SINGLE_ENGINE=yes; fi
+# Has the main model an engine of its own?
+two_engines() { [ -n "$QODO_REVIEW_LLAMA_DIR" ] && [ "$QODO_SINGLE_ENGINE" != yes ]; }
 need() {
   local name missing=()
   for name in "$@"; do

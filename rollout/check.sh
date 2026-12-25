@@ -18,6 +18,35 @@ command_needed() { if have "$1"; then ok "$1"; else bad "command $1 ($2)"; fi; }
 setting() { local n; for n in "$@"; do if [ -n "${!n:-}" ]; then ok "setting $n"; else bad "setting $n (rollout/site.env, see site.env.example)"; fi; done; }
 python_at_least() { have python3 && python3 -I -c "import sys; sys.exit(0 if sys.version_info >= ($1, $2) else 1)"; }
 model_file() { case "$1" in /*) echo "$1" ;; *) echo "${MODELS_DIR:-}/$1" ;; esac; }
+# llama_server SETTING LIBRARY_PATH: the llama-server of the folder named by SETTING runs, knows the router mode and the model user may run it
+llama_server() {
+  local dir=${!1}
+  if [ -x "$dir/llama-server" ]; then
+    if LD_LIBRARY_PATH="$2" "$dir/llama-server" --help 2>&1 | grep -q -- --models-preset; then
+      ok "llama-server with router mode in $1"
+    else
+      bad "a llama-server that knows --models-preset in $1=$dir (mainline llama.cpp b4169 or newer)"
+    fi
+    if [ "$(id -u)" = 0 ] && id "$QODO_LLM_USER" >/dev/null 2>&1; then
+      runuser -u "$QODO_LLM_USER" -- test -x "$dir/llama-server" || bad "permission for user $QODO_LLM_USER to run $dir/llama-server"
+    fi
+  else
+    bad "executable $dir/llama-server (build llama.cpp, docs/INSTALL.md)$(closed "$dir/llama-server")"
+  fi
+}
+# a_model SETTING: the model file of the setting is readable, also by the model user
+a_model() {
+  local file
+  file=$(model_file "${!1}")
+  if [ -r "$file" ]; then
+    ok "model $file"
+    if [ "$(id -u)" = 0 ] && id "$QODO_LLM_USER" >/dev/null 2>&1; then
+      runuser -u "$QODO_LLM_USER" -- test -r "$file" || bad "read permission for user $QODO_LLM_USER on $file"
+    fi
+  else
+    bad "model file $file ($1; docs/INSTALL.md says where to download it)$(closed "$file")"
+  fi
+}
 
 check_model_host() {
   echo "model host (NVIDIA GPU, Linux with systemd)"
@@ -35,32 +64,36 @@ check_model_host() {
     bad "NVIDIA GPU: nvidia-smi does not answer for GPU $QODO_GPU (only NVIDIA is supported)"
   fi
   if [ -n "${CUDA_LIB_DIR:-}" ]; then [ -d "$CUDA_LIB_DIR" ] && ok "CUDA libraries in $CUDA_LIB_DIR" || bad "folder CUDA_LIB_DIR=$CUDA_LIB_DIR"; fi
-  if [ -n "${LLAMA_DIR:-}" ]; then
-    if [ -x "$LLAMA_DIR/llama-server" ]; then
-      if LD_LIBRARY_PATH="$LLAMA_DIR:${CUDA_LIB_DIR:-}" "$LLAMA_DIR/llama-server" --help 2>&1 | grep -q -- --models-preset; then
-        ok "llama-server with router mode"
-      else
-        bad "a llama-server that knows --models-preset in LLAMA_DIR=$LLAMA_DIR (mainline llama.cpp b4169 or newer)"
-      fi
-    else
-      bad "executable $LLAMA_DIR/llama-server (build llama.cpp, docs/INSTALL.md)$(closed "$LLAMA_DIR/llama-server")"
+  [ -z "${LLAMA_DIR:-}" ] || llama_server LLAMA_DIR "$LLAMA_DIR:${CUDA_LIB_DIR:-}"
+  local review=QODO_REVIEW_MODEL name option options
+  if two_engines; then
+    llama_server QODO_REVIEW_LLAMA_DIR "${QODO_REVIEW_LIB_PATH:-$QODO_REVIEW_LLAMA_DIR:${CUDA_LIB_DIR:-}}"
+    if [ -n "$QODO_REVIEW_ENGINE_MODEL" ]; then
+      review=QODO_REVIEW_ENGINE_MODEL
+      [ -z "${QODO_REVIEW_MODEL:-}" ] || [ -r "$(model_file "$QODO_REVIEW_MODEL")" ] \
+        || warn "no model file $(model_file "$QODO_REVIEW_MODEL") (QODO_REVIEW_MODEL): setup-qodo.sh --single-engine needs it"
     fi
+  elif [ -n "$QODO_REVIEW_LLAMA_DIR" ]; then
+    warn "one engine only, as chosen with setup-qodo.sh --single-engine (--two-engines goes back)"
   fi
-  for name in QODO_REVIEW_MODEL QODO_BACKUP_MODEL; do
-    [ -n "${!name:-}" ] || continue
-    file=$(model_file "${!name}")
-    if [ -r "$file" ]; then
-      ok "model $file"
-      if [ "$(id -u)" = 0 ] && id "$QODO_LLM_USER" >/dev/null 2>&1; then
-        runuser -u "$QODO_LLM_USER" -- test -r "$file" || bad "read permission for user $QODO_LLM_USER on $file"
-      fi
-    else
-      bad "model file $file ($name; docs/INSTALL.md says where to download it)$(closed "$file")"
-    fi
+  for name in "$review" QODO_BACKUP_MODEL; do
+    [ -z "${!name:-}" ] || a_model "$name"
   done
-  for name in LLAMA_DIR MODELS_DIR; do
+  for name in QODO_REVIEW_OPTIONS QODO_REVIEW_ENGINE_OPTIONS; do
+    read -ra options <<<"${!name}"
+    for option in "${options[@]}"; do
+      [[ $option =~ ^[a-z][a-z0-9-]*=.+$ && $option != model=* ]] || bad "$name as key=value preset lines separated by spaces"
+    done
+  done
+  for name in LLAMA_DIR MODELS_DIR QODO_REVIEW_LLAMA_DIR; do
     case "${!name:-}" in /home/*|/root/*) bad "$name outside /home: the services cannot see home folders" ;; esac
   done
+  if two_engines; then
+    case "$QODO_BACKUP_ROUTER_PORT" in "$QODO_ROUTER_PORT"|"$QODO_DISPATCHER_PORT") bad "a QODO_BACKUP_ROUTER_PORT of its own" ;; esac
+    if ! systemctl is-active --quiet qodo-llm-backup.service 2>/dev/null && have ss; then
+      if ss -Hltn "sport = :$QODO_BACKUP_ROUTER_PORT" 2>/dev/null | grep -q .; then bad "free loopback port $QODO_BACKUP_ROUTER_PORT (in use: change QODO_BACKUP_ROUTER_PORT)"; else ok "port $QODO_BACKUP_ROUTER_PORT free"; fi
+    fi
+  fi
   if ! systemctl is-active --quiet qodo-llm.service qodo-dispatcher.service 2>/dev/null && have ss; then
     for port in "$QODO_ROUTER_PORT" "$QODO_DISPATCHER_PORT"; do
       if ss -Hltn "sport = :$port" 2>/dev/null | grep -q .; then bad "free loopback port $port (in use: change QODO_ROUTER_PORT or QODO_DISPATCHER_PORT)"; else ok "port $port free"; fi

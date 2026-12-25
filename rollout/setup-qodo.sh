@@ -2,22 +2,45 @@
 # The Qodo stack on the model host: dispatcher and model router on loopback, their users and keys. NVIDIA GPU only.
 # Run as root; safe to run again. Settings: rollout/site.env (see site.env.example).
 #   sudo bash rollout/setup-qodo.sh
-#   bash rollout/setup-qodo.sh --render DIR     only write the files it would install to DIR: no root, nothing changed
-# The router loads no model by itself, so starting it uses no GPU memory: a model is loaded when a review asks for it.
+#   sudo bash rollout/setup-qodo.sh --single-engine   the way back: one router (LLAMA_DIR) serves both models; remembered by later runs
+#   sudo bash rollout/setup-qodo.sh --two-engines     forget that: the main model on its own engine again (QODO_REVIEW_LLAMA_DIR)
+#   bash rollout/setup-qodo.sh --render DIR           only write the files it would install to DIR: no root, nothing changed
+# One router serves both models, or, with QODO_REVIEW_LLAMA_DIR in site.env, each model has a router of its own (docs/engines.md).
+# A router loads no model by itself, so starting it uses no GPU memory: a model is loaded when a review asks for it.
 # The HTTPS endpoint in front of the dispatcher is rollout/lan/endpoint.sh.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/site.sh"
+usage() { echo "usage: $0 [--single-engine | --two-engines] [--render DIR]" >&2; exit 2; }
+out_dir="" choice=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --render) [ -n "${2:-}" ] || usage; out_dir=$2; shift 2 ;;
+    --single-engine) choice=single; shift ;;
+    --two-engines) choice=two; shift ;;
+    *) usage ;;
+  esac
+done
+case "$choice" in
+  single) export QODO_SINGLE_ENGINE=yes ;;
+  two) export QODO_SINGLE_ENGINE=no; need QODO_REVIEW_LLAMA_DIR ;;
+esac
 need LLAMA_DIR CUDA_LIB_DIR MODELS_DIR QODO_REVIEW_MODEL QODO_BACKUP_MODEL
 render() { python3 -I -B "$here/render.py" "$@"; }
-if [ "${1:-}" = "--render" ]; then
-  [ -n "${2:-}" ] || { echo "usage: $0 --render DIR" >&2; exit 2; }
-  names=(config models llm-unit dispatcher-unit)
+names=(config models llm-unit dispatcher-unit)
+engines=(qodo-llm.service)
+ports=("$QODO_ROUTER_PORT")
+if two_engines; then
+  names+=(backup-models llm-backup-unit)
+  engines+=(qodo-llm-backup.service)
+  ports+=("$QODO_BACKUP_ROUTER_PORT")
+fi
+if [ -n "$out_dir" ]; then
   if [ -n "$QODO_PG_ADDR" ]; then export AUDIT=yes; names+=(audit-unit); fi
-  render "$2" "${names[@]}"
-  cp "$here/qodo-gpu-probe.service" "$2"/
-  cp "${QODO_SETTINGS_FILE:-$here/settings.example.json}" "$2/settings.json"
-  echo "rendered into $2"
+  render "$out_dir" "${names[@]}"
+  cp "$here/qodo-gpu-probe.service" "$out_dir"/
+  cp "${QODO_SETTINGS_FILE:-$here/settings.example.json}" "$out_dir/settings.json"
+  echo "rendered into $out_dir"
   exit 0
 fi
 [ "$(id -u)" = 0 ] || { echo "run as root: sudo bash $0" >&2; exit 1; }
@@ -58,7 +81,6 @@ chmod 640 "$cfg/settings.json"
 audit=no
 [ -s "$cfg/pg-dispatcher.pass" ] && audit=yes
 export AUDIT="$audit" SETTINGS_IN_USE="$cfg/settings.json"
-names=(config models llm-unit dispatcher-unit)
 if [ "$audit" = yes ]; then
   need QODO_PG_ADDR
   if [ "$QODO_PG_SSLMODE" != require ]; then need QODO_PG_CA_CERT; install -m 644 "$QODO_PG_CA_CERT" "$cfg/pg-nodes.crt"; fi
@@ -73,10 +95,14 @@ if [ "$audit" = yes ]; then
 else
   rm -f /etc/systemd/system/qodo-dispatcher.service.d/audit.conf
 fi
-# The router's models.ini follows the settings (allow_cpu_offload) and site.env (the model files).
+# The routers' preset files follow the settings (allow_cpu_offload) and site.env (the model files).
 install -d -m 755 /etc/qodo-llm
 install -m 644 "$out/models.ini" /etc/qodo-llm/models.ini
 install -m 644 "$out/qodo-llm.service" /etc/systemd/system/qodo-llm.service
+if two_engines; then
+  install -m 644 "$out/models-backup.ini" /etc/qodo-llm/models-backup.ini
+  install -m 644 "$out/qodo-llm-backup.service" /etc/systemd/system/qodo-llm-backup.service
+fi
 install -m 644 "$out/qodo-dispatcher.service" /etc/systemd/system/qodo-dispatcher.service
 rm -rf -- "${out:?}"
 install -m 644 "$here/qodo-gpu-probe.service" /etc/systemd/system/
@@ -97,17 +123,38 @@ rm -rf -- "${credcheck:?}"
 # 5. start the dispatcher, enable the models
 # Repair what an earlier run may have left root-owned in the dispatcher's state folder.
 [ -d /var/lib/qodo-dispatcher ] && chown -R qododisp:qododisp /var/lib/qodo-dispatcher
-systemctl enable qodo-llm.service qodo-gpu-probe.service qodo-dispatcher.service
-systemctl restart qodo-llm.service qodo-gpu-probe.service
+# The choice of --single-engine is kept for later runs (and for check.sh) until --two-engines.
+case "$choice" in
+  single) : > "$QODO_LAYOUT_MARK" ;;
+  two) rm -f -- "${QODO_LAYOUT_MARK:?}" ;;
+esac
+if ! two_engines && [ -e /etc/systemd/system/qodo-llm-backup.service ]; then
+  systemctl disable --now qodo-llm-backup.service 2>/dev/null || true
+  rm -f /etc/systemd/system/qodo-llm-backup.service /etc/qodo-llm/models-backup.ini
+  systemctl daemon-reload
+fi
+# The exporter and the recorder of the model events (deploy/install-exporter.sh) read the second router from this file.
+if two_engines; then
+  install -d -m 755 /etc/qodo-metrics
+  echo "QODO_EXTRA_ROUTERS=--router-url http://127.0.0.1:$QODO_BACKUP_ROUTER_PORT" > /etc/qodo-metrics/routers.env
+  chmod 644 /etc/qodo-metrics/routers.env
+else
+  rm -f /etc/qodo-metrics/routers.env
+fi
+systemctl enable "${engines[@]}" qodo-gpu-probe.service qodo-dispatcher.service
+systemctl restart "${engines[@]}" qodo-gpu-probe.service
+systemctl try-restart qodo-recorder.service 2>/dev/null || true
 for _ in $(seq 1 15); do [ -s /run/qodo-gpu/vram.json ] && break; sleep 1; done
 [ -s /run/qodo-gpu/vram.json ] || echo "warning: the GPU probe wrote no file yet: systemctl status qodo-gpu-probe (the dispatcher goes on when the GPU memory is unknown, see settings.json: if_probe_unknown)" >&2
 systemctl restart qodo-dispatcher.service
-# The dispatcher checks its config before it starts and the router needs a moment: wait for both, up to 60 seconds.
+# The dispatcher checks its config before it starts and the routers need a moment: wait for all of them, up to 60 seconds.
 ready=no
 for _ in $(seq 1 60); do
-  if curl -sf -m 2 -o /dev/null "http://127.0.0.1:$QODO_DISPATCHER_PORT/health" && curl -sf -m 2 -o /dev/null "http://127.0.0.1:$QODO_ROUTER_PORT/health"; then ready=yes; break; fi
+  ready=yes
+  for port in "$QODO_DISPATCHER_PORT" "${ports[@]}"; do curl -sf -m 2 -o /dev/null "http://127.0.0.1:$port/health" || ready=no; done
+  [ "$ready" = yes ] && break
   sleep 1
 done
-[ "$ready" = yes ] || { echo "the dispatcher or the router did not become ready: systemctl status qodo-dispatcher qodo-llm" >&2; exit 1; }
+[ "$ready" = yes ] || { echo "the dispatcher or a router did not become ready: systemctl status qodo-dispatcher ${engines[*]}" >&2; exit 1; }
 curl -s -m 5 "http://127.0.0.1:$QODO_DISPATCHER_PORT/health" | head -c 400; echo
-echo "OK: router and dispatcher are running (request log in PostgreSQL: $audit); no model is loaded until a review asks for it."
+echo "OK: ${engines[*]} and the dispatcher are running (request log in PostgreSQL: $audit); no model is loaded until a review asks for it."

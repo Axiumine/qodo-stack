@@ -17,16 +17,17 @@ https://github.com/user-attachments/assets/6179870f-a1a1-4328-b09f-5bc13d850c31
 > **Installing it on your own servers: [`docs/INSTALL.md`](docs/INSTALL.md)**, from zero to a first review.
 
 Everything for self-hosted pull request review with [PR-Agent](https://github.com/The-PR-Agent/pr-agent) (Qodo) on local
-models, in one repository: two models behind one llama.cpp router (a main model, Bonsai 27B, and a backup, Qwen4 35B-A3B,
-one loaded at a time), Qodo's own request dispatcher, the setup and rollout scripts, the exporter, the recorder and the GitHub webhook
+models, in one repository: two models behind a llama.cpp router (a main model, Bonsai 27B, and a backup, Qwen4 35B-A3B,
+one loaded at a time; each can also have an engine of its own, `docs/engines.md`), Qodo's own request dispatcher, the setup and rollout scripts, the exporter, the recorder and the GitHub webhook
 receiver, and the Grafana dashboard.
 
 Video: [Self-hosted AI code review: PR-Agent on your own GPU](https://youtu.be/_0xkkdR6cHc).
 
 | Folder | Content |
 |---|---|
-| `dispatcher/` | the request dispatcher (queue in front of the router) with the GPU gate (`gpu_gate.py`) and the GPU probe (`gpu_probe.py`), its tests, `ORIGIN.md` |
+| `dispatcher/` | the request dispatcher (queue in front of the router or routers) with the GPU gate (`gpu_gate.py`) and the GPU probe (`gpu_probe.py`), its tests, `ORIGIN.md` |
 | `rollout/` | install of the router and the dispatcher on the model host (`setup-qodo.sh`, services, `models.ini`, `config.json`), your settings (`site.env.example`), `check.sh` (what is missing), `smoke-test.sh`, the GitHub rollout (`enable-qodo-repos.sh`, `pr-agent-caller.yml`, org key); the reusable review workflow is `.github/workflows/pr-agent-review.yml` |
+| `docs/engines.md` | optional: one inference engine per model, how the dispatcher switches between them, and the way back to one router |
 | `benchmark/` | how the two models were chosen: test sets, scripts, results (`benchmark/README.md`; licences of third-party code in `benchmark/ATTRIBUTION.md`) |
 | `rollout/lan/` | the network side: the nginx endpoint in front of the dispatcher (`endpoint.sh`) |
 | `docs/settings.md` | the settings file: what to do when the GPU has too little free memory (wait, fail, CPU offload, maximum wait) |
@@ -78,7 +79,7 @@ The dispatcher has one queue per model (`REVIEW` = main, `BACKUP` = backup), whi
 ## Requirements
 
 - The dispatcher of this repository (`dispatcher/`), with the queues `REVIEW` and `BACKUP`, and its `/metrics`.
-- A llama.cpp server in router mode (`--models-preset`, `--models-max 1`) whose models are named `qodo-review` and `qodo-backup`.
+- A llama.cpp server in router mode (`--models-preset`, `--models-max 1`) whose models are named `qodo-review` and `qodo-backup`, or one per model (`docs/engines.md`).
 - node_exporter with the textfile collector on the model host, Prometheus scraping it, and the DCGM exporter.
 - The webhook receiver on the monitoring host, Prometheus scraping its metrics port (`monitoring/prometheus-scrape.yml`), and the organisation webhook of GitHub.
 - Grafana with a Prometheus data source and the PostgreSQL data source `qodo-pg`.

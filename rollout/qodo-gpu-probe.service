@@ -1,8 +1,9 @@
-# Qodo GPU probe: writes the free VRAM and the VRAM of the Qodo router to /run/qodo-gpu/vram.json every few seconds.
+# Qodo GPU probe: writes the free VRAM and the VRAM of each Qodo engine to /run/qodo-gpu/vram.json every few seconds. A unit that is not
+# installed (one engine) holds nothing and reads 0.
 # The dispatcher cannot see the GPU from its sandbox (PrivateDevices), this unit can. Output only: no network, no write access outside /run/qodo-gpu.
 [Unit]
-Description=Qodo GPU probe: free VRAM and the VRAM of the Qodo router, for the dispatcher's GPU gate
-After=qodo-llm.service
+Description=Qodo GPU probe: free VRAM and the VRAM of the Qodo engines, for the dispatcher's GPU gate
+After=qodo-llm.service qodo-llm-backup.service
 
 [Service]
 Type=simple
@@ -10,7 +11,7 @@ DynamicUser=yes
 SupplementaryGroups=video render
 RuntimeDirectory=qodo-gpu
 RuntimeDirectoryMode=0755
-ExecStart=/usr/bin/python3 -I -B /opt/qodo-dispatcher/gpu_probe.py --out /run/qodo-gpu/vram.json --interval 5 --unit qodo-llm.service
+ExecStart=/usr/bin/python3 -I -B /opt/qodo-dispatcher/gpu_probe.py --out /run/qodo-gpu/vram.json --interval 5 --unit qodo-llm.service --unit qodo-llm-backup.service
 Restart=always
 RestartSec=5
 Nice=10

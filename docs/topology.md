@@ -6,8 +6,8 @@ The stack has two kinds of parts. The first kind must sit on the machine that ho
 
 | Part | Why it must be here |
 |---|---|
-| `qodo-llm` (the llama.cpp router) | It loads the models into the GPU memory. |
-| `qodo-gpu-probe` | It reads the free GPU memory and the memory the router holds, and writes `/run/qodo-gpu/vram.json` every few seconds. Only a process that can see the GPU can do it; the sandbox of the dispatcher cannot. |
+| `qodo-llm` (the llama.cpp router; with an engine per model also `qodo-llm-backup`, `docs/engines.md`) | It loads the models into the GPU memory. |
+| `qodo-gpu-probe` | It reads the free GPU memory and the memory each router holds, and writes `/run/qodo-gpu/vram.json` every few seconds. Only a process that can see the GPU can do it; the sandbox of the dispatcher cannot. |
 | `qodo-dispatcher` | It queues and orders the requests (fair share between repositories) and gates them on that probe file (`docs/settings.md`). The code refuses an upstream that is not on the same machine (`127.0.0.1`, `::1` or `localhost`, `dispatcher/config.py`): the prompts, which hold the source code of private repositories, never leave the host. |
 | `qodo-metrics` (`exporter/qodo_exporter.py`) | It reads the dispatcher, the router and the probe file, which are local and need the dispatcher key. |
 | nginx vhost | The TLS front of the dispatcher (`rollout/lan/`). |

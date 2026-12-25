@@ -18,8 +18,9 @@ ALL = ("config", "models", "llm-unit", "dispatcher-unit", "metrics-unit", "recor
 BASH = shutil.which("bash")
 
 
-@unittest.skipUnless(BASH, "needs bash")
-class Render(unittest.TestCase):
+class RenderCase(unittest.TestCase):
+    """A temporary site.env (the example, changed by set) and render.py run with it."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -35,7 +36,8 @@ class Render(unittest.TestCase):
         path = os.path.join(self.tmp.name, "site.env")
         with open(path, "w", encoding="utf-8") as f:
             f.write(self.settings)
-        env = {"PATH": os.environ["PATH"], "QODO_SITE_ENV": path, "PYTHONDONTWRITEBYTECODE": "1"}
+        env = {"PATH": os.environ["PATH"], "QODO_SITE_ENV": path, "PYTHONDONTWRITEBYTECODE": "1",
+               "QODO_LAYOUT_MARK": os.path.join(self.tmp.name, "single-engine")}
         return subprocess.run([BASH, "-c", script], env=env, capture_output=True, text=True, cwd=ROOT)
 
     def render(self, *names):
@@ -47,6 +49,9 @@ class Render(unittest.TestCase):
         with open(os.path.join(out, name), encoding="utf-8") as f:
             return f.read()
 
+
+@unittest.skipUnless(BASH, "needs bash")
+class Render(RenderCase):
     def test_the_example_settings_render_completely(self):
         done, out = self.render(*ALL)
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -162,6 +167,145 @@ class Render(unittest.TestCase):
         done = self.run_bash("bash rollout/check.sh model-host")
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         for needle in ("/nonexistent/llama/llama-server", "QODO_REVIEW_MODEL", "QODO_BACKUP_MODEL", "item(s) missing"):
+            self.assertIn(needle, done.stdout)
+
+
+TWO = ("config", "models", "llm-unit", "dispatcher-unit", "backup-models", "llm-backup-unit")
+MAIN, BACKUP = "qodo-llm.service", "qodo-llm-backup.service"
+OWN = ("Description=", "Environment=HOME=", "Environment=LD_LIBRARY_PATH=", "StateDirectory=", "ExecStart=", "--host ", "RequiresMountsFor=")
+
+
+@unittest.skipUnless(BASH, "needs bash")
+class TwoEngines(RenderCase):
+    """QODO_REVIEW_LLAMA_DIR: the main model on an engine of its own, the backup on LLAMA_DIR."""
+
+    def setUp(self):
+        super().setUp()
+        self.set("QODO_REVIEW_LLAMA_DIR", "/opt/review-engine")
+
+    def preset(self, out, name):
+        ini = configparser.ConfigParser(comment_prefixes=(";",))
+        ini.read_string("[top]\n" + self.read(out, name))
+        return {s: dict(ini[s]) for s in ini.sections() if s != "top"}
+
+    def lines(self, out, name):
+        return [ln.strip() for ln in self.read(out, name).splitlines() if ln.strip() and not ln.startswith("#")]
+
+    def done(self, *names):
+        done, out = self.render(*(names or TWO))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return out
+
+    def test_each_engine_has_its_folder_port_preset_and_state(self):
+        out = self.done()
+        for name, engine, libs, port, ini, state in (
+                (MAIN, "/opt/review-engine", "/opt/review-engine", "8080", "models.ini", "qodo-llm"),
+                (BACKUP, "/opt/llama.cpp", "/opt/llama.cpp", "8083", "models-backup.ini", "qodo-llm-backup")):
+            body = self.read(out, name)
+            self.assertNotRegex(body, r"@[A-Z][A-Z0-9_]*@")
+            self.assertIn(f"ExecStart={engine}/llama-server \\\n", body)
+            self.assertIn(f"Environment=LD_LIBRARY_PATH={libs}:/usr/local/cuda/lib64\n", body)
+            self.assertIn(f"--port {port} --models-preset /etc/qodo-llm/{ini} --models-max 1", body)
+            self.assertIn(f"StateDirectory={state}\n", body)
+            self.assertIn(f"RequiresMountsFor={engine} /opt/models\n", body)
+
+    def test_both_units_have_the_same_sandbox(self):
+        out = self.done()
+        rest = [sorted(ln for ln in self.lines(out, n) if not ln.startswith(OWN)) for n in (MAIN, BACKUP)]
+        self.assertEqual(rest[0], rest[1])
+        for want in ("User=llmrun", "ProtectSystem=strict", "IPAddressDeny=any", "IPAddressAllow=localhost", "NoNewPrivileges=yes"):
+            self.assertIn(want, rest[0])
+
+    def test_each_engine_gets_the_preset_of_its_model(self):
+        self.set("QODO_REVIEW_ENGINE_MODEL", "other/review.gguf")
+        self.set("QODO_REVIEW_OPTIONS", "spec-type=draft-mtp spec-draft-n-max=2")
+        self.set("QODO_REVIEW_ENGINE_OPTIONS", "ubatch-size=256 threads=6")
+        out = self.done()
+        main, backup = self.preset(out, "models.ini"), self.preset(out, "models-backup.ini")
+        self.assertEqual((list(main), list(backup)), (["qodo-review"], ["qodo-backup"]))
+        review = main["qodo-review"]
+        self.assertEqual(review["model"], "/opt/models/other/review.gguf")
+        self.assertEqual((review["spec-type"], review["spec-draft-n-max"], review["ubatch-size"], review["threads"]), ("draft-mtp", "2", "256", "6"))
+        self.assertEqual(self.read(out, "models.ini").count("threads ="), 1, "a key the preset had is replaced, not repeated")
+        self.assertNotIn("spec-type", backup["qodo-backup"])
+        self.assertEqual(review["n-gpu-layers"], "99")
+        self.assertEqual(backup["qodo-backup"]["fit"], "on")
+        for name in ("models.ini", "models-backup.ini"):
+            self.assertIn("\nversion = 1\n", self.read(out, name))
+
+    def test_the_backup_preset_is_the_one_of_the_single_router(self):
+        two = self.preset(self.done(), "models-backup.ini")["qodo-backup"]
+        self.set("QODO_REVIEW_LLAMA_DIR", "")
+        self.assertEqual(self.preset(self.done("models"), "models.ini")["qodo-backup"], two)
+
+    def test_the_dispatcher_takes_turns_between_the_two_routers(self):
+        self.set("QODO_ROUTER_PORT", "18080")
+        self.set("QODO_BACKUP_ROUTER_PORT", "18083")
+        config = json.loads(self.read(self.done(), "config.json"))
+        got = {n: (q["upstream"], q["unit"], q["exclusive_group"], q["unload_timeout_s"]) for n, q in config["queues"].items()}
+        self.assertEqual(got, {"REVIEW": ("http://127.0.0.1:18080", MAIN, "gpu", 30),
+                               "BACKUP": ("http://127.0.0.1:18083", BACKUP, "gpu", 30)})
+        with open(os.path.join(ROLLOUT, "qodo-gpu-probe.service"), encoding="utf-8") as f:
+            self.assertIn(f"--unit {MAIN} --unit {BACKUP}\n", f.read())
+
+    def test_the_library_path_of_the_review_engine_can_be_set(self):
+        self.set("QODO_REVIEW_LIB_PATH", "/opt/review-engine")
+        out = self.done()
+        self.assertIn("Environment=LD_LIBRARY_PATH=/opt/review-engine\n", self.read(out, MAIN))
+        self.assertIn("Environment=LD_LIBRARY_PATH=/opt/llama.cpp:/usr/local/cuda/lib64\n", self.read(out, BACKUP))
+
+    def test_the_mark_of_single_engine_keeps_to_one_router(self):
+        self.set("QODO_REVIEW_ENGINE_MODEL", "only-the-own-engine-loads-this.gguf")
+        with open(os.path.join(self.tmp.name, "single-engine"), "w", encoding="utf-8"):
+            pass
+        out = self.done("config", "models", "llm-unit")
+        config = json.loads(self.read(out, "config.json"))
+        for q in config["queues"].values():
+            self.assertEqual((q["upstream"], q["unit"], q.get("exclusive_group")), ("http://127.0.0.1:8080", MAIN, None))
+        self.assertIn("ExecStart=/opt/llama.cpp/llama-server", self.read(out, MAIN))
+        preset = self.preset(out, "models.ini")
+        self.assertEqual(list(preset), ["qodo-review", "qodo-backup"])
+        self.assertTrue(preset["qodo-review"]["model"].endswith("Q2_0.gguf"), "QODO_REVIEW_MODEL, which LLAMA_DIR loads")
+        done, _ = self.render("llm-backup-unit")
+        self.assertNotEqual(done.returncode, 0)
+
+    def test_a_preset_line_that_is_not_one_is_refused(self):
+        for value in ("spec-type", "=2", "model=/x.gguf", "[other]=1", "Threads=4"):
+            self.set("QODO_REVIEW_OPTIONS", value)
+            done, _ = self.render("models")
+            self.assertNotEqual(done.returncode, 0, value)
+            self.assertIn("QODO_REVIEW_OPTIONS", done.stderr)
+
+    def test_hidden_paths_may_not_hide_the_review_engine(self):
+        self.set("QODO_HIDE_PATHS", "/opt/review-engine")
+        done, _ = self.render("llm-unit")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("QODO_HIDE_PATHS", done.stderr)
+
+    def test_setup_renders_both_layouts(self):
+        for flags, backup in (("", True), ("--single-engine", False), ("--two-engines", True)):
+            out = os.path.join(self.tmp.name, "r" + flags)
+            done = self.run_bash(f"bash rollout/setup-qodo.sh {flags} --render {out}")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            for name in (BACKUP, "models-backup.ini"):
+                self.assertEqual(os.path.exists(os.path.join(out, name)), backup, (flags, name))
+        done = self.run_bash("bash rollout/setup-qodo.sh --wrong")
+        self.assertEqual(done.returncode, 2)
+
+    def test_two_engines_need_the_folder(self):
+        self.set("QODO_REVIEW_LLAMA_DIR", "")
+        done = self.run_bash(f"bash rollout/setup-qodo.sh --two-engines --render {os.path.join(self.tmp.name, 'x')}")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("QODO_REVIEW_LLAMA_DIR", done.stderr)
+
+    def test_check_names_what_the_second_engine_misses(self):
+        self.set("QODO_REVIEW_LLAMA_DIR", "/nonexistent/review-engine")
+        self.set("QODO_REVIEW_ENGINE_MODEL", "/nonexistent/review.gguf")
+        self.set("QODO_REVIEW_OPTIONS", "broken")
+        self.set("QODO_BACKUP_ROUTER_PORT", "8092")
+        done = self.run_bash("bash rollout/check.sh model-host")
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        for needle in ("/nonexistent/review-engine/llama-server", "/nonexistent/review.gguf", "QODO_REVIEW_OPTIONS", "QODO_BACKUP_ROUTER_PORT"):
             self.assertIn(needle, done.stdout)
 
 
