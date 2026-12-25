@@ -91,6 +91,7 @@ async def unload_engine(upstream, only=None, timeout_s=30.0):
                             continue
                         code = await upstream.unload(name)
                         asked.add(name)
+                        upstream.forget_models()        # the cached poll must not say "loaded" any more, even if this wait is cancelled
                         if code != 200:                 # also "model is not running": the next look tells
                             log.warning("upstream %s: POST /models/unload of %s answered HTTP %d", upstream.name, name, code)
                 except UpstreamError as e:

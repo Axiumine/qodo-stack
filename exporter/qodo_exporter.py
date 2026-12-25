@@ -2,14 +2,14 @@
 """Write Qodo's metrics to a node_exporter textfile.
 
 Two sources, both on loopback and both behind a key:
-- the model router (llama-server router mode): which models are loaded, loading or unloaded. Only GET /models is
-  used: it never loads a model (a request that names a model, such as /metrics?model=..., would load it).
+- the model routers (llama-server router mode, --router-url, one per engine): which models are loaded, loading or unloaded. Only
+  GET /models is used: it never loads a model (a request that names a model, such as /metrics?model=..., would load it).
 - Qodo's own dispatcher: its /metrics, passed through with the prefix `dispatcher_` turned into `qodo_dispatcher_`.
 
 Loads and unloads are counted by comparing each run with the previous one (kept in --state-file), so a load and an
 unload that both happen between two runs are not seen. Output names:
 
-    qodo_router_up                            1 when /models answered
+    qodo_router_up                            1 when /models of every router answered
     qodo_model_loaded{model}                  1 while that model is loaded
     qodo_model_status{model,status}           1 for the current status string of the router
     qodo_model_loads_total{model}             loads seen since the state file was made
@@ -115,20 +115,34 @@ def label(value):
     return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
+def read_routers(args):
+    """({model: status} of the routers that answered, 1 when all of them did). A model two routers list counts with the status in which it
+    is not unloaded."""
+    statuses, router_up = {}, 1
+    for url in args.router_url or ["http://127.0.0.1:8080"]:
+        try:
+            found = parse_models(get(url.rstrip("/") + "/models", args.router_key_file, args.timeout), args.model_prefix)
+        except Exception as error:  # noqa: BLE001 - a broken target must still produce a file that says so
+            print(f"router {url} not read: {type(error).__name__}", file=sys.stderr)
+            router_up = 0
+            continue
+        for model, status in found.items():
+            if statuses.get(model, "unloaded") == "unloaded":
+                statuses[model] = status
+    return statuses, router_up
+
+
 def build(args, now):
     out = []
-    try:
-        statuses = parse_models(get(args.router_url.rstrip("/") + "/models", args.router_key_file, args.timeout), args.model_prefix)
-        router_up = 1
-    except Exception as error:  # noqa: BLE001 - a broken target must still produce a file that says so
-        print(f"router not read: {type(error).__name__}", file=sys.stderr)
-        statuses, router_up = {}, 0
-    state = load_state(args.state_file)
-    if router_up:
-        state = update_state(state, statuses, now)
-        write_atomically(args.state_file, json.dumps(state), 0o600)
-    out += ["# HELP qodo_router_up 1 when the model router answered GET /models.", "# TYPE qodo_router_up gauge", f"qodo_router_up {router_up}"]
-    if router_up:
+    statuses, router_up = read_routers(args)
+    state = {}
+    if statuses:
+        previous = load_state(args.state_file)
+        state = update_state(previous, statuses, now)
+        # A router that did not answer: its models are not reported, but their counters are kept for when it answers again.
+        write_atomically(args.state_file, json.dumps(state if router_up else {**previous, **state}), 0o600)
+    out += ["# HELP qodo_router_up 1 when every model router answered GET /models.", "# TYPE qodo_router_up gauge", f"qodo_router_up {router_up}"]
+    if statuses:
         out += ["# HELP qodo_model_loaded 1 while the model is loaded in the GPU.", "# TYPE qodo_model_loaded gauge"]
         out += [f'qodo_model_loaded{{model="{label(m)}"}} {1 if s["status"] == "loaded" else 0}' for m, s in sorted(state.items())]
         out += ["# HELP qodo_model_status 1 for the current status of the model as the router names it.", "# TYPE qodo_model_status gauge"]
@@ -166,7 +180,7 @@ def write_atomically(path, text, mode=0o644):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--router-url", default="http://127.0.0.1:8080")
+    parser.add_argument("--router-url", action="append", help="a model router; repeat it for several (default: http://127.0.0.1:8080)")
     parser.add_argument("--router-key-file", default="")
     parser.add_argument("--model-prefix", default="qodo-")
     parser.add_argument("--dispatcher-url", default="http://127.0.0.1:8092")
