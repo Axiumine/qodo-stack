@@ -31,6 +31,7 @@ Video: [Self-hosted AI code review: PR-Agent on your own GPU](https://youtu.be/_
 | `benchmark/` | how the two models were chosen: test sets, scripts, results (`benchmark/README.md`; licences of third-party code in `benchmark/ATTRIBUTION.md`) |
 | `rollout/lan/` | the network side: the nginx endpoint in front of the dispatcher (`endpoint.sh`) |
 | `docs/settings.md` | the settings file: what to do when the GPU has too little free memory (wait, fail, CPU offload, maximum wait) |
+| `docs/second-check.md` | optional: a second model tries to disprove each review comment before the review is posted |
 | `docs/repository-in-path.md` | the repository and pull request in the model address (fair share between repositories) |
 | `docs/runners.md` | the runners that take the review jobs: labels, groups, hardening |
 | `docs/review-comments.md` | who writes the review comments, where the text comes from, what is skipped, your own GitHub App |
@@ -71,6 +72,7 @@ sudo bash rollout/smoke-test.sh endpoint
 | Models: usage and results | requests, failures, backup share, tokens, time at the model, wait, speed, problems (model errors, pull request too big for the context, dropped, rejected), queue, all split by main and backup | Qodo's dispatcher, `qodo_dispatcher_*` |
 | Time per pull request | average run time, review jobs waiting for a runner now, first model, loading and unloading, second model, reviews that needed the backup; one stacked bar per review; a table of the reviews waiting and running now; a table of the latest reviews with the models and what was loaded at the start and at the end; load times and load events | PostgreSQL, `qodo.github_runs`, `qodo.reviews` and `qodo.model_events` (the last two written by `collector/qodo_recorder.py` from the rows of the receiver, `qodo.github_runs`) |
 | Model loading | which model is loaded, loads of each, share of the time the GPU is held, time since the last change | model router, `qodo_model_*` |
+| Second check | share of reviews checked, comments removed, seconds added, failures (`docs/second-check.md`) | Qodo's dispatcher, `qodo_dispatcher_second_check_*` |
 | GPU | memory, utilisation, power, temperature | DCGM exporter |
 
 A review makes one request to the main model, or two when the main model fails and PR-Agent falls back to the backup.
