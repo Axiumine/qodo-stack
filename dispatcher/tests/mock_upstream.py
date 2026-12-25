@@ -10,6 +10,8 @@ POST /v1/chat/completions and /v1/completions take the last message as "<tag> [o
                usage_chunk (stream: timings + usage in a final chunk of its own, as with stream_options.include_usage), details (usage only,
                with prompt_tokens_details.cached_tokens), nousage (neither), nan / huge / types / negative (hostile values), none (default:
                `usage` only). `mock.timings` sets the default of every request.
+With `models` set ({id: status}) it is a router: /v1/models lists them, a completion loads its model and POST /models/unload unloads one
+(`unload_mode` ok, error: HTTP 500, stuck: says yes and keeps it; `unload_delay` seconds until the status changes); `unloads` records them.
 It records the order of the requests, the maximum number of requests processed at the same time, and the tags of
 requests whose caller hung up (aborted). GET /health, /v1/models, /props and /slots answer immediately.
 """
@@ -66,6 +68,10 @@ class MockUpstream:
         self.health_status = 200
         self.model_status = None  # None: /v1/models has no status (a plain llama-server); "loaded" or "unloaded": like the router
         self.timings = None       # default of [timings=...]
+        self.models = None        # router mode: {model id: status}
+        self.unload_mode = "ok"
+        self.unload_delay = 0.0
+        self.unloads = []         # dicts: model, t, busy (requests running here when asked)
         self.server = None
 
     async def start(self):
@@ -92,6 +98,8 @@ class MockUpstream:
             path = target.split("?")[0]
             if method == "GET":
                 await self._get(writer, path)
+            elif method == "POST" and path == "/models/unload" and self.models is not None:
+                await self._unload(writer, headers, json.loads(body))
             elif method == "POST" and path in ("/v1/chat/completions", "/v1/completions"):
                 if headers.get("authorization") != "Bearer " + self.key:
                     self.bad_auth += 1
@@ -113,10 +121,30 @@ class MockUpstream:
         writer.write(f"HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {len(data)}\r\nConnection: close\r\n\r\n".encode() + data)
         await writer.drain()
 
+    async def _unload(self, writer, headers, req):
+        name = req.get("model")
+        if headers.get("authorization") != "Bearer " + self.key:
+            self.bad_auth += 1
+            return await self._reply(writer, 401, {"error": {"message": "invalid key", "code": 401}})
+        self.unloads.append({"model": name, "t": time.monotonic(), "busy": self.cur})
+        if self.unload_mode == "error":
+            return await self._reply(writer, 500, {"error": {"message": "mock error", "code": 500}})
+        if self.models.get(name) not in ("loaded", "loading", "sleeping"):
+            return await self._reply(writer, 400, {"error": {"message": "model is not running", "code": 400}})
+        if self.unload_mode == "ok":
+            if self.unload_delay:
+                asyncio.get_running_loop().call_later(self.unload_delay, self.models.__setitem__, name, "unloaded")
+            else:
+                self.models[name] = "unloaded"
+        await self._reply(writer, 200, {"success": True})
+
     async def _get(self, writer, path):
         if path == "/health":
             await self._reply(writer, self.health_status, {"status": "ok"} if self.health_status == 200 else {"error": {"message": "Loading model", "code": 503}})
         elif path == "/v1/models":
+            if self.models is not None:
+                data = [{"id": k, "object": "model", "status": {"value": v}} for k, v in self.models.items()]
+                return await self._reply(writer, 200, {"object": "list", "data": data})
             entry = {"id": self.name, "object": "model"}
             if self.model_status is not None:
                 entry["status"] = {"value": self.model_status}
@@ -175,6 +203,8 @@ class MockUpstream:
                "request": req}
         self.records.append(rec)
         self.starts.append(tag)
+        if self.models is not None and req.get("model") in self.models:
+            self.models[req.get("model")] = "loaded"
         self.cur += 1
         self.max_conc = max(self.max_conc, self.cur)
         watch = asyncio.ensure_future(reader.read(1))          # EOF here = the dispatcher closed the connection
