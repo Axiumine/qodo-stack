@@ -65,6 +65,16 @@ class SeveralUnits(unittest.TestCase):
         s = gpu_probe.sample([self.MAIN, "stopped.service"], 0, read_cgroup=self.CGROUPS.__getitem__, smi=self.smi)
         self.assertEqual(s["units"]["stopped.service"], 0)
 
+    def test_memory_let_go_during_the_look_is_never_counted_twice(self):
+        held = {"mib": 9600}
+
+        def smi(*args, gpu):                              # the engine unloads right after the first of the two commands
+            now, held["mib"] = held["mib"], 0
+            return f"24467, {24467 - now}\n" if "--query-gpu=memory.total,memory.free" in args else f"10, {now}\n"
+        s = gpu_probe.sample(self.MAIN, 0, read_cgroup=lambda pid: CG_ROUTER, smi=smi)
+        self.assertLessEqual(s["free_mib"] + s["units"][self.MAIN], s["total_mib"])
+        self.assertEqual((s["free_mib"], s["units"][self.MAIN]), (14867, 0))
+
     def test_the_sample_is_stamped_before_the_look(self):
         looked = []
 

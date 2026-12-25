@@ -70,6 +70,9 @@ class Config(unittest.TestCase):
         q = self.cfg().queues["A"]
         self.assertEqual((q.exclusive_group, q.unit, q.unload_timeout_s), (None, None, 30))
 
+    def test_spaces_around_a_group_do_not_make_another_group(self):
+        self.assertEqual(self.cfg(exclusive_group=" gpu ").queues["A"].exclusive_group, "gpu")
+
     def test_wrong_values_are_refused(self):
         for bad in ({"exclusive_group": ""}, {"exclusive_group": 1}, {"unit": "a/b"}, {"unit": 3}, {"unload_timeout_s": 0},
                     {"unload_timeout_s": None}):

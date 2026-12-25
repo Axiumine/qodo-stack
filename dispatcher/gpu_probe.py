@@ -91,6 +91,7 @@ def sample(units, gpu, read_cgroup=_read_cgroup, smi=_smi):
     units = [units] if isinstance(units, str) else list(units)
     # Stamped before the look, rounded down: a sample stamped after an engine let go of its memory has really seen that.
     taken = math.floor(time.time() * 10) / 10
+    # The free memory first, then who holds what: memory an engine lets go of in between is missing from both, and never counted twice.
     total, free = parse_memory(smi("--query-gpu=memory.total,memory.free", gpu=gpu))
     apps = parse_apps(smi("--query-compute-apps=pid,used_memory", gpu=gpu))
     per_unit = units_mib(apps, units, read_cgroup)
