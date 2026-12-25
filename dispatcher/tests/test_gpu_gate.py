@@ -11,6 +11,7 @@ import unittest
 from helpers import DISP, DispatcherTestCase, build_request, chat_body, http, read_head, text
 
 import gpu_gate
+from config import parse_config
 from gpu_gate import GateError
 
 
@@ -79,6 +80,49 @@ class Decision(unittest.TestCase):
         self.assertEqual(gpu_gate.decide(policy(), None, False, "fail").kind, gpu_gate.UNKNOWN)
 
 
+class Units(unittest.TestCase):
+    """Two engines: only memory that will really be free for the model counts."""
+    MAIN, BACKUP = "qodo-llm.service", "qodo-llm-backup.service"
+
+    def probe(self, taken=100.0, free=2000, main=3000, backup=9000):
+        units = {self.MAIN: main, self.BACKUP: backup}
+        return gpu_gate.Probe(taken, 24000, free, main + backup, units)
+
+    def test_only_the_own_engine_counts(self):
+        self.assertEqual(gpu_gate.room_mib(self.probe(), self.MAIN), 5000)
+        self.assertEqual(gpu_gate.room_mib(self.probe(), self.BACKUP), 11000)
+        self.assertEqual(gpu_gate.room_mib(self.probe(), "other.service"), 2000, "an engine the probe does not measure")
+
+    def test_memory_of_an_engine_that_unloaded_after_the_look_counts(self):
+        self.assertEqual(gpu_gate.room_mib(self.probe(taken=100), self.MAIN, {self.BACKUP: 101.0}), 14000)
+        self.assertEqual(gpu_gate.room_mib(self.probe(taken=102), self.MAIN, {self.BACKUP: 101.0}), 5000,
+                         "a later probe says itself what the engine still holds")
+        self.assertEqual(gpu_gate.room_mib(self.probe(taken=100), self.MAIN, {self.MAIN: 101.0}), 5000, "never counted twice")
+
+    def test_spaces_around_a_configured_unit_do_not_matter(self):
+        queue = {"upstream": "http://127.0.0.1:1", "models": ["a"], "unit": f" {self.MAIN} "}
+        unit = parse_config({"auth": {"key_files": ["/k"]}, "queues": {"A": queue}}).queues["A"].unit
+        self.assertEqual(unit, self.MAIN)
+        self.assertIsNone(parse_config({"auth": {"key_files": ["/k"]}, "queues": {"A": {**queue, "unit": None}}}).queues["A"].unit)
+
+    def test_without_a_configured_unit(self):
+        self.assertEqual(gpu_gate.room_mib(self.probe(), None), 2000, "two engines measured: nothing says which would be freed")
+        one = gpu_gate.Probe(100.0, 24000, 2000, 9000, {self.MAIN: 9000})
+        self.assertEqual(gpu_gate.room_mib(one, None), 11000)
+
+    def test_a_probe_file_without_units_counts_as_before(self):
+        old = gpu_gate.Probe(100.0, 24000, 2000, 9000)
+        self.assertEqual(gpu_gate.room_mib(old, self.BACKUP, {self.MAIN: 101.0}), 11000)
+        self.assertEqual(gpu_gate.room_mib(old, None), 11000)
+
+    def test_a_short_answer_from_a_probe_older_than_an_unload_is_marked(self):
+        p = policy(vram_mib=20000)
+        d = gpu_gate.decide(p, self.probe(taken=100), False, "go", self.MAIN, {self.BACKUP: 101.0})
+        self.assertEqual((d.kind, d.have_mib, d.settling), (gpu_gate.SHORT, 14000, True))
+        self.assertFalse(gpu_gate.decide(p, self.probe(taken=102), False, "go", self.MAIN, {self.BACKUP: 101.0}).settling)
+        self.assertFalse(gpu_gate.decide(p, self.probe(taken=100), False, "go", self.MAIN).settling)
+
+
 class Files(unittest.TestCase):
     def setUp(self):
         import tempfile
@@ -102,6 +146,14 @@ class Files(unittest.TestCase):
         for bad in ("not json", "[]", json.dumps({"time": 995}), json.dumps({"time": 995, "total_mib": 1, "free_mib": -1, "router_mib": 0}),
                     json.dumps({"time": True, "total_mib": 1, "free_mib": 1, "router_mib": 0})):
             self.assertIsNone(gpu_gate.read_probe(self.write("b.json", bad), 15, now), bad)
+
+    def test_probe_file_with_units(self):
+        base = {"time": 995, "total_mib": 24000, "free_mib": 3000, "router_mib": 9000}
+        p = gpu_gate.read_probe(self.write("u.json", dict(base, units={"a.service": 9000, "b.service": 0})), 15, 1000.0)
+        self.assertEqual(p.units, {"a.service": 9000, "b.service": 0})
+        self.assertIsNone(gpu_gate.read_probe(self.write("o.json", base), 15, 1000.0).units, "a probe file of the old probe")
+        for units in ([], "a", {"a.service": -1}, {"a.service": "9"}, {"a.service": True}):
+            self.assertIsNone(gpu_gate.read_probe(self.write("b.json", dict(base, units=units)), 15, 1000.0), units)
 
     def test_model_loaded_shapes(self):
         doc = {"data": [{"id": "a", "status": {"value": "loaded"}}, {"id": "b", "status": {"value": "unloaded"}}, {"id": "c", "status": "loaded"}, {"id": "d"}]}

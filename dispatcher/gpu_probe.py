@@ -4,13 +4,15 @@
 The dispatcher runs in a sandbox without access to the GPU, so something outside it has to look. This is that something: a small loop that
 runs `nvidia-smi` and writes one JSON file (atomically), for example /run/qodo-gpu/vram.json:
 
-    {"time": 1797000000.5, "total_mib": 24467, "free_mib": 11200, "router_mib": 9600}
+    {"time": 1797000000.5, "total_mib": 24467, "free_mib": 11200, "router_mib": 9600,
+     "units": {"qodo-llm.service": 9600, "qodo-llm-backup.service": 0}}
 
-router_mib is the VRAM of the GPU processes that belong to the systemd unit of the router (qodo-llm.service): the router unloads its loaded
-model before it loads another one, so free + router_mib is the room a model can have. If nvidia-smi fails the file is left as it is and
-grows old: the dispatcher then counts the probe as unknown (settings: if_probe_unknown).
+`units` is the VRAM of the GPU processes of each systemd unit named with --unit (one per engine); router_mib is their sum. A router unloads
+its loaded model before it loads another one, so the room of a model is at least free + the VRAM of its own engine; the dispatcher adds the
+VRAM of another engine only when it has had that engine unload (gpu_gate.py). `time` is when the look at the GPU started. If nvidia-smi
+fails the file is left as it is and grows old: the dispatcher then counts the probe as unknown (settings: if_probe_unknown).
 
-    python3 gpu_probe.py --out /run/qodo-gpu/vram.json [--interval 5] [--unit qodo-llm.service] [--gpu 0] [--once]
+    python3 gpu_probe.py --out /run/qodo-gpu/vram.json [--interval 5] [--unit qodo-llm.service]... [--gpu 0] [--once]
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import os
 import subprocess
 import sys
@@ -56,15 +59,22 @@ def in_unit(cgroup_text, unit):
     return False
 
 
-def router_mib(apps, unit, read_cgroup):
-    total = 0
+def units_mib(apps, units, read_cgroup):
+    """{unit: VRAM of its processes}, for every unit asked for (0 when it holds nothing)."""
+    total = {unit: 0 for unit in units}
     for pid, used in apps:
         try:
-            if in_unit(read_cgroup(pid), unit):
-                total += used
+            cgroup = read_cgroup(pid)
         except OSError:
             continue                                   # the process ended between the two commands
+        unit = next((u for u in total if in_unit(cgroup, u)), None)
+        if unit is not None:
+            total[unit] += used
     return total
+
+
+def router_mib(apps, unit, read_cgroup):
+    return units_mib(apps, [unit], read_cgroup)[unit]
 
 
 def _read_cgroup(pid):
@@ -77,10 +87,15 @@ def _smi(*args, gpu):
     return out.stdout
 
 
-def sample(unit, gpu, read_cgroup=_read_cgroup, smi=_smi):
+def sample(units, gpu, read_cgroup=_read_cgroup, smi=_smi):
+    units = [units] if isinstance(units, str) else list(units)
+    # Stamped before the look, rounded down: a sample stamped after an engine let go of its memory has really seen that.
+    taken = math.floor(time.time() * 10) / 10
+    # The free memory first, then who holds what: memory an engine lets go of in between is missing from both, and never counted twice.
     total, free = parse_memory(smi("--query-gpu=memory.total,memory.free", gpu=gpu))
     apps = parse_apps(smi("--query-compute-apps=pid,used_memory", gpu=gpu))
-    return {"time": round(time.time(), 1), "total_mib": total, "free_mib": free, "router_mib": router_mib(apps, unit, read_cgroup)}
+    per_unit = units_mib(apps, units, read_cgroup)
+    return {"time": taken, "total_mib": total, "free_mib": free, "router_mib": sum(per_unit.values()), "units": per_unit}
 
 
 def write_atomic(path, obj):
@@ -92,18 +107,19 @@ def write_atomic(path, obj):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="write the free VRAM and the VRAM of the Qodo router to a JSON file")
+    ap = argparse.ArgumentParser(description="write the free VRAM and the VRAM of the Qodo routers to a JSON file")
     ap.add_argument("--out", required=True)
     ap.add_argument("--interval", type=float, default=5.0)
-    ap.add_argument("--unit", default="qodo-llm.service")
+    ap.add_argument("--unit", action="append", help="systemd unit of an engine; repeat it for several (default: qodo-llm.service)")
     ap.add_argument("--gpu", type=int, default=0)
     ap.add_argument("--once", action="store_true")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s", stream=sys.stderr)
+    units = args.unit or ["qodo-llm.service"]
     failed = False
     while True:
         try:
-            write_atomic(args.out, sample(args.unit, args.gpu))
+            write_atomic(args.out, sample(units, args.gpu))
             if failed:
                 log.info("nvidia-smi answers again")
             failed = False
