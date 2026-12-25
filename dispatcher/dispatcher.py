@@ -35,6 +35,7 @@ from config import Config, ConfigError, load_config
 from httpio import ClientGone, Conn, HttpError, UpstreamError
 from metrics import DECODE_TPS_BUCKETS, PREFILL_TPS_BUCKETS, SERVICE_BUCKETS, TOTAL_BUCKETS, WAIT_BUCKETS, Metrics
 from scheduler import CLASSES, Policy, QueueFull, QueueScheduler
+from second_check_stage import SecondCheckStage
 from upstream import Upstream, read_key_file
 
 log = logging.getLogger("dispatcher")
@@ -203,7 +204,7 @@ class QueueRt:
 
 
 # ---------------------------------------------------------------------- the server
-class Dispatcher:
+class Dispatcher(SecondCheckStage):
     def __init__(self, cfg: Config, audit_sink=None):
         self.cfg = cfg
         self.audit_sink = audit_sink              # tests plug a fake sink in; None = PostgreSQL from cfg.audit
@@ -229,6 +230,7 @@ class Dispatcher:
         self.engine_waiting = collections.Counter()   # queue name -> requests waiting for another queue of the group now
         self.released_at = {}                     # systemd unit -> wall time its engine was seen to have unloaded for another queue
         self.stop_event = asyncio.Event()
+        self._check_warned = None                 # the second-check settings whose wrong model has been logged
 
     # ------------------------------------------------------------------ lifecycle
     async def start(self):
@@ -737,7 +739,7 @@ class Dispatcher:
                               owner=group.path, cancel_fut=loop.create_future(), stage="queued", model=model if model else q.cfg.models[0],
                               enq_wall=wall, deadline_wall=wall + deadline_s, tokens=0, upstream_done=False,
                               wait_s=0.0, status=None, outcome="error", t0=loop.time(), tail=None, sent_status=None, source=req.source,
-                              turn=None, think_budget=None, think_reached=False)
+                              turn=None, think_budget=None, think_reached=False, check=None)
         self.active[rid] = ctx
         conn.start_watch()
         try:
@@ -1071,6 +1073,8 @@ class Dispatcher:
                 retry = "5" if status in (429, 503) else None
             if retry:
                 info["Retry-After"] = retry
+            if status == 200:
+                data = await self._second_check(ctx, body, data)
             await conn.send(status, data, ctype, info)
             if status == 200 and ctx.think_budget is not None and think_budget.reached(data, q.cfg.think_reserve_message):
                 ctx.think_reached = True                        # streamed answers are not looked at: they are passed through
@@ -1112,7 +1116,7 @@ class Dispatcher:
     # ------------------------------------------------------------------ audit rows
     def _audit(self, ctx, event, stage, http_status=None, detail=None):
         """One audit row (metadata only). Never blocks: the logger buffers it."""
-        if not self.audit.enabled:
+        if not self.audit.enabled or getattr(ctx, "quiet", False):
             return
         t = ctx.ticket
         now = asyncio.get_running_loop().time()
