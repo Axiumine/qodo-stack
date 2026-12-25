@@ -66,6 +66,11 @@ def config():
         if isinstance(queue, dict):
             queue["upstream"] = f"http://127.0.0.1:{router}"
             queue["unit"] = "qodo-llm.service"                  # the GPU gate counts what this unit holds
+    reserve = os.environ.get("QODO_REVIEW_THINK_RESERVE", "")
+    if reserve:
+        if not re.fullmatch(r"[1-9][0-9]{0,5}", reserve):
+            raise Missing("render: QODO_REVIEW_THINK_RESERVE must be a number of tokens (empty: no thinking budget)")
+        data["queues"]["REVIEW"]["think_reserve_tokens"] = int(reserve)
     if two_engines():
         for name in ("REVIEW", "BACKUP"):
             data["queues"][name].update(exclusive_group="gpu", unload_timeout_s=30)

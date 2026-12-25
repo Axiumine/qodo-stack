@@ -27,6 +27,7 @@ from types import SimpleNamespace
 
 import engines
 import gpu_gate
+import think_budget
 import timings
 from audit import AuditLogger, NullAudit, PgSink, make_event, make_request_row, prepare_audit
 from config import Config, ConfigError, load_config
@@ -185,6 +186,10 @@ class QueueRt:
                         initial_service_s=cfg.initial_service_s, parallel=cfg.parallel,
                         client_max_queue=cfg.client_max_queue, key_max_queue=cfg.key_max_queue)
         self.sched = QueueScheduler(cfg.name, policy, loop.time, loop.call_later, hook=self._hook)
+        if cfg.think_reserve_tokens:                          # at 0 from the start, so that increase() counts the first one
+            for result in think_budget.RESULTS:
+                app.metrics.touch("dispatcher_think_budget_total", queue=cfg.name, result=result)
+            app.metrics.touch("dispatcher_think_budget_reached_total", queue=cfg.name)
 
     def _hook(self, event, **kw):
         m = self.app.metrics
@@ -731,7 +736,7 @@ class Dispatcher:
                               owner=group.path, cancel_fut=loop.create_future(), stage="queued", model=model if model else q.cfg.models[0],
                               enq_wall=wall, deadline_wall=wall + deadline_s, tokens=0, upstream_done=False,
                               wait_s=0.0, status=None, outcome="error", t0=loop.time(), tail=None, sent_status=None, source=req.source,
-                              turn=None)
+                              turn=None, think_budget=None, think_reached=False)
         self.active[rid] = ctx
         conn.start_watch()
         try:
@@ -1017,6 +1022,9 @@ class Dispatcher:
     async def _proxy(self, conn, ctx, body):
         q = ctx.q
         info = {"X-Dispatcher-Queue": q.name, "X-Dispatcher-Priority": ctx.cls, "X-Dispatcher-Wait-Ms": int(ctx.wait_s * 1000)}
+        if q.cfg.think_reserve_tokens and ctx.path == "/v1/chat/completions":
+            body, result, ctx.think_budget = await think_budget.apply(q.upstream, body, q.cfg.think_reserve_tokens, q.cfg.think_reserve_message)
+            self.metrics.inc("dispatcher_think_budget_total", queue=q.name, result=result)
         try:
             async with asyncio.timeout(q.cfg.upstream_timeout_s):
                 resp = await q.upstream.client.request("POST", ctx.path, body)
@@ -1063,6 +1071,9 @@ class Dispatcher:
             if retry:
                 info["Retry-After"] = retry
             await conn.send(status, data, ctype, info)
+            if status == 200 and ctx.think_budget is not None and think_budget.reached(data, q.cfg.think_reserve_message):
+                ctx.think_reached = True                        # streamed answers are not looked at: they are passed through
+                self.metrics.inc("dispatcher_think_budget_reached_total", queue=q.name)
             return "upstream_error" if status >= 500 else "served"
         except ClientGone:
             raise
@@ -1139,9 +1150,10 @@ class Dispatcher:
             self._log_request(ctx, service_s, numbers)
         except Exception:
             log.exception("request log row failed")
-        log.info("queue=%s client=%s source=%s prio=%d wait=%.3fs service=%s status=%s outcome=%s stream=%d%s",
+        budget = "" if ctx.think_budget is None else f" think_budget={ctx.think_budget}{' reached' if ctx.think_reached else ''}"
+        log.info("queue=%s client=%s source=%s prio=%d wait=%.3fs service=%s status=%s outcome=%s stream=%d%s%s",
                  q.name, ctx.cid, ctx.source or "-", ctx.cls, ctx.wait_s, f"{service_s:.3f}s" if service_s is not None else "-",
-                 ctx.status or "-", outcome, ctx.stream, self._speed_text(numbers))
+                 ctx.status or "-", outcome, ctx.stream, self._speed_text(numbers), budget)
 
     def _speed(self, ctx):
         """Token counts and speeds of a finished answer: read from the end of the answer (timings.py, numbers only), counted in the metrics.

@@ -47,6 +47,8 @@ class QueueCfg:
     unit: str | None = None          # systemd unit of this queue's engine, as gpu_probe.py measures it (--unit), for the GPU gate
     exclusive_group: str | None = None   # queues of one group never run at once: the GPU cannot hold their models together (engines.py)
     unload_timeout_s: float = 30     # how long a request of another queue of the group waits for this engine to unload
+    think_reserve_tokens: int | None = None    # give each chat request a thinking budget that leaves this much for the answer (think_budget.py)
+    think_reserve_message: str = ""            # what the engine writes into the thinking when the budget is used up
 
 
 @dataclass
@@ -162,7 +164,7 @@ def _str(d, key, default, where, allow_empty=True):
 def _queue(name, d, where):
     _keys(d, {"upstream", "upstream_key_file", "upstream_model", "models", "max_queue", "class_max_queue", "upstream_timeout_s",
               "connect_timeout_s", "initial_service_s", "yaml_repair", "client_max_queue", "key_max_queue", "max_tokens", "parallel",
-              "unit", "exclusive_group", "unload_timeout_s"}, where)
+              "unit", "exclusive_group", "unload_timeout_s", "think_reserve_tokens", "think_reserve_message"}, where)
     url = urlsplit(_str(d, "upstream", None, where, allow_empty=False) if "upstream" in d else "")
     if url.scheme != "http" or not url.hostname or url.port is None or url.path not in ("", "/") or url.query or url.username or url.password:
         raise ConfigError(f"{where}.upstream must look like http://127.0.0.1:8080 (http, host, port, no path)")
@@ -197,6 +199,12 @@ def _queue(name, d, where):
     if group is not None and (not isinstance(group, str) or not group.strip() or len(group) > 64):
         raise ConfigError(f"{where}.exclusive_group must be a name of at most 64 characters or null")
     group = group and group.strip()
+    reserve = None
+    if d.get("think_reserve_tokens") is not None:
+        reserve = _num(d, "think_reserve_tokens", None, 1, 1 << 20, where, integer=True)
+    message = _str(d, "think_reserve_message", "", where)
+    if len(message) > 500:
+        raise ConfigError(f"{where}.think_reserve_message must be at most 500 characters")
     return QueueCfg(
         name=name, host=url.hostname, port=url.port, key_file=_path(d, "upstream_key_file", "", where),
         upstream_model=um, models=list(models),
@@ -208,7 +216,8 @@ def _queue(name, d, where):
         key_max_queue=_num(d, "key_max_queue", 150, 1, 100000, where, integer=True),
         max_tokens=_num(d, "max_tokens", 4096, 1, 1 << 20, where, integer=True),
         parallel=_num(d, "parallel", 1, 1, 16, where, integer=True), unit=unit, exclusive_group=group,
-        unload_timeout_s=_num(d, "unload_timeout_s", 30, 0.1, 600, where))
+        unload_timeout_s=_num(d, "unload_timeout_s", 30, 0.1, 600, where),
+        think_reserve_tokens=reserve, think_reserve_message=message)
 
 
 def _gpu(d):

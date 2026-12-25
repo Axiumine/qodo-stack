@@ -85,6 +85,7 @@ check_model_host() {
       [[ $option =~ ^[a-z][a-z0-9-]*=.+$ && $option != model=* ]] || bad "$name as key=value preset lines separated by spaces"
     done
   done
+  [[ -z $QODO_REVIEW_THINK_RESERVE || $QODO_REVIEW_THINK_RESERVE =~ ^[1-9][0-9]{0,5}$ ]] || bad "QODO_REVIEW_THINK_RESERVE as a number of tokens, or empty"
   for name in LLAMA_DIR MODELS_DIR QODO_REVIEW_LLAMA_DIR; do
     case "${!name:-}" in /home/*|/root/*) bad "$name outside /home: the services cannot see home folders" ;; esac
   done

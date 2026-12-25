@@ -81,6 +81,25 @@ class Render(RenderCase):
         self.assertEqual(self.read(out, "vhost.conf").count("127.0.0.1:18092"), 6)
         self.assertIn('url: "192.0.2.10:6432"', self.read(out, "qodo-pg.yaml"))
 
+    def test_the_thinking_budget_is_off_unless_it_is_set(self):
+        def queues():
+            done, out = self.render("config")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            return json.loads(self.read(out, "config.json"))["queues"]
+        self.assertNotIn("think_reserve_tokens", queues()["REVIEW"])
+        self.set("QODO_REVIEW_THINK_RESERVE", "2048")
+        got = queues()
+        self.assertEqual(got["REVIEW"]["think_reserve_tokens"], 2048)
+        self.assertTrue(got["REVIEW"]["think_reserve_message"].strip())
+        self.assertNotIn("think_reserve_tokens", got["BACKUP"])
+
+    def test_a_thinking_reserve_that_is_no_number_is_refused(self):
+        for value in ("0", "-1", "2k", "2048.0"):
+            self.set("QODO_REVIEW_THINK_RESERVE", value)
+            done, _ = self.render("config")
+            self.assertNotEqual(done.returncode, 0, value)
+            self.assertIn("QODO_REVIEW_THINK_RESERVE", done.stderr, value)
+
     def test_hidden_paths_reach_both_units(self):
         self.set("QODO_HIDE_PATHS", "/media/disk /etc/ssl/own/")
         done, out = self.render("llm-unit", "dispatcher-unit")

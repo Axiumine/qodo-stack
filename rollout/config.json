@@ -21,6 +21,8 @@
       "models": [
         "qodo-review"
       ],
+      "_think": "What the model reads when its thinking budget is used up. The budget itself is off unless site.env sets QODO_REVIEW_THINK_RESERVE (docs/thinking-budget.md).",
+      "think_reserve_message": "\n\nI have used my thinking budget. I stop the analysis here and write the final answer now, in exactly the requested format, with the issues I have found so far.\n",
       "max_queue": 100,
       "class_max_queue": {
         "3": 50

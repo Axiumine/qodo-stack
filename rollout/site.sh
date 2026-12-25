@@ -26,6 +26,7 @@ export QODO_REVIEW_LIB_PATH=${QODO_REVIEW_LIB_PATH:-}
 export QODO_REVIEW_ENGINE_MODEL=${QODO_REVIEW_ENGINE_MODEL:-}
 export QODO_REVIEW_OPTIONS=${QODO_REVIEW_OPTIONS:-}
 export QODO_REVIEW_ENGINE_OPTIONS=${QODO_REVIEW_ENGINE_OPTIONS:-}
+export QODO_REVIEW_THINK_RESERVE=${QODO_REVIEW_THINK_RESERVE:-}
 export QODO_BACKUP_ROUTER_PORT=${QODO_BACKUP_ROUTER_PORT:-8083}
 # `setup-qodo.sh --single-engine` leaves a mark: until `--two-engines`, every script keeps to one router, whatever QODO_REVIEW_LLAMA_DIR says.
 export QODO_LAYOUT_MARK=${QODO_LAYOUT_MARK:-/etc/qodo-llm/single-engine}
