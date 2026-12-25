@@ -7,7 +7,7 @@ import unittest
 import uuid
 
 from helpers import FakeSink
-from test_second_check import GONE, GONE2, KEPT, Case
+from test_second_check import GONE, GONE2, KEPT, Case, item
 
 from audit import CHECK_COLUMNS, INSERT_SQL, REQUEST_CHECK_SQL, REQUEST_COLUMNS, REQUEST_SQL, PgSink, make_request_row
 
@@ -46,6 +46,14 @@ class Records(Case):
         self.assertLessEqual(row["second_check_ms"], row["ran_ms"] + 1)
         self.assertNotIn("Text 1", json.dumps(self.sink.requests) + str(m), "never the text of a comment")
         PgSink.statement(row)
+
+    async def test_a_comment_without_a_verdict_counts_as_neither_kept_nor_removed(self):
+        await self.recorded(GONE, KEPT, item(3, "no verdict here"))
+        await self.review(client="part")
+        row, m = await self.row("part"), await self.metrics()
+        self.assertEqual((row["comments_before"], row["comments_kept"], row["comments_removed"]), (3, 1, 1))
+        for verdict in ("kept", "removed", "unchecked"):
+            self.assertEqual(m[series("dispatcher_second_check_comments_total", mode="on", verdict=verdict)], 1, verdict)
 
     async def test_a_skipped_check_takes_no_time_and_other_requests_have_no_columns(self):
         await self.recorded(mode="measure")

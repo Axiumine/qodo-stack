@@ -130,7 +130,8 @@ GRANT SELECT ON dispatcher.request_log TO llm_dispatcher_read;
 --   second_check_mode     measure or on
 --   second_check_result   ran, skipped (no comment) or failed; second_check_reason says why it was not run
 --   second_check_ms       time the check added (part of ran_ms)
---   comments_before / comments_kept / comments_removed   removed = disproved (in mode measure they are not taken out)
+--   comments_before / comments_kept / comments_removed   removed = disproved (in mode measure they are not taken out); kept = the
+--                         checker agreed; the rest of comments_before got no verdict, and stays in the review too
 --   checker_prompt_tokens / checker_completion_tokens    read and written by the checker
 -- ---------------------------------------------------------------------------------------------------------------------------
 ALTER TABLE dispatcher.request_log

@@ -50,7 +50,7 @@ class Outcome:
         """The columns of the request log (audit.CHECK_COLUMNS)."""
         return {"second_check_mode": self.mode, "second_check_result": self.result, "second_check_reason": self.reason or None,
                 "second_check_ms": int(self.seconds * 1000), "comments_before": self.comments,
-                "comments_kept": self.comments - self.removed, "comments_removed": self.removed,
+                "comments_kept": self.comments - self.removed - self.unchecked, "comments_removed": self.removed,
                 "checker_prompt_tokens": self.prompt_tokens, "checker_completion_tokens": self.completion_tokens}
 
 
