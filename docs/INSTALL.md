@@ -180,6 +180,10 @@ panels.
 
    Timings and the PR-Agent version are organisation variables: `PR_AGENT_AI_TIMEOUT` (seconds for one model request, default 600),
    `PR_AGENT_JOB_TIMEOUT_MINUTES` (default 360, GitHub's limit) and `PR_AGENT_VERSION` (default 0.51.0).
+
+   A new commit cancels the review of the commit before it, waiting or running. A diff that has not changed since its last finished
+   review (a rebase, a review request on the same commit) is not reviewed again; `PR_AGENT_SKIP_UNCHANGED` set to `false` turns that
+   off. A `/review` comment always runs.
 2. **Runner** with the label `pr-agent` (`QODO_RUNNER_LABEL`; another label: also set the variable `PR_AGENT_RUNNER_LABEL`), in a runner group of
    its own (`QODO_RUNNER_GROUP`), restricted to your reusable workflow. Read `docs/runners.md`. **Do not let public repositories use a self-hosted runner group** unless you know GitHub's rules for fork pull
    requests: a fork can change the workflow that runs on your machine.

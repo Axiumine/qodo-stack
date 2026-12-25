@@ -78,6 +78,16 @@ def model_names(expr):
     return f'label_replace(label_replace({expr}, "model", "main", "queue", "REVIEW"), "model", "backup", "queue", "BACKUP")'
 
 
+def percentile(q, histogram, by="queue", selector=""):
+    """The q-quantile over the last WINDOW of the single values a histogram observed, from its _sum and _count and not from its buckets, whose
+    steps are too wide (or end too low) for the real values. Every 15 s, what the sum grew by over what the count grew by is the value observed
+    in those 15 s; two or more in the same 15 s count once, with their average."""
+    def grown(suffix):
+        counter = f"{histogram}_{suffix}{selector}"
+        return f"(sum by ({by}) ({counter}) - sum by ({by}) ({counter} offset 15s))"
+    return f"quantile_over_time({q}, ({grown('sum')} / ({grown('count')} > 0))[{WINDOW}:15s])"
+
+
 def stat(title, expr, unit=None, description="", thresholds=None, mappings=None, width=4, decimals=None):
     steps = thresholds or [{"color": "blue", "value": None}]
     defaults = {"thresholds": {"mode": "absolute", "steps": steps}, "color": {"mode": "thresholds"}}
@@ -101,6 +111,7 @@ UP = [{"type": "value", "options": {"0": {"text": "DOWN", "color": "red"}, "1": 
 GOOD_BAD = [{"color": "green", "value": None}, {"color": "red", "value": 1}]
 RANGE = "$__range"
 RATE = "$__rate_interval"
+WINDOW = "1h"              # of percentile(): requests come one every few minutes, so $__rate_interval holds one or none
 GH = "qodo_github_review_runs_total"
 CLIENT = "qodo_dispatcher_client_requests_total"
 LAST_REQUEST = "qodo_dispatcher_client_last_request_timestamp_seconds"
@@ -158,11 +169,12 @@ def build():
     panels[-1]["fieldConfig"]["overrides"] = [{"matcher": {"id": "byName", "options": "last request"}, "properties": [{"id": "unit", "value": "dateTimeAsLocal"}]},
                                               {"matcher": {"id": "byName", "options": "age"}, "properties": [{"id": "unit", "value": "s"}, {"id": "decimals", "value": 0}]}]
     series("Wait for a runner (label pr-agent)", [
-        prom(f"histogram_quantile(0.5, sum by (le) (rate(qodo_github_job_queue_wait_seconds_bucket{{{REVIEW_LABEL}}}[{RATE}])))", "median"),
-        prom(f"histogram_quantile(0.95, sum by (le) (rate(qodo_github_job_queue_wait_seconds_bucket{{{REVIEW_LABEL}}}[{RATE}])))", "95th percentile", ref="B"),
+        prom(percentile(0.5, "qodo_github_job_queue_wait_seconds", "label", f"{{{REVIEW_LABEL}}}"), "median"),
+        prom(percentile(0.95, "qodo_github_job_queue_wait_seconds", "label", f"{{{REVIEW_LABEL}}}"), "95th percentile", ref="B"),
         prom(f"max(qodo_github_oldest_queued_seconds{{{REVIEW_LABEL}}})", "oldest job waiting now", ref="C")], "s",
         "Time from the creation of a review job to its start on a runner (the webhook's workflow_job events), and the age of the job that has waited longest now. "
-        "Empty while no review job has started in the interval.", width=12)
+        "Median and 95th percentile of the jobs that started in the last hour (jobs that start in the same 15 seconds count as one, with their average); "
+        "empty when none did.", width=12)
     series("Jobs waiting and running, by runner label", [
         prom("sum by (label) (qodo_github_jobs_queued)", "{{label}} waiting"),
         prom("sum by (label) (qodo_github_jobs_in_progress)", "{{label}} running", ref="B")], "short",
@@ -243,15 +255,16 @@ def build():
         prom(f"sum by (model) ({model_names(f'sum by (queue) (increase(qodo_dispatcher_prompt_tokens_total[{RATE}]))')})", "{{model}} prompt"),
         prom(f"sum by (model) ({model_names(f'sum by (queue) (increase(qodo_dispatcher_completion_tokens_total[{RATE}]))')})", "{{model}} answer and thinking", ref="B")], "short", stacked=True)
     series("Time at the model, median and 95th percentile", [
-        prom(model_names(f"histogram_quantile(0.5, sum by (le, queue) (rate(qodo_dispatcher_service_seconds_bucket[{RATE}])))"), "{{model}} median"),
-        prom(model_names(f"histogram_quantile(0.95, sum by (le, queue) (rate(qodo_dispatcher_service_seconds_bucket[{RATE}])))"), "{{model}} 95th", ref="B")], "s",
-        "Time the model needed for one request, without the queue wait. The longest bucket is 10 minutes.")
+        prom(model_names(percentile(0.5, "qodo_dispatcher_service_seconds")), "{{model}} median"),
+        prom(model_names(percentile(0.95, "qodo_dispatcher_service_seconds")), "{{model}} 95th", ref="B")], "s",
+        "Time the model needed for one request, without the queue wait: median and 95th percentile of the requests of the last hour.")
     series("Wait in the queue, 95th percentile", [
-        prom(model_names(f"histogram_quantile(0.95, sum by (le, queue) (rate(qodo_dispatcher_queue_wait_seconds_bucket[{RATE}])))"), "{{model}}")], "s",
-        "Includes the time of loading a model when the previous request used the other one.")
+        prom(model_names(percentile(0.95, "qodo_dispatcher_queue_wait_seconds")), "{{model}}")], "s",
+        "Over the requests of the last hour. Includes the time of loading a model when the previous request used the other one.")
     series("Generation and prompt speed, median", [
-        prom(model_names(f"histogram_quantile(0.5, sum by (le, queue) (rate(qodo_dispatcher_decode_tokens_per_second_bucket[{RATE}])))"), "{{model}} generation"),
-        prom(model_names(f"histogram_quantile(0.5, sum by (le, queue) (rate(qodo_dispatcher_prefill_tokens_per_second_bucket[{RATE}])))"), "{{model}} prompt", ref="B")], "tok/s")
+        prom(model_names(percentile(0.5, "qodo_dispatcher_decode_tokens_per_second")), "{{model}} generation"),
+        prom(model_names(percentile(0.5, "qodo_dispatcher_prefill_tokens_per_second")), "{{model}} prompt", ref="B")], "tok/s",
+        "Tokens per second of one request: the median of the requests of the last hour, so a change shows in full within an hour. Empty after an hour without requests.")
     # floor: increase() scales up to the whole window (one event reads 1.05); it never reads less than what happened.
     series("Problems", [
         prom(f'floor(sum by (queue, kind) (increase(qodo_dispatcher_upstream_errors_total[{RATE}]))) > 0', "{{queue}} model error: {{kind}}"),
