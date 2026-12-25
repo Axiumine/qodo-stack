@@ -3609,6 +3609,311 @@
           "mode": "multi"
         }
       }
+    },
+    {
+      "type": "row",
+      "title": "Second check: another model tries to disprove each comment of a review (settings.json, second_check)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 124,
+        "w": 24,
+        "h": 1
+      },
+      "id": 60
+    },
+    {
+      "type": "stat",
+      "title": "Reviews checked",
+      "description": "Share of the reviews with a comment that the checker was asked about. The others went out as they were. No data while the check is off.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 125,
+        "w": 8,
+        "h": 4
+      },
+      "id": 61,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "sum(increase(qodo_dispatcher_second_check_total{result=\"ran\"}[$__range])) / sum(increase(qodo_dispatcher_second_check_total{result!=\"skipped\"}[$__range]))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "no data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Comments removed",
+      "description": "Share of the comments of those reviews that the checker disproved. In mode measure they are counted and stay in the review.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 125,
+        "w": 8,
+        "h": 4
+      },
+      "id": 62,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "sum(increase(qodo_dispatcher_second_check_comments_total{verdict=\"removed\"}[$__range])) / sum(increase(qodo_dispatcher_second_check_comments_total[$__range]))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "no data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Checks failed",
+      "description": "Reviews with a comment that were not checked; they went out unchanged. 0 when none failed.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 125,
+        "w": 8,
+        "h": 4
+      },
+      "id": 63,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "sum(increase(qodo_dispatcher_second_check_total{result=\"failed\"}[$__range])) or vector(0)",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "no data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Time added by the second check, median and 95th percentile",
+      "description": "Waiting for the checker, loading it and its answers: over the checks of the last hour. The wait to load the review model again is not in it.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 129,
+        "w": 12,
+        "h": 8
+      },
+      "id": 64,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "quantile_over_time(0.5, ((sum by (mode) (qodo_dispatcher_second_check_seconds_sum) - sum by (mode) (qodo_dispatcher_second_check_seconds_sum offset 15s)) / ((sum by (mode) (qodo_dispatcher_second_check_seconds_count) - sum by (mode) (qodo_dispatcher_second_check_seconds_count offset 15s)) > 0))[1h:15s])",
+          "legendFormat": "median ({{mode}})",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "quantile_over_time(0.95, ((sum by (mode) (qodo_dispatcher_second_check_seconds_sum) - sum by (mode) (qodo_dispatcher_second_check_seconds_sum offset 15s)) / ((sum by (mode) (qodo_dispatcher_second_check_seconds_count) - sum by (mode) (qodo_dispatcher_second_check_seconds_count offset 15s)) > 0))[1h:15s])",
+          "legendFormat": "95th ({{mode}})",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "no data",
+          "custom": {
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Second check failures",
+      "description": "Why a check did not run: busy, no room in the GPU, no time left, no verdict, a review that could not be read. Empty means none failed.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 129,
+        "w": 12,
+        "h": 8
+      },
+      "id": 65,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "floor(sum by (reason) (increase(qodo_dispatcher_second_check_total{result=\"failed\"}[$__rate_interval]))) > 0",
+          "legendFormat": "{{reason}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "no check has failed",
+          "custom": {
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
     }
   ]
 }
