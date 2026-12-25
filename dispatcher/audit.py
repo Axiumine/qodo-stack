@@ -55,6 +55,12 @@ OUTCOMES = ("served", "error", "dropped")
 REQUEST_COLUMNS = ("ts", "request_id", "client_id", "queue", "model", "priority", "stream", "outcome", "http_status", "enqueued_at", "waited_ms",
                    "ran_ms", "total_ms", "prompt_tokens", "prompt_cached_tokens", "completion_tokens", "prefill_tps", "decode_tps", "prompt_ms",
                    "predicted_ms", "host")
+# Added to request_log for the second check (schema.sql part 5). Only rows of a checked review carry them, so every other row is written
+# as before; while the database does not have them yet, those rows are written without them.
+CHECK_COLUMNS = ("second_check_mode", "second_check_result", "second_check_reason", "second_check_ms", "comments_before", "comments_kept",
+                 "comments_removed", "checker_prompt_tokens", "checker_completion_tokens")
+CHECK_TEXT_COLUMNS = 3               # the first ones are words, the others whole numbers
+CHECK_RETRY_S = 600.0                # how long to do without the columns after the database did not have them
 REQUEST_BUFFER_SHARE = 0.75         # request-log rows are refused when the buffer is this full: the rest is for the audit events
 REQUEST_SPOOL_SHARE = 0.75          # ... and they may use this much of the spool
 MAX_MS_INT = 2_000_000_000          # integer column
@@ -66,6 +72,9 @@ INSERT_SQL = (f"INSERT INTO dispatcher.request_events ({', '.join(COLUMNS)}) VAL
 # Same for dispatcher.request_log: its only unique index (besides the identity primary key) is request_log_once (request_id).
 REQUEST_SQL = (f"INSERT INTO dispatcher.request_log ({', '.join(REQUEST_COLUMNS)}) VALUES ({', '.join(['%s'] * len(REQUEST_COLUMNS))}) "
                "ON CONFLICT DO NOTHING")
+REQUEST_CHECK_SQL = (f"INSERT INTO dispatcher.request_log ({', '.join(REQUEST_COLUMNS + CHECK_COLUMNS)}) "
+                     f"VALUES ({', '.join(['%s'] * len(REQUEST_COLUMNS + CHECK_COLUMNS))}) ON CONFLICT DO NOTHING")
+REQUEST_SQLS = (REQUEST_SQL, REQUEST_CHECK_SQL)
 
 
 def iso(ts):
@@ -91,9 +100,9 @@ def _clamp_ms(v):
 
 
 def make_request_row(request_id, client_id, queue, *, model=None, priority=None, stream=False, outcome="error", http_status=None, enqueued_at=None,
-                     waited_ms=0, ran_ms=None, numbers=None, host=None, now=None):
+                     waited_ms=0, ran_ms=None, numbers=None, host=None, now=None, check=None):
     """One request-log row as a JSON-friendly dict. Numbers and ids only. `numbers` is the result of timings.extract() (or None).
-    `total_ms` is what the caller saw: the wait plus the time at the model."""
+    `total_ms` is what the caller saw: the wait plus the time at the model. `check`: {column of CHECK_COLUMNS: value} of a checked review."""
     n = numbers or {}
 
     def clip(s, k):
@@ -104,6 +113,7 @@ def make_request_row(request_id, client_id, queue, *, model=None, priority=None,
     waited = _clamp_ms(waited_ms) or 0
     ran = _clamp_ms(ran_ms)
     return {
+        **{k: (check or {}).get(k) for k in CHECK_COLUMNS if check},
         "kind": REQUEST_KIND, "ts": iso(now if now is not None else time.time()), "request_id": str(request_id),
         "client_id": clip(client_id, 200) or "unknown", "queue": queue, "model": clip(model, 200), "priority": priority, "stream": bool(stream),
         "outcome": outcome, "http_status": http_status, "enqueued_at": None if enqueued_at is None else iso(enqueued_at),
@@ -157,6 +167,7 @@ class PgSink:
         # must neither block the audit events in the same batch nor make the whole database look down.
         self._bad_row = (errors.DataError, errors.IntegrityError)
         self._bad_request_row = (errors.DataError, errors.IntegrityError, errors.UndefinedTable, errors.InsufficientPrivilege)
+        self._without_check_until = 0.0            # monotonic: until then request_log is written without the second check's columns
         self.cfg = cfg
         self._password = password
         self._conn = None
@@ -235,10 +246,21 @@ class PgSink:
         return (ts(row["ts"]), uuid.UUID(row["request_id"]), row["client_id"], row["queue"], row.get("model"), priority, row["stream"], row["outcome"],
                 http_status, ts(row["enqueued_at"]), waited, ran, total, prompt, cached, completion, *reals, row["host"])
 
+    @staticmethod
+    def check_params(row):
+        """The second check's values of a request-log row. Raises TypeError for a value that can never be inserted."""
+        values = [row.get(k) for k in CHECK_COLUMNS]
+        for i, v in enumerate(values):
+            if v is not None and (isinstance(v, bool) or not isinstance(v, str if i < CHECK_TEXT_COLUMNS else int)):
+                raise TypeError(f"{CHECK_COLUMNS[i]} has a wrong type")
+        return (*(v if v is None else v[:40] for v in values[:CHECK_TEXT_COLUMNS]), *values[CHECK_TEXT_COLUMNS:])
+
     @classmethod
-    def statement(cls, row):
+    def statement(cls, row, check_columns=True):
         """(SQL, parameters) of one row: an audit event or a request-log row."""
         if is_request_row(row):
+            if check_columns and row.get("second_check_mode") is not None:
+                return REQUEST_CHECK_SQL, cls.request_params(row) + cls.check_params(row)
             return REQUEST_SQL, cls.request_params(row)
         return INSERT_SQL, cls.params(row)
 
@@ -246,9 +268,10 @@ class PgSink:
         """Insert the rows in one transaction. Returns the rows the database refused for good (data or constraint errors); raises on
         anything transient (the logger spools the batch and retries)."""
         stmts, rejected = [], []
+        check_columns = time.monotonic() >= self._without_check_until
         for r in rows:
             try:
-                stmts.append((*self.statement(r), r))
+                stmts.append((*self.statement(r, check_columns), r))
             except (ValueError, KeyError, TypeError):
                 rejected.append(r)
         if not stmts:
@@ -256,7 +279,8 @@ class PgSink:
         groups = {}
         for sql, params, _ in stmts:
             groups.setdefault(sql, []).append(params)
-        has_requests = REQUEST_SQL in groups
+        has_requests = any(sql in groups for sql in REQUEST_SQLS)
+        missing_column = (self._errors.UndefinedColumn,) if REQUEST_CHECK_SQL in groups else ()
         conn = await self._connection()
         try:
             async with conn.transaction():
@@ -264,7 +288,7 @@ class PgSink:
                     for sql, plist in groups.items():
                         await cur.executemany(sql, plist)
             return rejected
-        except self._bad_request_row if has_requests else self._bad_row:
+        except (self._bad_request_row if has_requests else self._bad_row) + missing_column:
             pass                                            # one bad row must not block the others: retry row by row
         except BaseException:
             await self._drop()
@@ -272,14 +296,27 @@ class PgSink:
         try:
             for sql, params, r in stmts:
                 try:
-                    async with conn.transaction():
-                        await conn.execute(sql, params)
-                except self._bad_request_row if sql == REQUEST_SQL else self._bad_row:
+                    try:
+                        async with conn.transaction():
+                            await conn.execute(sql, params)
+                    except missing_column:
+                        if sql != REQUEST_CHECK_SQL:
+                            raise
+                        self._no_check_columns()
+                        async with conn.transaction():
+                            await conn.execute(*self.statement(r, False))
+                except self._bad_request_row if sql in REQUEST_SQLS else self._bad_row:
                     rejected.append(r)
             return rejected
         except BaseException:
             await self._drop()
             raise
+
+    def _no_check_columns(self):
+        if time.monotonic() >= self._without_check_until:
+            log.warning("request_log has no second check columns yet (apply part 5 of schema.sql): rows are written without them; "
+                        "looked at again in %g s", CHECK_RETRY_S)
+        self._without_check_until = time.monotonic() + CHECK_RETRY_S
 
     async def ping(self):
         conn = await self._connection()

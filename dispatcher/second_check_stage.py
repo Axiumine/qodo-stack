@@ -16,6 +16,7 @@ from types import SimpleNamespace
 
 import review_yaml
 import second_check
+from metrics import SERVICE_BUCKETS
 from scheduler import QueueFull
 
 log = logging.getLogger("dispatcher.second_check")
@@ -43,6 +44,14 @@ class Outcome:
     seconds: float = 0.0           # added to the request
     prompt_tokens: int = 0         # read by the checker
     completion_tokens: int = 0     # written by the checker
+    started: bool = False          # the check took time: it got as far as asking for a turn
+
+    def row(self):
+        """The columns of the request log (audit.CHECK_COLUMNS)."""
+        return {"second_check_mode": self.mode, "second_check_result": self.result, "second_check_reason": self.reason or None,
+                "second_check_ms": int(self.seconds * 1000), "comments_before": self.comments,
+                "comments_kept": self.comments - self.removed, "comments_removed": self.removed,
+                "checker_prompt_tokens": self.prompt_tokens, "checker_completion_tokens": self.completion_tokens}
 
 
 class _NoCaller:
@@ -59,6 +68,28 @@ class _NoCaller:
 
 class SecondCheckStage:
     """Part of the Dispatcher: it uses its queues, exclusive groups and GPU gate."""
+
+    def _touch_check_metrics(self):
+        """Every series at 0 from the start, so that increase() counts the first event."""
+        m = self.metrics
+        for mode in ("measure", "on"):
+            for result, reasons in (("ran", ("",)), ("skipped", ("no_comment",)), ("failed", FAILURES)):
+                for reason in reasons:
+                    m.touch("dispatcher_second_check_total", mode=mode, result=result, reason=reason)
+            for verdict in ("kept", "removed", "unchecked"):
+                m.touch("dispatcher_second_check_comments_total", mode=mode, verdict=verdict)
+            for direction in ("prompt", "completion"):
+                m.touch("dispatcher_second_check_tokens_total", mode=mode, direction=direction)
+
+    def _count_check(self, o):
+        m = self.metrics
+        m.inc("dispatcher_second_check_total", mode=o.mode, result=o.result, reason=o.reason)
+        for verdict, n in (("kept", o.comments - o.removed - o.unchecked), ("removed", o.removed), ("unchecked", o.unchecked)):
+            m.inc("dispatcher_second_check_comments_total", n, mode=o.mode, verdict=verdict)
+        m.inc("dispatcher_second_check_tokens_total", o.prompt_tokens, mode=o.mode, direction="prompt")
+        m.inc("dispatcher_second_check_tokens_total", o.completion_tokens, mode=o.mode, direction="completion")
+        if o.started:
+            m.observe("dispatcher_second_check_seconds", o.seconds, SERVICE_BUCKETS, mode=o.mode)
 
     async def _second_check(self, ctx, request, answer):
         """The answer to send for `answer`, the reviewer's complete reply to `request`: the same bytes, unless the check is on and has
@@ -120,6 +151,7 @@ class SecondCheckStage:
             return answer
 
         tally, stage = second_check.Tally(), ["slot"]
+        outcome.started = True
         task = asyncio.ensure_future(self._check_turn(ctx, qname, check.model, change, review.issues[:check.max_comments], tally, stage, budget))
         stop = asyncio.ensure_future(self.stop_event.wait())
         try:

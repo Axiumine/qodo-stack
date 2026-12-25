@@ -46,6 +46,7 @@ psql_admin -d postgres -v dispatcher_verifier="$(verifier "$dispatcher_pw")" -v 
 psql_admin -d postgres -v dbname="$QODO_PG_DB" -f "$here/02-database.sql"
 psql_admin -d "$QODO_PG_DB" -f "$here/03-schema.sql"
 psql_admin -d "$QODO_PG_DB" -f "$here/04-github-runs.sql"
+psql_admin -d "$QODO_PG_DB" -f "$here/05-second-check.sql"
 unset PGPASSWORD
 
 echo "== passwords into root-only files on this host"

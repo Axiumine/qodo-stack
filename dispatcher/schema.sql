@@ -121,3 +121,25 @@ GRANT SELECT ON dispatcher.request_log TO llm_dispatcher_read;
 --   DELETE FROM dispatcher.request_log WHERE ts < now() - interval '90 days';
 -- (for a large backlog delete in slices, for example `... AND id IN (SELECT id FROM dispatcher.request_log WHERE ts < now() - interval '90 days'
 --  ORDER BY id LIMIT 50000)`, and VACUUM afterwards). request_events is separate and has its own retention (see the README).
+
+-- ---------------------------------------------------------------------------------------------------------------------------
+-- Part 5: the second check (docs/second-check.md). Safe on an existing database and safe to run again; connected to llm_dispatcher,
+-- applied by an admin after part 4. The grants of part 4 are on the table and cover new columns. Until it is applied, the dispatcher
+-- writes the rows of checked reviews without these columns. Only rows of a review of the REVIEW queue have them. Numbers and fixed
+-- words only, never the text of a comment.
+--   second_check_mode     measure or on
+--   second_check_result   ran, skipped (no comment) or failed; second_check_reason says why it was not run
+--   second_check_ms       time the check added (part of ran_ms)
+--   comments_before / comments_kept / comments_removed   removed = disproved (in mode measure they are not taken out)
+--   checker_prompt_tokens / checker_completion_tokens    read and written by the checker
+-- ---------------------------------------------------------------------------------------------------------------------------
+ALTER TABLE dispatcher.request_log
+    ADD COLUMN IF NOT EXISTS second_check_mode         text,
+    ADD COLUMN IF NOT EXISTS second_check_result       text,
+    ADD COLUMN IF NOT EXISTS second_check_reason       text,
+    ADD COLUMN IF NOT EXISTS second_check_ms           integer,
+    ADD COLUMN IF NOT EXISTS comments_before           integer,
+    ADD COLUMN IF NOT EXISTS comments_kept             integer,
+    ADD COLUMN IF NOT EXISTS comments_removed          integer,
+    ADD COLUMN IF NOT EXISTS checker_prompt_tokens     integer,
+    ADD COLUMN IF NOT EXISTS checker_completion_tokens integer;
