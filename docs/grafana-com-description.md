@@ -10,6 +10,7 @@ Dashboard of the [Qodo stack](https://github.com/Axiumine/qodo-stack): pull requ
 - Time per review: first model, loading and unloading, second model, queue; the reviews waiting and running now; the latest reviews with a link to each pull request.
 - Models: requests, failures, backup share, tokens, time at the model, speed, problems.
 - Model loading and GPU: which model is loaded, room in GPU memory, utilisation, power, temperature.
+- Second check (optional): reviews checked, comments removed, time added, failures.
 
 ## It needs the Qodo stack
 

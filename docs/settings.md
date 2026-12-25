@@ -4,6 +4,8 @@ One file, `settings.json`, installed as `/etc/qodo-dispatcher/settings.json` by 
 `rollout/settings.example.json`, or `QODO_SETTINGS_FILE` of `rollout/site.env`; an existing file is kept). Settings that are edited in a user interface (the order of the
 repositories in the queue) are planned for PostgreSQL, not for this file.
 
+The same file has the `second_check` block: a second model tries to disprove each review comment (`docs/second-check.md`).
+
 ## The GPU block, per model
 
 The key is the model name (`qodo-review`, `qodo-backup`), on one router or each on its own (`docs/engines.md`).
@@ -20,7 +22,8 @@ The key is the model name (`qodo-review`, `qodo-backup`), on one router or each 
 `gpu.if_probe_unknown` (`go`, `wait` or `fail`, default `go`): what to do when the GPU memory cannot be read (the probe file is missing or older
 than 15 s). `go` lets the request through and the router decides.
 
-Keys that start with `_` are comments. A wrong value stops `dispatcher.py --check-config` (so `setup-qodo.sh`) with the key named.
+Keys that start with `_` are comments. A wrong value in `gpu` stops `dispatcher.py --check-config` (so `setup-qodo.sh`) with the key named
+(a wrong value in `second_check` only turns that check off).
 A file that stops parsing while the dispatcher runs is logged and the last good settings stay.
 
 ## How it works
