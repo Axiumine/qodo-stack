@@ -25,6 +25,7 @@ import time
 import uuid
 from types import SimpleNamespace
 
+import engines
 import gpu_gate
 import timings
 from audit import AuditLogger, NullAudit, PgSink, make_event, make_request_row, prepare_audit
@@ -89,6 +90,7 @@ def scrub_prompts(obj, depth=0):
 
 
 # ---------------------------------------------------------------------- client keys
+SETTLE_NAP_S = 0.5                 # how often the GPU gate looks for a probe taken after an engine unloaded
 GPU_RESULTS = ("not_needed", "room", "room_after_wait", "unknown_go", "short_failed", "unknown_failed", "gave_up", "cancelled", "disconnected", "shutdown")
 
 
@@ -217,6 +219,10 @@ class Dispatcher:
         self.auth_log_skipped = 0
         self.gpu = None                           # GpuGate when the config has a "gpu" block
         self.gpu_waiting = collections.Counter()  # queue name -> requests waiting for room in the GPU now
+        self.groups = {}                          # queue name -> ExclusiveGroup shared with the other queues of its exclusive_group
+        self.engine_waiting = collections.Counter()   # queue name -> requests waiting for another queue of the group now
+        self.released_at = {}                     # systemd unit -> wall time its engine was seen to have unloaded for another queue
+        self.stop_event = asyncio.Event()
 
     # ------------------------------------------------------------------ lifecycle
     async def start(self):
@@ -226,6 +232,8 @@ class Dispatcher:
                 self.queues[name] = QueueRt(qc, self, loop)
             except OSError as e:
                 raise ConfigError(f"cannot read the upstream key file of queue {name}: {e.strerror}") from None
+        by_group = collections.defaultdict(engines.ExclusiveGroup)
+        self.groups = {n: by_group[q.cfg.exclusive_group] for n, q in self.queues.items() if q.cfg.exclusive_group}
         if self.cfg.gpu is not None:
             try:
                 self.gpu = gpu_gate.GpuGate(self.cfg.gpu.settings_file, self.cfg.gpu.probe_file, self.cfg.gpu.probe_max_age_s)
@@ -233,6 +241,10 @@ class Dispatcher:
                 raise ConfigError(f"GPU settings: {e}") from None
         m = self.metrics
         for name in self.queues:
+            if name in self.groups:
+                for result in ("ok", "failed"):
+                    m.touch("dispatcher_engine_unload_total", queue=name, result=result)
+                m.touch("dispatcher_requests_dropped_total", queue=name, reason="unload_failed")
             if self.gpu is not None:
                 for result in GPU_RESULTS:
                     m.touch("dispatcher_gpu_gate_total", queue=name, result=result)
@@ -283,6 +295,7 @@ class Dispatcher:
 
     async def stop(self):
         self.stopping = True
+        self.stop_event.set()
         if self.server is not None:
             self.server.close()
         for p in self.pollers:
@@ -576,6 +589,8 @@ class Dispatcher:
             now_gauges["dispatcher_service_estimate_seconds"].append(((("queue", name),), s.service_estimate()))
             now_gauges["dispatcher_upstream_up"].append(((("queue", name),), 1 if q.upstream.health == "ok" else 0))
         g.update(now_gauges)
+        if self.groups:
+            g["dispatcher_engine_waiting"] = [((("queue", n),), self.engine_waiting[n]) for n in self.queues if n in self.groups]
         if self.gpu is not None:
             g["dispatcher_gpu_waiting"] = [((("queue", n),), self.gpu_waiting[n]) for n in self.queues]
             probe = self.gpu.probe()
@@ -715,7 +730,8 @@ class Dispatcher:
         ctx = SimpleNamespace(q=q, cid=cid, label=label, cls=cls, stream=stream, path=upstream_path, rid=rid, ticket=ticket,
                               owner=group.path, cancel_fut=loop.create_future(), stage="queued", model=model if model else q.cfg.models[0],
                               enq_wall=wall, deadline_wall=wall + deadline_s, tokens=0, upstream_done=False,
-                              wait_s=0.0, status=None, outcome="error", t0=loop.time(), tail=None, sent_status=None, source=req.source)
+                              wait_s=0.0, status=None, outcome="error", t0=loop.time(), tail=None, sent_status=None, source=req.source,
+                              turn=None)
         self.active[rid] = ctx
         conn.start_watch()
         try:
@@ -737,7 +753,9 @@ class Dispatcher:
             else:
                 ctx.wait_s = ticket.wait_s
                 ctx.stage = "running"
-                gate = await self._gpu_gate(conn, ctx)
+                gate = await self._take_engine(conn, ctx)
+                if gate == "go":
+                    gate = await self._gpu_gate(conn, ctx)
                 ctx.outcome = await self._run(conn, ctx, body) if gate == "go" else gate
         except ClientGone:
             conn.close_after = True
@@ -750,6 +768,8 @@ class Dispatcher:
                 ctx.outcome = "dropped:disconnected"
                 self._audit(ctx, "client_disconnected", "queued", detail="caller closed the connection")
         finally:
+            if ctx.turn is not None:
+                self.groups[q.name].leave(ctx.turn)
             self.active.pop(rid, None)
             if chosen:
                 self.recent_ids[rid] = time.monotonic()
@@ -805,6 +825,95 @@ class Dispatcher:
                 task.cancel()
             await asyncio.gather(task, return_exceptions=True)
 
+    # ------------------------------------------------------------------ queues whose models cannot be on the GPU together
+    def _peers(self, q):
+        """The other queues of the exclusive group of queue `q`."""
+        group = self.groups.get(q.name)
+        return [p for n, p in self.queues.items() if n != q.name and group is not None and self.groups.get(n) is group]
+
+    async def _take_engine(self, conn, ctx):
+        """Wait until no request of another queue of the exclusive group runs, then have the engines of those queues unload. "go" when
+        the request may go on to the GPU gate; otherwise the caller has been answered (or is gone) and the outcome is returned. The
+        group is held until the request ends (_h_completion leaves it). Waiting counts against the deadline, like waiting in the queue."""
+        q, m = ctx.q, self.metrics
+        group = self.groups.get(q.name)
+        if group is None:
+            return "go"
+        loop = asyncio.get_running_loop()
+        t0 = loop.time()
+        ctx.turn = group.join(q.name)
+        waited = not ctx.turn.done()
+        self.engine_waiting[q.name] += 1
+        try:
+            if waited:
+                end = await self._wait_or_leave(conn, ctx, ctx.turn, max(0.0, ctx.ticket.deadline_at - loop.time()))
+                if end:
+                    return end
+            for peer in self._peers(q):
+                unload = asyncio.ensure_future(self._unload_peer(q, peer))
+                try:
+                    # Bounded by the peer's unload_timeout_s too.
+                    end = await self._wait_or_leave(conn, ctx, unload, max(0.0, ctx.ticket.deadline_at - loop.time()))
+                finally:
+                    unload.cancel()
+                    await asyncio.gather(unload, return_exceptions=True)
+                if end:
+                    return end
+                ok, asked = unload.result()
+                waited = waited or asked or not ok
+                if not ok:
+                    ctx.sent_status = await self._try_error(conn, 503, f"the model server of queue {peer.name} did not unload: {ctx.model} was not started",
+                                                            {"Retry-After": "30"})
+                    return "dropped:unload_failed"
+            self.released_at.pop(q.cfg.unit, None)                              # this engine loads again
+            return "go"
+        finally:
+            self.engine_waiting[q.name] -= 1
+            if waited:
+                m.observe("dispatcher_engine_wait_seconds", loop.time() - t0, WAIT_BUCKETS, queue=q.name)
+
+    async def _unload_peer(self, q, peer):
+        only = None
+        if peer.cfg.port == q.cfg.port:          # one router serves both (all are on this machine): unload the other queue's models, never ours
+            only = set(peer.cfg.models + [peer.cfg.upstream_model]) - set(q.cfg.models + [q.cfg.upstream_model])
+        ok, asked = await engines.unload_engine(peer.upstream, only, peer.cfg.unload_timeout_s)
+        if not ok:
+            self.metrics.inc("dispatcher_engine_unload_total", queue=peer.name, result="failed")
+            log.warning("queue=%s: the engine of queue %s did not unload: the request is refused", q.name, peer.name)
+        elif asked:
+            if peer.cfg.unit:
+                self.released_at[peer.cfg.unit] = time.time()
+            self.metrics.inc("dispatcher_engine_unload_total", queue=peer.name, result="ok")
+            log.info("queue=%s: the engine of queue %s unloaded", q.name, peer.name)
+        return ok, asked
+
+    async def _wait_or_leave(self, conn, ctx, fut, timeout=None):
+        """Wait for `fut`. None when it is done and the request is still wanted; otherwise the caller is answered (or is gone) and the
+        outcome is returned: cancelled, disconnected, shutdown, or the deadline (timeout) passed."""
+        eof = asyncio.ensure_future(conn.eof.wait())
+        stop = asyncio.ensure_future(self.stop_event.wait())
+        try:
+            await asyncio.wait({fut, eof, stop, ctx.cancel_fut}, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            eof.cancel()
+            stop.cancel()
+        if ctx.cancel_fut.done():
+            status = ctx.sent_status = await self._try_error(conn, 499, "request cancelled by the caller")
+            self._audit(ctx, "cancel_requested", "running", status, "DELETE /v1/requests while waiting for the other model")
+            return "dropped:cancelled"
+        if conn.eof.is_set():
+            conn.close_after = True
+            self._audit(ctx, "client_disconnected", "running", detail="caller closed the connection while waiting for the other model")
+            return "dropped:disconnected"
+        if self.stopping:
+            ctx.sent_status = await self._try_error(conn, 503, "the dispatcher is shutting down", {"Retry-After": "5"})
+            return "dropped:shutdown"
+        if not fut.done():
+            status = ctx.sent_status = await self._try_error(conn, 504, "the deadline passed while waiting for the other model", {"Retry-After": "1"}, "timeout")
+            self._audit(ctx, "deadline_expired", "running", status, "deadline passed while waiting for the other model")
+            return "dropped:deadline"
+        return None
+
     def _router_has_loaded(self, q, model):
         cached = q.upstream.cached("models")
         return cached is not None and gpu_gate.model_loaded(cached[1], model)
@@ -821,9 +930,11 @@ class Dispatcher:
         t0 = loop.time()
         waiting = False
         eof = asyncio.ensure_future(conn.eof.wait())
+        # What the other engines of the exclusive group held and have let go: only that memory of theirs may be counted.
+        released = {p.cfg.unit: self.released_at[p.cfg.unit] for p in self._peers(q) if p.cfg.unit in self.released_at}
         try:
             while True:
-                pol, d = gate.check(model, self._router_has_loaded(q, model), q.cfg.unit)
+                pol, d = gate.check(model, self._router_has_loaded(q, model), q.cfg.unit, released)
                 if pol is None:
                     return "go"
                 if d.kind in (gpu_gate.GO_LOADED, gpu_gate.GO_ROOM, gpu_gate.GO_UNKNOWN):
@@ -839,27 +950,30 @@ class Dispatcher:
                     m.inc("dispatcher_gpu_gate_total", queue=q.name, result="shutdown")
                     ctx.sent_status = await self._try_error(conn, 503, "the dispatcher is shutting down", {"Retry-After": "5"})
                     return "dropped:shutdown"
-                short = d.kind == gpu_gate.SHORT
-                detail = (f"not enough free GPU memory for {model}: it needs {d.need_mib} MiB, {d.have_mib} MiB are free"
-                          if short else f"the GPU memory could not be read, and the settings do not let {model} start without knowing")
-                if pol.when_short == "fail":
-                    m.inc("dispatcher_gpu_gate_total", queue=q.name, result="short_failed" if short else "unknown_failed")
-                    log.warning("queue=%s model=%s: %s; the settings say fail", q.name, model, detail)
-                    ctx.sent_status = await self._try_error(conn, 503, detail, {"Retry-After": "30"})
-                    return "dropped:gpu_short"
-                elapsed = loop.time() - t0
-                if pol.max_wait_s is not None and elapsed >= pol.max_wait_s:
-                    m.inc("dispatcher_gpu_gate_total", queue=q.name, result="gave_up")
-                    m.observe("dispatcher_gpu_wait_seconds", elapsed, WAIT_BUCKETS, queue=q.name)
-                    log.warning("queue=%s model=%s: %s; gave up after %.0f s", q.name, model, detail, elapsed)
-                    ctx.sent_status = await self._try_error(conn, 503, f"{detail}; gave up after {elapsed:.0f} s", {"Retry-After": "60"})
-                    return "dropped:gpu_gave_up"
-                if not waiting:
-                    waiting = True
-                    self.gpu_waiting[q.name] += 1
-                    log.info("queue=%s model=%s: %s; waiting (settings: %s)", q.name, model, detail,
-                             "for ever" if pol.max_wait_s is None else f"at most {pol.max_wait_s:g} s")
-                nap = pol.check_interval_s if pol.max_wait_s is None else min(pol.check_interval_s, max(0.05, pol.max_wait_s - elapsed))
+                if d.settling and loop.time() - t0 < gate.probe_max_age_s:
+                    nap = min(pol.check_interval_s, SETTLE_NAP_S)     # the probe is older than the unload: wait for the next one
+                else:
+                    short = d.kind == gpu_gate.SHORT
+                    detail = (f"not enough free GPU memory for {model}: it needs {d.need_mib} MiB, {d.have_mib} MiB are free"
+                              if short else f"the GPU memory could not be read, and the settings do not let {model} start without knowing")
+                    if pol.when_short == "fail":
+                        m.inc("dispatcher_gpu_gate_total", queue=q.name, result="short_failed" if short else "unknown_failed")
+                        log.warning("queue=%s model=%s: %s; the settings say fail", q.name, model, detail)
+                        ctx.sent_status = await self._try_error(conn, 503, detail, {"Retry-After": "30"})
+                        return "dropped:gpu_short"
+                    elapsed = loop.time() - t0
+                    if pol.max_wait_s is not None and elapsed >= pol.max_wait_s:
+                        m.inc("dispatcher_gpu_gate_total", queue=q.name, result="gave_up")
+                        m.observe("dispatcher_gpu_wait_seconds", elapsed, WAIT_BUCKETS, queue=q.name)
+                        log.warning("queue=%s model=%s: %s; gave up after %.0f s", q.name, model, detail, elapsed)
+                        ctx.sent_status = await self._try_error(conn, 503, f"{detail}; gave up after {elapsed:.0f} s", {"Retry-After": "60"})
+                        return "dropped:gpu_gave_up"
+                    if not waiting:
+                        waiting = True
+                        self.gpu_waiting[q.name] += 1
+                        log.info("queue=%s model=%s: %s; waiting (settings: %s)", q.name, model, detail,
+                                 "for ever" if pol.max_wait_s is None else f"at most {pol.max_wait_s:g} s")
+                    nap = pol.check_interval_s if pol.max_wait_s is None else min(pol.check_interval_s, max(0.05, pol.max_wait_s - elapsed))
                 await asyncio.wait({eof, ctx.cancel_fut}, timeout=nap, return_when=asyncio.FIRST_COMPLETED)
                 if ctx.cancel_fut.done():
                     m.inc("dispatcher_gpu_gate_total", queue=q.name, result="cancelled")

@@ -12,7 +12,7 @@
   },
 
   "queues": {
-    "_comment": "One queue per model: each queue has its own upstream, its own model names and `parallel` requests in flight (default 1; it must equal the engine's -np). The worker has one, LIGHT; add a second block for a second model. The order matters for GET /v1/models: clients without a configured model pick the first one.",
+    "_comment": "One queue per model: each queue has its own upstream, its own model names and `parallel` requests in flight (default 1; it must equal the engine's -np). The worker has one, LIGHT; add a second block for a second model. The order matters for GET /v1/models: clients without a configured model pick the first one. Models that do not fit the GPU together: give their queues the same \"exclusive_group\" (one queue runs at a time, the engines of the others, llama-server routers, are asked to unload first, waiting at most their \"unload_timeout_s\"), and \"unit\" (the systemd unit of the engine, as gpu_probe.py --unit names it) so that the GPU gate counts the right memory.",
     "LIGHT": {
       "upstream": "http://127.0.0.1:8091",
       "upstream_key_file": "${CREDENTIALS_DIRECTORY}/up-light.key",

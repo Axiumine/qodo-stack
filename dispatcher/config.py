@@ -45,6 +45,8 @@ class QueueCfg:
     max_tokens: int = 4096           # answer length a request may ask for; more is clamped (and a missing value is set to it)
     parallel: int = 1                # requests in flight to the model at once; must equal llama-server -np (1 = one at a time)
     unit: str | None = None          # systemd unit of this queue's engine, as gpu_probe.py measures it (--unit), for the GPU gate
+    exclusive_group: str | None = None   # queues of one group never run at once: the GPU cannot hold their models together (engines.py)
+    unload_timeout_s: float = 30     # how long a request of another queue of the group waits for this engine to unload
 
 
 @dataclass
@@ -160,7 +162,7 @@ def _str(d, key, default, where, allow_empty=True):
 def _queue(name, d, where):
     _keys(d, {"upstream", "upstream_key_file", "upstream_model", "models", "max_queue", "class_max_queue", "upstream_timeout_s",
               "connect_timeout_s", "initial_service_s", "yaml_repair", "client_max_queue", "key_max_queue", "max_tokens", "parallel",
-              "unit"}, where)
+              "unit", "exclusive_group", "unload_timeout_s"}, where)
     url = urlsplit(_str(d, "upstream", None, where, allow_empty=False) if "upstream" in d else "")
     if url.scheme != "http" or not url.hostname or url.port is None or url.path not in ("", "/") or url.query or url.username or url.password:
         raise ConfigError(f"{where}.upstream must look like http://127.0.0.1:8080 (http, host, port, no path)")
@@ -191,6 +193,10 @@ def _queue(name, d, where):
     if unit is not None and (not isinstance(unit, str) or not unit.strip() or "/" in unit):
         raise ConfigError(f"{where}.unit must be the name of a systemd unit or null")
     unit = unit and unit.strip()
+    group = d.get("exclusive_group")
+    if group is not None and (not isinstance(group, str) or not group.strip() or len(group) > 64):
+        raise ConfigError(f"{where}.exclusive_group must be a name of at most 64 characters or null")
+    group = group and group.strip()
     return QueueCfg(
         name=name, host=url.hostname, port=url.port, key_file=_path(d, "upstream_key_file", "", where),
         upstream_model=um, models=list(models),
@@ -201,7 +207,8 @@ def _queue(name, d, where):
         client_max_queue=_num(d, "client_max_queue", 32, 1, 100000, where, integer=True),
         key_max_queue=_num(d, "key_max_queue", 150, 1, 100000, where, integer=True),
         max_tokens=_num(d, "max_tokens", 4096, 1, 1 << 20, where, integer=True),
-        parallel=_num(d, "parallel", 1, 1, 16, where, integer=True), unit=unit)
+        parallel=_num(d, "parallel", 1, 1, 16, where, integer=True), unit=unit, exclusive_group=group,
+        unload_timeout_s=_num(d, "unload_timeout_s", 30, 0.1, 600, where))
 
 
 def _gpu(d):
@@ -293,6 +300,12 @@ def parse_config(raw):
             if m in alias:
                 raise ConfigError(f"model name {m!r} is listed in queues {alias[m]} and {name}")
             alias[m] = name
+    for group in sorted({q.exclusive_group for q in queues.values() if q.exclusive_group}):
+        members = [q.name for q in queues.values() if q.exclusive_group == group]
+        if len(members) < 2:
+            log.warning("exclusive_group %r has only the queue %s: it does nothing", group, members[0])
+    if raw.get("gpu") is not None and len({q.port for q in queues.values()}) > 1 and not all(q.unit for q in queues.values()):
+        log.warning("several engines and a queue without \"unit\": the GPU gate counts only the free memory for it")
     default_queue = raw.get("default_queue")
     if default_queue is not None and default_queue not in queues:
         raise ConfigError("default_queue must be one of the configured queues")
