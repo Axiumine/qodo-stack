@@ -10,6 +10,7 @@ Prometheus:
                     (receiver/qodo_webhook_receiver.py, on the monitoring host; no GitHub API call, no token)
 - qodo_dispatcher_*  Qodo's own dispatcher, one queue per model: REVIEW = main model, BACKUP = backup model; also the last request of
                     each repository (client ci:<owner>/<repo>), which is how the table of repositories knows them all
+- qodo_dispatcher_second_check_*   the second check: another model tries to disprove each comment of a review (docs/second-check.md)
 - qodo_dispatcher_gpu_*   the GPU gate: requests waiting for room, waits, the probe (dispatcher/gpu_gate.py)
 - qodo_model_*    which model the router has loaded, and loads and unloads (exporter/qodo_exporter.py)
 - DCGM_*          the GPU (DCGM exporter)
@@ -114,6 +115,8 @@ RATE = "$__rate_interval"
 WINDOW = "1h"              # of percentile(): requests come one every few minutes, so $__rate_interval holds one or none
 GH = "qodo_github_review_runs_total"
 CLIENT = "qodo_dispatcher_client_requests_total"
+CHECK = "qodo_dispatcher_second_check_total"
+CHECK_COMMENTS = "qodo_dispatcher_second_check_comments_total"
 LAST_REQUEST = "qodo_dispatcher_client_last_request_timestamp_seconds"
 ORG = " Every repository of the organisation that sends its events to the webhook receiver; nothing before the receiver was set up."
 REVIEW_LABEL = 'label="pr-agent"'          # the runner label of the review jobs
@@ -320,6 +323,24 @@ def build():
     series("GPU utilisation", [prom('DCGM_FI_DEV_GPU_UTIL{instance=~"$gpu_host"}', "{{instance}}")], "percent")
     series("GPU power and temperature", [prom('DCGM_FI_DEV_POWER_USAGE{instance=~"$gpu_host"}', "watt"),
                                          prom('DCGM_FI_DEV_GPU_TEMP{instance=~"$gpu_host"}', "°C", ref="B")], "short")
+
+    row("Second check: another model tries to disprove each comment of a review (settings.json, second_check)")
+    stat("Reviews checked", f'sum(increase({CHECK}{{result="ran"}}[{RANGE}])) / sum(increase({CHECK}{{result!="skipped"}}[{RANGE}]))', "percentunit",
+         "Share of the reviews with a comment that the checker was asked about. The others went out as they were. No data while the check is off.",
+         width=8)
+    stat("Comments removed", f'sum(increase({CHECK_COMMENTS}{{verdict="removed"}}[{RANGE}])) / sum(increase({CHECK_COMMENTS}[{RANGE}]))', "percentunit",
+         "Share of the comments of those reviews that the checker disproved. In mode measure they are counted and stay in the review.", width=8)
+    stat("Checks failed", f'sum(increase({CHECK}{{result="failed"}}[{RANGE}])) or vector(0)',
+         description="Reviews with a comment that were not checked; they went out unchanged. 0 when none failed.", thresholds=GOOD_BAD, width=8, decimals=0)
+    series("Time added by the second check, median and 95th percentile", [
+        prom(percentile(0.5, "qodo_dispatcher_second_check_seconds", by="mode"), "median ({{mode}})"),
+        prom(percentile(0.95, "qodo_dispatcher_second_check_seconds", by="mode"), "95th ({{mode}})", ref="B")], "s",
+        "Waiting for the checker, loading it and its answers: over the checks of the last hour. The wait to load the review model again is not in it.",
+        width=12)
+    series("Second check failures", [
+        prom(f'floor(sum by (reason) (increase({CHECK}{{result="failed"}}[{RATE}]))) > 0', "{{reason}}")], "short",
+        "Why a check did not run: busy, no room in the GPU, no time left, no verdict, a review that could not be read. Empty means none failed.",
+        width=12, no_value="no check has failed")
 
     return {
         "uid": "qodo-reviews",

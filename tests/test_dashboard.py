@@ -12,8 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "receiver"))
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "dispatcher"))
 import build_dashboard  # noqa: E402
 import check_queries  # noqa: E402
+import metrics as dispatcher_metrics  # noqa: E402
 import qodo_webhook_receiver as receiver  # noqa: E402
 
 DASHBOARD = json.loads((ROOT / "dashboards" / "qodo.json").read_text())
@@ -161,6 +163,28 @@ class DashboardTest(unittest.TestCase):
         self.assertIn("nothing went wrong", panel("Problems")["description"])
         self.assertEqual(panel("Time spent waiting for room")["fieldConfig"]["defaults"]["noValue"], "no request has had to wait yet")
         self.assertEqual(panel("Second model")["fieldConfig"]["defaults"]["noValue"], "none needed yet")
+
+    def test_the_second_check_shows_share_checked_comments_removed_time_added_and_failures(self):
+        checked, = expressions(panel("Reviews checked"))
+        self.assertIn('result="ran"', checked)
+        self.assertIn('result!="skipped"', checked)                     # a review without comments has nothing to check
+        removed, = expressions(panel("Comments removed"))
+        self.assertIn('verdict="removed"', removed)
+        for expr, q in zip(expressions(panel("Time added by the second check, median and 95th percentile")), ("0.5,", "0.95,"), strict=True):
+            self.assertIn(q, expr)
+            self.assertIn("qodo_dispatcher_second_check_seconds_sum offset 15s", expr)
+        for expr in expressions(panel("Checks failed")) + expressions(panel("Second check failures")):
+            self.assertIn('result="failed"', expr)
+
+    def test_every_dispatcher_metric_of_the_dashboard_is_one_the_dispatcher_makes(self):
+        used = set()
+        for p in DASHBOARD["panels"]:
+            for target in p.get("targets", []):
+                used |= set(re.findall(r"qodo_dispatcher_[a-z_]+", target.get("expr", "")))
+        for name in used:
+            family = name.removeprefix("qodo_")
+            stem = re.sub(r"_(bucket|sum|count)$", "", family)
+            self.assertIn(stem if dispatcher_metrics.FAMILIES.get(stem, ("",))[0] == "histogram" else family, dispatcher_metrics.FAMILIES, name)
 
     def test_check_queries_finds_the_metrics_the_dashboard_reads_on_a_receiver(self):
         self.assertEqual(check_queries.github_metrics(), {"qodo_github_review_runs_total", "qodo_github_jobs_queued", "qodo_github_jobs_in_progress",
