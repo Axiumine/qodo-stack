@@ -36,6 +36,10 @@ class Question(unittest.TestCase):
         self.assertIn("lines: 7\n", second_check.question("c", {"start_line": "7", "end_line": "?"}))
         body = json.loads(second_check.request_body("m", "c", ISSUE, 100))
         self.assertEqual((body["model"], body["max_tokens"], body["temperature"], body["cache_prompt"]), ("m", 100, 0.2, True))
+        self.assertEqual(body["reasoning_budget_tokens"], 66, "a third of the tokens stays for the answer")
+        self.assertIn("verdict", body["reasoning_budget_message"])
+        body = json.loads(second_check.request_body("m", "c", ISSUE, second_check.MAX_TOKENS))
+        self.assertEqual((body["max_tokens"], body["reasoning_budget_tokens"]), (6000, 4000), "as measured offline")
         self.assertEqual(body["messages"][0], {"role": "system", "content": second_check.SYSTEM})
 
 

@@ -34,6 +34,7 @@ VERDICT: KEEP or DELETE"""
 OUTPUT_INSTRUCTION = re.compile(r"\n+Response \(should be a valid YAML")
 TEMPERATURE = 0.2
 MAX_TOKENS = 6000                 # thinking included; never above the limit of the checker's queue
+THINK_END = "\n\nI stop here and give the verdict now.\n"      # what the engine writes when the thinking is stopped
 MAX_REPLY = 1 << 22
 KEEP, DELETE = "KEEP", "DELETE"
 
@@ -85,8 +86,11 @@ def question(change, issue):
 
 
 def request_body(model, change, issue, max_tokens):
+    """The request about one comment. Its thinking is stopped after two thirds of max_tokens (4000 of 6000), as in the offline
+    measurement: a checker that goes on thinking would use up its answer and give no verdict."""
     return json.dumps({"model": model, "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question(change, issue)}],
-                       "temperature": TEMPERATURE, "max_tokens": max_tokens, "cache_prompt": True},
+                       "temperature": TEMPERATURE, "max_tokens": max_tokens, "cache_prompt": True,
+                       "reasoning_budget_tokens": max_tokens * 2 // 3, "reasoning_budget_message": THINK_END},
                       ensure_ascii=True, separators=(",", ":")).encode("ascii")
 
 
