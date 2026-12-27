@@ -70,6 +70,8 @@ The check adds the time to load the checker, its answers, and later the time to 
 - **The caller's timeout.** PR-Agent gives up after `ai_timeout` (the workflow sends 600 s unless `PR_AGENT_AI_TIMEOUT` says otherwise)
   and nginx after `proxy_read_timeout` (900 s here). `max_total_seconds` must stay below both; raise it only together with them.
 - **A review that already took long** is not checked (`failed`, reason `no_time`).
+- **A checker that thinks too long** is stopped after 4,000 tokens of thinking (two thirds of its limit) and must give its verdict. Without
+  this it could use up its 6,000 tokens and give none (`no_verdict`).
 - **Reviews that wait in the queue** also wait for the check of the one before them. With many reviews at once, watch the wait in the
   queue and the dropped requests of the dashboard.
 
