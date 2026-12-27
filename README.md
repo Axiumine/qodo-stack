@@ -29,6 +29,7 @@ Video: [Self-hosted AI code review: PR-Agent on your own GPU](https://youtu.be/_
 | `rollout/` | install of the router and the dispatcher on the model host (`setup-qodo.sh`, services, `models.ini`, `config.json`), your settings (`site.env.example`), `check.sh` (what is missing), `smoke-test.sh`, the GitHub rollout (`enable-qodo-repos.sh`, `pr-agent-caller.yml`, org key); the reusable review workflow is `.github/workflows/pr-agent-review.yml` |
 | `docs/engines.md` | optional: one inference engine per model, how the dispatcher switches between them, and the way back to one router |
 | `benchmark/` | how the two models were chosen: test sets, scripts, results (`benchmark/README.md`; licences of third-party code in `benchmark/ATTRIBUTION.md`) |
+| `docs/mellum-fine-tune.md` | an experiment that did not work: training a small, fast reviewer (Mellum 2.1), with data, costs, results and lessons |
 | `rollout/lan/` | the network side: the nginx endpoint in front of the dispatcher (`endpoint.sh`) |
 | `docs/settings.md` | the settings file: what to do when the GPU has too little free memory (wait, fail, CPU offload, maximum wait) |
 | `docs/second-check.md` | optional: a second model tries to disprove each review comment before the review is posted |
