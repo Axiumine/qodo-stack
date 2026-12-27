@@ -629,7 +629,7 @@ Run on the PrismML llama.cpp build (the one the Qodo router uses), 49152 context
 
 Reference (same sets): Bonsai 2.5 Q2_0 0.13 / 0.57 / 0.17 with 15 / 5 / 19 bugs; Qwen4 xhigh on llama.cpp 0.29 / 0.62 / 0.92 with 15 / 9 / 29; Sonnet 5.5 medium 0.04 / 0.07 / 0.04.
 
-- **Mellum 2.1** decodes at 152 tok/s and fits the GPU alone, but finds few planted bugs (3/16, 5/10, 8/30) and is noisier than Bonsai on the trap set (0.42 against 0.17). Out as a main model.
+- **Mellum 2.1** decodes at 152 tok/s and fits the GPU alone, but finds few planted bugs (3/16, 5/10, 8/30) and is noisier than Bonsai on the trap set (0.42 against 0.17). Out as a main model. A fine-tune on 734 review examples did not change that: `docs/mellum-fine-tune.md`.
 - **Ornith-1.5-9B** (Q5_K_M, 71 tok/s) looped at temperature 0.2: 13 of its first 15 trap-set reviews reached the 32768-token cap. Stopped; retest at temperature 0.6 is a todo.
 - **Qwen4 on Strata** reproduces the llama.cpp results: full recall (every planted bug) and the same noise (judged 0.83 / 1.07 / 1.28 false alarms per review; 1.28 on the trap set against 0.92 for xhigh on llama.cpp). It is 1.5-4 times faster (median 42-126 s against 183 s) and gives no empty answers. CPU use measured with `ps`: about 6.5 cores in the speed probe and about 14 cores averaged over the 3.5-hour trap-set run, so it is not a GPU-only engine for the CPU. The earlier statement that Strata uses little CPU was wrong.
 - Decision unchanged: Bonsai is the main model. Qwen4 is the only candidate with full recall and stays the backup choice.
