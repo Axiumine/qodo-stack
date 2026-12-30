@@ -16,7 +16,7 @@ comment wrong.
 3. One fresh request per comment. The checker sees the change (the user message without PR-Agent's output instruction) and that one
    comment, and ends with `VERDICT: KEEP` or `VERDICT: DELETE`. All comments of a review are asked in one turn.
 4. In mode `comment` every comment stays as the main model wrote it. For each one it disproves, the checker gets a comment of its own on
-   the same lines, "Second opinion: probably not a problem", with its reason. PR-Agent posts it, so it comes from the same account. A
+   the same lines, "Second opinion: the other model disagrees", with its reason. PR-Agent posts it, so it comes from the same account. A
    comment that the checker agrees with gets none. The next review does not show these comments to the main model (they are taken out of
    PR-Agent's list of earlier findings), and a view on a comment that is repeated word for word keeps its first wording, so that it is
    not posted twice (the dispatcher remembers the last 1,000; after a restart one may come again).
@@ -109,6 +109,7 @@ The check adds the time to load the checker, its answers, and later the time to 
 To read which comments were disproved and why, set `"log_level": "DEBUG"` in the dispatcher's `config.json` (restart needed): the title
 and the checker's sentence are logged at that level only, never in the database or the metrics. Then set `"mode": "comment"`, where both
 views can be read on the pull request, or `"mode": "on"`. A comment removed in mode `on` is seen nowhere: only its number is kept.
+The checker is sometimes wrong about a real bug: one of its first ten opinions on our own pull requests was. Prefer `comment`.
 
 Before going back to a dispatcher that does not know this block, remove it from `settings.json`: an older one refuses the file.
 

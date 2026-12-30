@@ -132,7 +132,7 @@ class Verdicts(Case):
         self.assertTrue(text.startswith(HEAD + GONE) and text.endswith(KEPT + TAIL), text)
         added = text[len(HEAD + GONE):-len(KEPT + TAIL)]
         self.assertIn("a.py\n", added)
-        self.assertIn("Second opinion: probably not a problem\n", added)
+        self.assertIn(second_opinion.HEADER + "\n", added)
         self.assertIn('the comment "Title 2" on these lines and disagrees: line 3 decides it.', added)
         self.assertIn("      start_line: 3\n", added)
         self.assertEqual(self.outcome(), ("ran", "", 2, 1, 0))
