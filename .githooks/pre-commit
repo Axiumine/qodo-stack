@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Quick checks of what is being committed, a few seconds at most. No test runs here: all of them run in CI on every pull request
+# (.github/workflows/tests.yml). Switch it on once per clone:
+#   git config core.hooksPath .githooks
+#
+# 1. Secrets (gitleaks). This has to happen before the push: the repository is public, and what was pushed once counts as leaked.
+# 2. Every Python, shell and JSON file of the commit can be parsed.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+failed=0
+bad() {
+  echo "pre-commit: $1" >&2
+  failed=1
+}
+
+if command -v gitleaks >/dev/null; then
+  gitleaks git --pre-commit --staged --redact --no-banner --log-level error --verbose . || bad "gitleaks found a secret, or could not run"
+else
+  bad "gitleaks is not installed: https://github.com/gitleaks/gitleaks"
+fi
+
+# The staged text is read, not the file on disk: that is what the commit will hold.
+while IFS= read -r -d '' file; do
+  case "$file" in
+    *.py) git show ":$file" | python3 -I -c 'import ast, sys; ast.parse(sys.stdin.buffer.read(), sys.argv[1])' "$file" || bad "$file is not valid Python" ;;
+    *.sh | .githooks/*) git show ":$file" | bash -n || bad "$file is not valid bash" ;;
+    *.json) git show ":$file" | python3 -I -c 'import json, sys; json.load(sys.stdin.buffer)' || bad "$file is not valid JSON" ;;
+  esac
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+exit "$failed"

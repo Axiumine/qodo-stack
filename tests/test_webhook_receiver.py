@@ -503,7 +503,7 @@ class ServerCase(unittest.TestCase):
         self.webhook = rx.Server(("127.0.0.1", 0), rx.WebhookHandler)
         self.webhook.receiver = rx.Receiver(self.state, lambda: self.secrets, clock=lambda: NOW)
         self.metrics = rx.Server(("127.0.0.1", 0), rx.MetricsHandler)
-        self.metrics.app = rx.App(self.state)
+        self.metrics.app = rx.App(self.state, clock=lambda: NOW)            # with the real clock the jobs of these tests are too old to be waiting
         for server in (self.webhook, self.metrics):
             threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
             self.addCleanup(server.server_close)
