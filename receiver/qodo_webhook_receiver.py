@@ -675,13 +675,13 @@ class MetricsHandler(Handler):
 
 
 class App:
-    def __init__(self, state, store=None):
-        self.state, self.store = state, store
+    def __init__(self, state, store=None, clock=time.time):
+        self.state, self.store, self.clock = state, store, clock
 
     def metrics(self):
         if self.store is None:
-            return self.state.render(time.time())
-        return self.state.render(time.time(), self.store.counters(), self.store.pending())
+            return self.state.render(self.clock())
+        return self.state.render(self.clock(), self.store.counters(), self.store.pending())
 
 
 def read_secrets(env, path):
