@@ -35,6 +35,8 @@ def entry(issue, reason):
     if not file or "\n" in file:
         return None
     title, reason = _one_line(issue.get("issue_header"), TITLE_CHARS), _one_line(reason, REASON_CHARS)
+    if title.lower() == "possible bug":
+        title = "Possible Issue"                           # PR-Agent posts that title under this name (algo/findings.py)
     about = f'the comment "{title}"' if title else "the comment"
     why = f"disagrees: {reason}" if reason else "disagrees, without giving a reason."
     out = {"relevant_file": file, "issue_header": HEADER, "issue_content": f"Another model checked {about} on these lines and {why} {CLOSING}"}
