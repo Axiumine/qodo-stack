@@ -132,7 +132,9 @@ jobs:
           py=${py:-python3}
           "$py" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' || { echo "PR-Agent needs Python 3.12 or newer on the runner ($py is $("$py" --version 2>&1))" >&2; exit 1; }
           venv="$HOME/.cache/pr-agent/$ver"
-          if [ ! -f "$venv/.ok" ]; then
+          # An environment links to the Python that made it. When that one is gone or replaced (a cleared tool cache, an upgrade),
+          # it cannot import PR-Agent any more: make it again.
+          if [ ! -f "$venv/.ok" ] || ! "$venv/bin/python" -c 'import pr_agent' >/dev/null 2>&1; then
             rm -rf "${venv:?}"
             "$py" -m venv "$venv"
             "$venv/bin/pip" install --quiet --disable-pip-version-check "pr-agent[github]==$ver"

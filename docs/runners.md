@@ -8,7 +8,7 @@ it can take the job, as far as its runner group allows the repository.
 
 PR-Agent is a Python program, so no runner needs Docker for it. The workflow makes a Python environment on the runner once,
 `~/.cache/pr-agent/<version>` (about 470 MB, `pr-agent[github]==0.51.0`), and runs `python -m pr_agent.servers.github_action_runner` from it; later jobs
-reuse it. A runner needs Python 3.12 or newer (the tool cache of the runner is used first), internet access to PyPI and GitHub, and the model
+reuse it, and make it again when its Python can no longer import PR-Agent. A runner needs Python 3.12 or newer (the tool cache of the runner is used first), internet access to PyPI and GitHub, and the model
 endpoint. A new version of PR-Agent is a new value of the variable `PR_AGENT_VERSION`.
 
 ## The model endpoint
