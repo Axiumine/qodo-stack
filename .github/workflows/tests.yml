@@ -1,0 +1,74 @@
+name: Tests
+
+# All tests of this repository, on every pull request. They run here and not in a git hook (.githooks/pre-commit has only quick checks), and not
+# again on main: a merge brings nothing that the pull request did not test.
+#
+# On GitHub's own runners, which cost nothing for a public repository. Never on your own: a pull request from a fork would run its code there.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    name: ${{ matrix.folder }} ${{ matrix.files }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # The dispatcher's tests take three minutes in one go, so they run in three parts. The last one takes every name the others leave out.
+        include:
+          - { folder: dispatcher/tests, files: "test_[a-d]*.py" }
+          - { folder: dispatcher/tests, files: "test_[e-r]*.py" }
+          - { folder: dispatcher/tests, files: "test_[!a-r]*.py" }
+          - { folder: tests, files: "test*.py" }
+          - { folder: rollout/tests, files: "test*.py" }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      # psycopg: the audit log and the recorder. PyYAML: the dispatcher's own reader is compared with it.
+      - name: Packages
+        run: python3 -m pip install --quiet --disable-pip-version-check "psycopg[binary]==3.3.11" "PyYAML==6.0.5"
+
+      # The database tests start it as a throwaway container; without the image they would be skipped.
+      - name: PostgreSQL image
+        if: matrix.folder == 'tests'
+        run: docker pull --quiet postgres:18
+
+      - name: Tests
+        env:
+          FOLDER: ${{ matrix.folder }}
+          FILES: ${{ matrix.files }}
+        run: python3 -I -m unittest discover -s "$FOLDER" -p "$FILES"
+
+  # One check with a fixed name, for the rule that protects main.
+  tests:
+    name: Tests
+    needs: suite
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every suite passed
+        env:
+          RESULT: ${{ needs.suite.result }}
+        run: |
+          echo "suites: $RESULT"
+          [ "$RESULT" = success ]

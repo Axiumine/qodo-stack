@@ -45,9 +45,13 @@ Video: [Self-hosted AI code review: PR-Agent on your own GPU](https://youtu.be/_
 | `build_dashboard.py`, `dashboards/` | the Grafana dashboard and its generator |
 | `tests/` | tests of the receiver, the exporter, the recorder, the database, the dashboard and the packaging files |
 
-Run all tests: `python3 -m unittest discover -s tests` (needs the psycopg package; the database test also needs Docker with the `postgres:18` image, or
-`QODO_TEST_PG_IMAGE`, and is skipped without it), `python3 -I -m unittest discover -s dispatcher/tests` and
-`python3 -m unittest discover -s rollout/tests`. Secrets scan, from the repository root: `gitleaks dir . --redact`.
+Every pull request runs all tests in CI (`.github/workflows/tests.yml`, on GitHub's own runners). The git hook has only checks of a few seconds: a
+secrets scan of what is being committed (needs [gitleaks](https://github.com/gitleaks/gitleaks)) and whether every Python, shell and JSON file can be
+parsed. Switch it on once per clone: `git config core.hooksPath .githooks`.
+
+By hand: `python3 -m unittest discover -s tests` (needs the psycopg package; the database tests also need Docker with the `postgres:18` image, or
+`QODO_TEST_PG_IMAGE`, and are skipped without it), `python3 -I -m unittest discover -s dispatcher/tests` and
+`python3 -m unittest discover -s rollout/tests`. Secrets scan of everything, from the repository root: `gitleaks dir . --redact`.
 
 ## Install
 
