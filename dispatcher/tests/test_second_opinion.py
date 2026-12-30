@@ -20,6 +20,9 @@ class Entry(unittest.TestCase):
         self.assertEqual(e["issue_content"], 'Another model checked the comment "Possible crash" on these lines and disagrees: line 2 returns early. '
                                              "Either model can be wrong: check the code.")
 
+    def test_the_title_is_the_one_that_pr_agent_posts(self):
+        self.assertIn('the comment "Possible Issue" on', entry({**ISSUE, "issue_header": "Possible Bug\n"}, "r")["issue_content"])
+
     def test_every_text_is_one_line_without_control_characters_and_not_too_long(self):
         e = entry({**ISSUE, "issue_header": "a\x07b\u2028c"}, "one\r\ntwo\t" + "word " * 500)
         self.assertNotRegex(e["issue_content"], "[\x00-\x1f\u2028]")
