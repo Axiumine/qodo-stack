@@ -16,7 +16,8 @@ import textwrap
 
 from review_yaml import UNREADABLE_CHAR
 
-HEADER = "Second opinion: probably not a problem"          # also how `forget` knows these entries: a change posts them once more
+HEADER = "Second opinion: the other model disagrees"       # also how `forget` knows these entries: a change posts them once more
+HEADERS = (HEADER, "Second opinion: probably not a problem")          # the second one: posted until 2026-12-30, still in older pull requests
 CLOSING = "Either model can be wrong: check the code."
 TITLE_CHARS, REASON_CHARS = 120, 600
 # The earlier findings in PR-Agent's prompt: json.dumps(..., indent=2) between two rulers. Inside the list no line starts with "]".
@@ -70,7 +71,7 @@ class Memory:
 def _without_opinions(found):
     try:
         entries = json.loads(found.group())
-        kept = [e for e in entries if e.get("issue_header") != HEADER]
+        kept = [e for e in entries if e.get("issue_header") not in HEADERS]
     except (ValueError, AttributeError, RecursionError):
         return found.group()
     return found.group() if len(kept) == len(entries) else json.dumps(kept, ensure_ascii=False, indent=2)
@@ -78,7 +79,7 @@ def _without_opinions(found):
 
 def forget(body):
     """The chat request `body` without the checker's entries in PR-Agent's list of earlier findings; the same object when it has none."""
-    if HEADER.encode("ascii") not in body:
+    if not any(header.encode("ascii") in body for header in HEADERS):
         return body
     try:
         request = json.loads(body)

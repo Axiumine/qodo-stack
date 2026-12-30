@@ -8,7 +8,7 @@ import unittest
 import helpers  # noqa: F401  (puts the dispatcher on sys.path)
 
 import second_opinion
-from second_opinion import HEADER, Memory, entry, forget
+from second_opinion import HEADER, HEADERS, Memory, entry, forget
 
 ISSUE = {"relevant_file": "src/a.py\n", "issue_header": "Possible\n  crash\n", "issue_content": "`x` may be None.\n", "start_line": "3", "end_line": "4\n"}
 
@@ -66,7 +66,8 @@ class Forget(unittest.TestCase):
 
     def test_only_the_entries_of_the_checker_go(self):
         self.assertEqual(json.loads(forget(self.body(self.OTHER, self.MINE, self.OTHER))), json.loads(self.body(self.OTHER, self.OTHER)))
-        self.assertNotIn(HEADER.encode(), forget(self.body(self.MINE)))
+        for header in HEADERS:                              # those with the earlier title too
+            self.assertNotIn(header.encode(), forget(self.body({**self.MINE, "issue_header": header})))
 
     def test_everything_else_is_the_same_object(self):
         for body in (self.body(self.OTHER), self.body(self.OTHER, extra=HEADER), b'{"messages": 3, "x": "' + HEADER.encode() + b'"}',
