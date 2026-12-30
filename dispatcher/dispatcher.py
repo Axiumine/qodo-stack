@@ -28,6 +28,7 @@ from types import SimpleNamespace
 import engines
 import gpu_gate
 import second_check_settings
+import second_opinion
 import think_budget
 import timings
 from audit import AuditLogger, NullAudit, PgSink, make_event, make_request_row, prepare_audit
@@ -231,6 +232,7 @@ class Dispatcher(SecondCheckStage):
         self.released_at = {}                     # systemd unit -> wall time its engine was seen to have unloaded for another queue
         self.stop_event = asyncio.Event()
         self._check_warned = None                 # the second-check settings whose wrong model has been logged
+        self._opinions = second_opinion.Memory()  # what the second check has written on pull requests lately
 
     # ------------------------------------------------------------------ lifecycle
     async def start(self):
@@ -1027,6 +1029,8 @@ class Dispatcher(SecondCheckStage):
     async def _proxy(self, conn, ctx, body):
         q = ctx.q
         info = {"X-Dispatcher-Queue": q.name, "X-Dispatcher-Priority": ctx.cls, "X-Dispatcher-Wait-Ms": int(ctx.wait_s * 1000)}
+        if ctx.path == "/v1/chat/completions":
+            body = second_opinion.forget(body)          # what the second check wrote on this pull request is not for the reviewer
         if q.cfg.think_reserve_tokens and ctx.path == "/v1/chat/completions":
             body, result, ctx.think_budget = await think_budget.apply(q.upstream, body, q.cfg.think_reserve_tokens, q.cfg.think_reserve_message)
             self.metrics.inc("dispatcher_think_budget_total", queue=q.name, result=result)

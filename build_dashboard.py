@@ -328,8 +328,8 @@ def build():
     stat("Reviews checked", f'sum(increase({CHECK}{{result="ran"}}[{RANGE}])) / sum(increase({CHECK}{{result!="skipped"}}[{RANGE}]))', "percentunit",
          "Share of the reviews with a comment that the checker was asked about. The others went out as they were. No data while the check is off.",
          width=8)
-    stat("Comments removed", f'sum(increase({CHECK_COMMENTS}{{verdict="removed"}}[{RANGE}])) / sum(increase({CHECK_COMMENTS}[{RANGE}]))', "percentunit",
-         "Share of the comments of those reviews that the checker disproved. In mode measure they are counted and stay in the review.", width=8)
+    stat("Comments disproved", f'sum(increase({CHECK_COMMENTS}{{verdict="removed"}}[{RANGE}])) / sum(increase({CHECK_COMMENTS}[{RANGE}]))', "percentunit",
+         "Share of the comments of those reviews that the checker disproved. Only mode on removes them; in mode comment the checker's view is posted next to them.", width=8)
     stat("Checks failed", f'sum(increase({CHECK}{{result="failed"}}[{RANGE}])) or vector(0)',
          description="Reviews with a comment that were not checked; they went out unchanged. 0 when none failed.", thresholds=GOOD_BAD, width=8, decimals=0)
     series("Time added by the second check, median and 95th percentile", [

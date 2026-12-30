@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-MODES = ("off", "measure", "on")
+MODES = ("off", "measure", "comment", "on")
 MAX_SECONDS = 86400
 # key -> (lowest, highest, whole number)
 NUMBERS = {"max_comments": (1, 100, True), "max_seconds": (0.1, MAX_SECONDS, False), "max_total_seconds": (0.1, MAX_SECONDS, False)}
@@ -19,7 +19,9 @@ KEYS = ("mode", "model", *NUMBERS)
 
 @dataclass(frozen=True)
 class SecondCheck:
-    mode: str = "off"                   # "measure": check and record, post the review unchanged; "on": remove what is disproved
+    # "measure": check and record, post the review unchanged; "comment": post it with the checker's view after each comment it
+    # disproves (second_opinion.py); "on": remove what is disproved
+    mode: str = "off"
     model: str = "qodo-backup"          # the model name of the checker, as a caller would ask for it
     max_comments: int = 10              # comments checked per review; the others are kept
     max_seconds: float = 300.0          # longest a check may take, waiting for the checker included
@@ -41,7 +43,7 @@ def parse(raw):
             return SecondCheck(), f"{where}: unknown key {str(key)[:40]!r}"
         if key == "mode":
             if value not in MODES:
-                return SecondCheck(), f"{where}.mode must be off, measure or on"
+                return SecondCheck(), f"{where}.mode must be off, measure, comment or on"
         elif key == "model":
             if not isinstance(value, str) or not value:
                 return SecondCheck(), f"{where}.model must be a model name"

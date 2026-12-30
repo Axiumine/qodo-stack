@@ -14,6 +14,7 @@ import unittest.mock
 from helpers import DISP, DispatcherTestCase, build_request, chat_body, http
 
 import second_check_stage as stage
+import second_opinion
 
 RID = "00000000-0000-4000-8000-0000000000cc"
 PROMPT = "The PR code diff:\n## File: 'a.py'\n3 +x.name\n\n\nResponse (should be a valid YAML, and nothing else):\n```yaml\n"
@@ -23,6 +24,11 @@ TAIL = "  security_concerns: |\n    No \u00e8\n```"
 
 def item(n, mark):
     return f"    - relevant_file: |\n        a.py\n      issue_header: |\n        Title {n}\n      issue_content: |\n        Text {n}. {mark}\n      start_line: 3\n"
+
+
+def second_opinion_prompt(findings):
+    earlier = json.dumps(findings, ensure_ascii=False, indent=2)
+    return f"Findings from earlier reviews of this PR (JSON data):\n======\n{earlier}\n======\n- rules\n\n\n{PROMPT}"
 
 
 KEPT, GONE, GONE2 = item(1, "[verdict=KEEP]"), item(2, "[verdict=DELETE]"), item(3, "[verdict=DELETE]")
@@ -118,6 +124,31 @@ class Verdicts(Case):
         await self.all_given_back()
         await self.review()
         self.assertEqual(self.heavy.unloads[0]["model"], "qodo-backup", "and the next review gets the GPU back")
+
+    async def test_comment_keeps_every_comment_and_adds_the_view_of_the_checker(self):
+        await self.start(GONE, KEPT, mode="comment")
+        r = await self.review()
+        text = r.json()["choices"][0]["message"]["content"]
+        self.assertTrue(text.startswith(HEAD + GONE) and text.endswith(KEPT + TAIL), text)
+        added = text[len(HEAD + GONE):-len(KEPT + TAIL)]
+        self.assertIn("a.py\n", added)
+        self.assertIn("Second opinion: probably not a problem\n", added)
+        self.assertIn('the comment "Title 2" on these lines and disagrees: line 3 decides it.', added)
+        self.assertIn("      start_line: 3\n", added)
+        self.assertEqual(self.outcome(), ("ran", "", 2, 1, 0))
+        await self.all_given_back()
+
+    async def test_comment_changes_nothing_when_the_checker_agrees(self):
+        await self.start(KEPT, mode="comment")
+        await self.unchanged(await self.review())
+
+    async def test_the_reviewer_does_not_see_the_view_of_the_checker_at_the_next_review(self):
+        await self.start(KEPT, mode="comment")
+        prompt = second_opinion_prompt([{"issue_header": "Title 1"}, {"issue_header": second_opinion.HEADER}])
+        await self.chat("qodo-review", "", body=self.request(prompt=prompt))
+        for record in (self.light.records[0], self.heavy.records[0]):
+            self.assertNotIn(second_opinion.HEADER, json.dumps(record["request"]))
+            self.assertIn("Title 1", json.dumps(record["request"]))
 
     async def test_an_empty_list_when_none_is_left(self):
         await self.start(GONE)

@@ -1,8 +1,9 @@
-"""Read PR-Agent's review YAML and remove single comments from it, without writing the rest of it anew.
+"""Read PR-Agent's review YAML and remove single comments from it, or add some, without writing the rest of it anew.
 
     review = read(content)          # the text of the model's answer, with or without its ```yaml fence
     review.issues                   # the entries of review.key_issues_to_review, every value as text
     review.without({1})             # the same text without the second entry, or None when that cannot be done safely
+    review.with_entries({1: e})     # the same text with the entry `e` after the second one, or None
 
 The dispatcher needs nothing beyond the standard library (and psycopg for the audit log), so this does not use PyYAML, although a
 host may well have it. It reads only the part of YAML that such answers are written in: block mappings and lists, block scalars
@@ -333,11 +334,37 @@ class Review:
             key = lines[self._key_line]
             stripped = key.rstrip("\n").rstrip(" ")
             lines[self._key_line] = stripped + " []" + ("\n" if key.endswith("\n") else "")
+        return self._checked(lines, [issue for i, issue in enumerate(self.issues) if i not in drop])
+
+    def with_entries(self, extra):
+        """The text with one entry more after each entry that has one in `extra` (its position in `issues` -> a dict of numbers and of
+        texts of one line), every other character as it was. None when the result does not read back as exactly that."""
+        if not set(extra) <= set(range(len(self.issues))) or len(self._spans) != len(self.issues):
+            return None
+        lines, issues = list(self._lines), list(self.issues)
+        for i in sorted(extra, reverse=True):
+            start, end = self._spans[i]
+            column = len(lines[start]) - len(lines[start].lstrip(" "))
+            lines[end:end] = _entry_lines(extra[i], column)
+            issues.insert(i + 1, {key: str(value) if isinstance(value, int) else value + "\n" for key, value in extra[i].items()})
+        return self._checked(lines, issues)
+
+    def _checked(self, lines, issues):
+        """The text of `lines` when it reads back as this review with `issues` as its entries, else None."""
         text = self._head + "".join(lines) + self._tail
         expected = copy.deepcopy(self._doc)
-        expected["review"][LIST_KEY] = [issue for i, issue in enumerate(self.issues) if i not in drop]
+        expected["review"][LIST_KEY] = issues
         again = read(text)
         return text if again is not None and again._doc == expected else None
+
+
+def _entry_lines(fields, column):
+    """The lines of a list entry whose "- " is at `column`. A text is a block scalar, in which no character has a meaning."""
+    out = []
+    for key, value in fields.items():
+        lead = " " * column + ("  " if out else "- ") + key + ": "
+        out += [f"{lead}{value}\n"] if isinstance(value, int) else [f"{lead}|\n", f"{' ' * column}    {value}\n"]
+    return out
 
 
 def _unfence(content):
