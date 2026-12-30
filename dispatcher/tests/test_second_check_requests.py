@@ -70,6 +70,7 @@ class Judge(unittest.IsolatedAsyncioTestCase):
     async def test_no_verdict_and_a_cut_answer_keep_the_comment(self):
         tally = await self.judge("no verdict", "cut [verdict=DELETE] [finish=length]", "other [verdict=MAYBE]")
         self.assertEqual((tally.verdicts, tally.error), ({}, "no_verdict"))
+        self.assertEqual(tally.reasons, {})
 
     async def test_an_error_answer_keeps_that_comment_only(self):
         tally = await self.judge("bad [status=500]", "good [verdict=DELETE]")

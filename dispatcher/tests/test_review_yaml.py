@@ -118,6 +118,39 @@ class Remove(unittest.TestCase):
         self.assertIsNone(review.without({1}))
 
 
+class Add(unittest.TestCase):
+    NEW = {"relevant_file": "src/a.py", "issue_header": "It: #1", "issue_content": "- \"x\": it's 'y' # |", "start_line": 3}
+    TEXT = """    - relevant_file: |
+        src/a.py
+      issue_header: |
+        It: #1
+      issue_content: |
+        - "x": it's 'y' # |
+      start_line: 3
+"""
+
+    def test_the_entry_follows_its_comment_and_every_other_character_stays(self):
+        review = read(THREE)
+        self.assertEqual(review.with_entries({0: self.NEW}), TOP + A + self.TEXT + B + C + END)
+        self.assertEqual(review.with_entries({1: self.NEW, 2: self.NEW}), TOP + A + B + self.TEXT + C + self.TEXT + END)
+        self.assertEqual(review.with_entries({}), THREE)
+
+    def test_it_reads_back_as_text(self):
+        again = read(read(THREE).with_entries({1: self.NEW})).issues
+        self.assertEqual((len(again), again[2]["issue_content"], again[2]["start_line"]), (4, "- \"x\": it's 'y' # |\n", "3"))
+        self.assertEqual(again[:2] + again[3:], read(THREE).issues)
+
+    @unittest.skipUnless(yaml, "PyYAML is not installed")
+    def test_pyyaml_reads_the_same(self):
+        out = yaml.safe_load("".join(review_yaml._unfence(read(THREE).with_entries({2: self.NEW}))[1]))
+        self.assertEqual(out["review"]["key_issues_to_review"][3], {**{k: f"{v}\n" for k, v in self.NEW.items()}, "start_line": 3})
+
+    def test_what_cannot_be_added_safely(self):
+        self.assertIsNone(read(THREE).with_entries({3: self.NEW}))
+        self.assertIsNone(read(THREE).with_entries({0: {"issue_content": "two\nlines"}}))
+        self.assertIsNone(read("review:\n  key_issues_to_review:\n    - a: y").with_entries({0: self.NEW}), "the last line has no end")
+
+
 @unittest.skipUnless(yaml, "PyYAML is not installed")
 class AsPyYaml(unittest.TestCase):
     """Whatever this reader accepts, PyYAML reads the same, and after a removal too. Random damage to the text of a review."""

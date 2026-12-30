@@ -98,7 +98,7 @@ def request_body(model, change, issue, max_tokens):
 class Tally:
     """What a check has found so far. It is filled as the answers arrive, so a check that is stopped keeps what it has."""
     verdicts: dict = field(default_factory=dict)      # position of the comment -> KEEP or DELETE (absent: no verdict, kept)
-    reasons: dict = field(default_factory=dict)       # position -> the checker's sentence (only ever logged, at debug level)
+    reasons: dict = field(default_factory=dict)       # position -> the checker's sentence (posted in mode "comment", else only logged, at debug level)
     prompt_tokens: int = 0                            # read by the checker
     completion_tokens: int = 0                        # written by the checker, thinking included
     error: str | None = None                          # why a comment got no verdict: upstream, timeout or no_verdict
@@ -131,7 +131,7 @@ async def _ask(upstream, body, tally, position):
         tally.prompt_tokens += _count(usage.get("prompt_tokens"))
         tally.completion_tokens += _count(usage.get("completion_tokens"))
         found = re.findall(r"VERDICT:\W*(KEEP|DELETE)", text.upper())
-        reasons = re.findall(r"REASON:\s*(.+)", text)
+        reasons = re.findall(r"REASON:[ \t*]*(.+)", text)
     except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError):
         tally.error = "upstream"
         return
@@ -139,7 +139,7 @@ async def _ask(upstream, body, tally, position):
         tally.error = "no_verdict"
         return
     tally.verdicts[position] = found[-1]
-    tally.reasons[position] = (reasons[-1] if reasons else text[-300:])[:400]
+    tally.reasons[position] = (reasons[-1] if reasons else "").strip()[:1000]
 
 
 async def judge(upstream, model, change, issues, tally, max_tokens, request_timeout_s):

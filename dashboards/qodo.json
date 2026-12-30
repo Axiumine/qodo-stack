@@ -3684,8 +3684,8 @@
     },
     {
       "type": "stat",
-      "title": "Comments removed",
-      "description": "Share of the comments of those reviews that the checker disproved. In mode measure they are counted and stay in the review.",
+      "title": "Comments disproved",
+      "description": "Share of the comments of those reviews that the checker disproved. Only mode on removes them; in mode comment the checker's view is posted next to them.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prometheus}"

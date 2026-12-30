@@ -1,8 +1,8 @@
 # The second check: another model tries to disprove each comment
 
 A review comment that is wrong costs the developer who acts on it. After the main model has reviewed a pull request, a second model gets
-each comment on its own, with the change, and tries to disprove it. A comment it can disprove is taken out before the review is posted.
-It is off by default.
+each comment on its own, with the change, and tries to disprove it. When it can, its view is posted next to the comment (mode `comment`),
+or the comment is taken out before the review is posted (mode `on`). It is off by default.
 
 The checker is another model by default (`qodo-backup`): a model that checks its own comments tends to repeat the belief that made the
 comment wrong.
@@ -15,7 +15,12 @@ comment wrong.
    queue: the main model is unloaded and the checker loaded, through the same GPU gate as any request.
 3. One fresh request per comment. The checker sees the change (the user message without PR-Agent's output instruction) and that one
    comment, and ends with `VERDICT: KEEP` or `VERDICT: DELETE`. All comments of a review are asked in one turn.
-4. In mode `on` the disproved entries are cut out of the answer's text; every other character stays as the model wrote it, and when no
+4. In mode `comment` every comment stays as the main model wrote it. For each one it disproves, the checker gets a comment of its own on
+   the same lines, "Second opinion: probably not a problem", with its reason. PR-Agent posts it, so it comes from the same account. A
+   comment that the checker agrees with gets none. The next review does not show these comments to the main model (they are taken out of
+   PR-Agent's list of earlier findings), and a view on a comment that is repeated word for word keeps its first wording, so that it is
+   not posted twice (the dispatcher remembers the last 1,000; after a restart one may come again).
+5. In mode `on` the disproved entries are cut out of the answer's text; every other character stays as the model wrote it, and when no
    entry is left the list reads `key_issues_to_review: []`. The result is read again and must equal the old review without those entries.
 
 The next request of the main model unloads the checker and loads the main model again.
@@ -50,7 +55,7 @@ In `settings.json` (`/etc/qodo-dispatcher/settings.json`), next to `gpu`. It is 
 
 | Key | Meaning | Default |
 |---|---|---|
-| `mode` | `off`; `measure`: check and record, post the review unchanged; `on`: remove what is disproved | `off` |
+| `mode` | `off`; `measure`: check and record, post the review unchanged; `comment`: post the checker's view next to each comment it disproves; `on`: remove what is disproved | `off` |
 | `model` | the model name of the checker, as a caller would ask for it. The main model's own name checks without a swap | `qodo-backup` |
 | `max_comments` | comments checked per review, in their order; the others are kept | `10` |
 | `max_seconds` | longest a check may take, the wait for the checker included | `300` |
@@ -102,7 +107,8 @@ The check adds the time to load the checker, its answers, and later the time to 
    ```
 
 To read which comments were disproved and why, set `"log_level": "DEBUG"` in the dispatcher's `config.json` (restart needed): the title
-and the checker's sentence are logged at that level only, never in the database or the metrics. Then set `"mode": "on"`.
+and the checker's sentence are logged at that level only, never in the database or the metrics. Then set `"mode": "comment"`, where both
+views can be read on the pull request, or `"mode": "on"`. A comment removed in mode `on` is seen nowhere: only its number is kept.
 
 Before going back to a dispatcher that does not know this block, remove it from `settings.json`: an older one refuses the file.
 
@@ -111,7 +117,7 @@ Before going back to a dispatcher that does not know this block, remove it from 
 | Metric | Meaning |
 |---|---|
 | `dispatcher_second_check_total{mode,result,reason}` | reviews: `ran`, `skipped` (`no_comment`) or `failed` |
-| `dispatcher_second_check_comments_total{mode,verdict}` | comments: `kept`, `removed` (disproved; not taken out in mode `measure`), `unchecked` (kept without a verdict) |
+| `dispatcher_second_check_comments_total{mode,verdict}` | comments: `kept`, `removed` (disproved; taken out in mode `on` only), `unchecked` (kept without a verdict) |
 | `dispatcher_second_check_seconds{mode}` | time added, of the checks that asked for a turn |
 | `dispatcher_second_check_tokens_total{mode,direction}` | tokens read (`prompt`) and written (`completion`) by the checker |
 

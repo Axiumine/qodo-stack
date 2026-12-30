@@ -18,6 +18,7 @@ import review_yaml
 import second_check
 from metrics import SERVICE_BUCKETS
 from scheduler import QueueFull
+from second_check_settings import MODES
 
 log = logging.getLogger("dispatcher.second_check")
 
@@ -39,7 +40,7 @@ class Outcome:
     result: str                    # RESULTS
     reason: str = ""               # empty when it ran
     comments: int = 0              # in the review
-    removed: int = 0               # disproved; in mode "measure" they are not taken out
+    removed: int = 0               # disproved; only mode "on" takes them out
     unchecked: int = 0             # kept without a verdict
     seconds: float = 0.0           # added to the request
     prompt_tokens: int = 0         # read by the checker
@@ -72,7 +73,7 @@ class SecondCheckStage:
     def _touch_check_metrics(self):
         """Every series at 0 from the start, so that increase() counts the first event."""
         m = self.metrics
-        for mode in ("measure", "on"):
+        for mode in MODES[1:]:
             for result, reasons in (("ran", ("",)), ("skipped", ("no_comment",)), ("failed", FAILURES)):
                 for reason in reasons:
                     m.touch("dispatcher_second_check_total", mode=mode, result=result, reason=reason)
@@ -178,9 +179,13 @@ class SecondCheckStage:
         for i in sorted(removed):
             log.debug("second check disproved a comment: request=%s title=%r reason=%r", ctx.rid,
                       str(review.issues[i].get("issue_header", "")).strip()[:200], tally.reasons.get(i, ""))
-        if check.mode != "on" or not removed:
+        if check.mode not in ("comment", "on") or not removed:
             return answer
-        text = review.without(removed)
+        if check.mode == "on":
+            text = review.without(removed)
+        else:                                                       # every comment stays, the checker's view goes next to it
+            made = {i: self._opinions.entry((ctx.owner, ctx.source), review.issues[i], tally.reasons.get(i, "")) for i in sorted(removed)}
+            text = review.with_entries({i: e for i, e in made.items() if e is not None})
         if text is None:
             outcome.result, outcome.reason, outcome.removed = "failed", "edit", 0
             return answer

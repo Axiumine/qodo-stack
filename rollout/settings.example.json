@@ -1,7 +1,7 @@
 {
   "_comment": "Qodo settings that decide what happens when the GPU has too little free memory. Installed as /etc/qodo-dispatcher/settings.json by setup-qodo.sh (an existing file is kept). The dispatcher re-reads it within a few seconds of a change; allow_cpu_offload also changes the router, so after editing it run: sudo bash rollout/setup-qodo.sh",
   "second_check": {
-    "_comment": "After a review, another model tries to disprove each comment (docs/second-check.md). mode: off; measure = check and record, post the review unchanged; on = remove what is disproved.",
+    "_comment": "After a review, another model tries to disprove each comment (docs/second-check.md). mode: off; measure = check and record, post the review unchanged; comment = post the other model's view next to each comment it disproves; on = remove what is disproved.",
     "mode": "off",
     "model": "qodo-backup",
     "max_comments": 10,

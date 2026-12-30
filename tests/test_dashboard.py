@@ -164,11 +164,11 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(panel("Time spent waiting for room")["fieldConfig"]["defaults"]["noValue"], "no request has had to wait yet")
         self.assertEqual(panel("Second model")["fieldConfig"]["defaults"]["noValue"], "none needed yet")
 
-    def test_the_second_check_shows_share_checked_comments_removed_time_added_and_failures(self):
+    def test_the_second_check_shows_share_checked_comments_disproved_time_added_and_failures(self):
         checked, = expressions(panel("Reviews checked"))
         self.assertIn('result="ran"', checked)
         self.assertIn('result!="skipped"', checked)                     # a review without comments has nothing to check
-        removed, = expressions(panel("Comments removed"))
+        removed, = expressions(panel("Comments disproved"))
         self.assertIn('verdict="removed"', removed)
         for expr, q in zip(expressions(panel("Time added by the second check, median and 95th percentile")), ("0.5,", "0.95,"), strict=True):
             self.assertIn(q, expr)

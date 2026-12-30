@@ -57,6 +57,7 @@ class Parse(unittest.TestCase):
     def test_an_unknown_model_matters_only_when_the_check_is_wanted(self):
         self.assertIsNone(unknown_model(SecondCheck(), {"a"}))
         self.assertIsNone(unknown_model(SecondCheck(mode="on", model="a"), {"a"}))
+        self.assertIn("no queue serves 'b'", unknown_model(SecondCheck(mode="comment", model="b"), {"a"}))
         self.assertIn("no queue serves 'b'", unknown_model(SecondCheck(mode="measure", model="b"), {"a"}))
 
 
