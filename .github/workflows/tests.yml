@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   suite:
-    name: ${{ matrix.folder }}
+    name: ${{ matrix.folder }} ${{ matrix.files }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -25,7 +25,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        folder: [dispatcher/tests, tests, rollout/tests]
+        # The dispatcher's tests take three minutes in one go, so they run in three parts. The last one takes every name the others leave out.
+        include:
+          - { folder: dispatcher/tests, files: "test_[a-d]*.py" }
+          - { folder: dispatcher/tests, files: "test_[e-r]*.py" }
+          - { folder: dispatcher/tests, files: "test_[!a-r]*.py" }
+          - { folder: tests, files: "test*.py" }
+          - { folder: rollout/tests, files: "test*.py" }
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,7 +55,8 @@ jobs:
       - name: Tests
         env:
           FOLDER: ${{ matrix.folder }}
-        run: python3 -I -m unittest discover -s "$FOLDER"
+          FILES: ${{ matrix.files }}
+        run: python3 -I -m unittest discover -s "$FOLDER" -p "$FILES"
 
   # One check with a fixed name, for the rule that protects main.
   tests:
