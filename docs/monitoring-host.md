@@ -96,8 +96,15 @@ docker compose -f monitoring/compose.yaml up -d
 docker compose -f monitoring/compose.yaml ps  # receiver and recorder: healthy
 ```
 
-To use an image from a registry (the workflow `.github/workflows/monitoring-image.yml` builds one on a tag, once you turn it on) set
-`QODO_IMAGE=ghcr.io/<your organisation>/qodo-monitoring:<version>` instead of building. Other settings of the compose file are environment variables:
+To use the ready image instead of building one (linux/amd64 and linux/arm64), set its name and start without a build:
+
+```bash
+export QODO_IMAGE=ghcr.io/axiumine/qodo-monitoring:1.0.0
+docker compose -f monitoring/compose.yaml up -d --no-build
+```
+
+The workflow `.github/workflows/monitoring-image.yml` builds it on a tag `monitoring-v<version>`. In a fork it is off until you set the repository
+variable `QODO_IMAGE_BUILD` to `true`; the image is then `ghcr.io/<your organisation>/qodo-monitoring`. Other settings of the compose file are environment variables:
 `QODO_CONFIG_DIR` (default `/etc/qodo-monitoring`), `QODO_METRICS_BIND` (the address the metrics port is published on, default `127.0.0.1`),
 `QODO_UID` and `QODO_GID`.
 

@@ -3,9 +3,10 @@ name: Monitoring image
 # Builds the monitoring image (monitoring/Containerfile: the webhook receiver and the recorder of the reviews) for linux/amd64 and linux/arm64
 # and pushes it to ghcr.io/<owner of the repository>/qodo-monitoring.
 #
-# DISABLED FOR NOW. The job runs only when the repository variable QODO_IMAGE_BUILD is "true" (Settings, Secrets and variables, Actions,
-# Variables). Nothing sets it. Until then a tag or a manual run starts the workflow and the job is skipped. To use it: set the variable, then
-# push a tag monitoring-v<version> (the image gets that version, `latest` and the commit), or run it by hand (Actions, Run workflow).
+# A tag monitoring-v<version> on a commit of main builds it: the image gets that version, `latest` and the commit. A run by hand (Actions, Run
+# workflow) gives it only the commit.
+# OFF IN A FORK. The job runs only when the repository variable QODO_IMAGE_BUILD is "true" (Settings, Secrets and variables, Actions,
+# Variables); without it a tag or a manual run starts the workflow and the job is skipped. Axiumine/qodo-stack has it set.
 # It never runs for a pull request, so the pull request that adds it does not push an image.
 #
 # Without it the image is built on the monitoring host: monitoring/build-image.sh.

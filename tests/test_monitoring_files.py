@@ -175,10 +175,10 @@ class WorkflowTest(unittest.TestCase):
             self.assertRegex(use, r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$", use)
         self.assertEqual(len(re.findall(r"@[0-9a-f]{40} # v\d+\.\d+\.\d+$", self.WORKFLOW, re.M)), len(uses))          # with the version as a comment, as org workflows do
 
-    def test_it_never_runs_for_a_pull_request_and_is_off_until_the_owner_turns_it_on(self):
+    def test_it_never_runs_for_a_pull_request_and_is_off_in_a_fork_until_its_owner_turns_it_on(self):
         self.assertNotIn("pull_request", self.WORKFLOW)
         self.assertIn("if: ${{ vars.QODO_IMAGE_BUILD == 'true' }}", self.WORKFLOW)
-        self.assertIn("DISABLED FOR NOW", self.WORKFLOW)
+        self.assertIn("OFF IN A FORK", self.WORKFLOW)
         self.assertIn("permissions: {}", self.WORKFLOW)
         self.assertEqual(self.WORKFLOW.count("packages: write"), 1)
 

@@ -1,7 +1,7 @@
 # The monitoring side of the Qodo stack: the GitHub webhook receiver, the recorder of the reviews and, optionally, the cloudflared tunnel that
 # brings GitHub's webhook to the receiver. For Docker Compose and Podman Compose. Steps: docs/monitoring-host.md.
 #
-#   monitoring/build-image.sh                        build the image once (or set QODO_IMAGE to one from a registry)
+#   monitoring/build-image.sh                        build the image once (or set QODO_IMAGE=ghcr.io/axiumine/qodo-monitoring:<version>)
 #   cp qodo-monitoring.env.example qodo-monitoring.env    and edit it (no secret in it)
 #   docker compose up -d                             receiver and recorder
 #   docker compose --profile tunnel up -d            ... and the cloudflared tunnel (needs cloudflared.env with TUNNEL_TOKEN)
