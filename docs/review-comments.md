@@ -42,10 +42,12 @@ App's name on the review, `PR_AGENT_APP_PRIVATE_KEY`) as organisation secrets fo
 
 - Create a GitHub App owned by your organisation and install it on the repositories that run Qodo. Permissions: Contents read, Issues write,
   Pull requests write. No webhook, no user authorisation.
-- Set the organisation variable `PR_AGENT_APP_ID` to the App id and the organisation secret `PR_AGENT_APP_PRIVATE_KEY` to its private key,
+- Set the organisation variable `PR_AGENT_APP_ID` to the client id or the App id and the organisation secret `PR_AGENT_APP_PRIVATE_KEY` to its private key,
   visible only to the repositories that run Qodo.
 - The reusable workflow makes a token for the repository of the run only, with the three permissions above (`actions/create-github-app-token`,
   pinned to a commit). When the id or the key is missing or the App is not installed, the review is still posted with the workflow token.
+- The workflow gives PR-Agent the login of the App (`<app-slug>[bot]`), so it knows its own comments. The log still says once "Could not
+  resolve the GitHub user login": PR-Agent asks GitHub first, and the token of an App may not ask that.
 - PR-Agent keeps one "Persistent review" comment and updates it; it cannot edit a comment of another author, so after switching identity the first
   run adds a new comment.
 - Who can use the key: every workflow of the repositories that can see the secret. A leaked key gives read access to the contents of all
